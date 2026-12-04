@@ -897,13 +897,24 @@
     const owners = all.filter((y) => (y.has ?? []).some((h) => h.n === w)).map((y) => y.n); if (owners.length) add(`had by: ${owners.slice(0, 6).join(', ')}`, chainTo(owners[0]), support(owners[0], w));
     if (!R.length) { const def = support(w).filter((l) => /\b(is|are) (a|the|an)? ?words?\b|\bmeans\b|\bsays\b/i.test(l.line)); add(def.length ? 'a little word, taught by what it says' : 'a word I read in these lines', [w, 'word', 'thing'], def.length ? def : support(w)); }
     return R; }
+  /* the engine thread's readings (told / guess / question), each traced step by step to "thing", with its evidence lines */
+  function wordGraphU(w, u) { const r = u.readings(w); const g = el('div', 'wgraph'); g.dataset.testid = 'word-graph'; const root = el('div', 'wgroot', w); g.append(root);
+    g.append(el('div', 'wglabel', `Seen in ${r.seen} line${r.seen === 1 ? '' : 's'} · ${r.readings.length} reading${r.readings.length === 1 ? '' : 's'} · all unconfirmed until you confirm them`));
+    const stepsOf = (x) => (x.trace ?? []).flatMap((t) => t.split(/(?<=\.)\s+/)); const own = r.readings.length ? stepsOf(r.readings[0]) : [];
+    const chainBox = (steps) => { const tr = el('div', 'wgtrace'); steps.forEach((t, i) => { if (i) tr.append(el('span', 'wgarrow', '↓')); tr.append(el('div', 'wgstep', t)); }); return tr; };
+    if (own.length) { const oc = chainBox(own); oc.classList.add('own'); oc.dataset.testid = 'word-trace'; g.append(el('div', 'wglabel', `What "${w}" is, traced back to "thing":`), oc); }
+    for (const x of r.readings) { const n = el('div', `wgr ${x.status}`); n.dataset.testid = 'word-reading'; const top = el('div', 'wgtop'); top.append(el('span', `wgst ${x.status}`, x.status === 'told' ? 'told' : x.status === 'guess' ? 'guess' : 'question'), el('span', 'wgsays', x.says.replace(/^"([^"]+)"/, '$1'))); n.append(top);
+      const extra = stepsOf(x).filter((t) => !own.includes(t)); if (extra.length) n.append(chainBox(extra));
+      const sup = el('ul', 'wgsup'); for (const l of x.lines ?? []) sup.append(el('li', null, l)); if (x.count > (x.lines?.length ?? 0)) sup.append(el('li', 'help', `and ${x.count - x.lines.length} more`)); if (sup.children.length) n.append(sup);
+      g.append(n); }
+    return g; }
   function wordGraph(w) { const g = el('div', 'wgraph'); g.dataset.testid = 'word-graph'; const root = el('div', 'wgroot', w); g.append(root);
     for (const r of wordReadings(w)) { const n = el('div', 'wgr'); n.dataset.testid = 'word-reading'; n.append(el('div', 'wglabel', r.label));
       const ch = el('div', 'wgchain'); r.chain.forEach((c, i) => { if (i) ch.append(el('span', 'wgarrow', '→')); const b = el('button', 'wgc', c); b.type = 'button'; if (c !== w && dictEntries().has(c)) { b.onclick = () => pickDict(c); b.title = `See "${c}"`; } else b.disabled = true; ch.append(b); }); n.append(ch);
       const sup = el('ul', 'wgsup'); for (const l of r.sup) { const li = el('li'); li.append(el('span', null, l.line.trim()), el('small', null, ` · ${l.from}`)); sup.append(li); }
       if (!r.sup.length) sup.append(el('li', 'help', 'worked out from the links above')); n.append(sup); g.append(n); }
     return g; }
-  function renderUnderstanding(d, w, e) { if (kb) d.append(wordGraph(w)); const all = readingsOf(w); const groups = new Map(); for (const r of all) { if (!groups.has(r.group)) groups.set(r.group, []); groups.get(r.group).push(r); }
+  function renderUnderstanding(d, w, e) { if (kb) { const u = D.usesOf?.(kb); d.append(u ? wordGraphU(w, u) : wordGraph(w)); } const all = readingsOf(w); const groups = new Map(); for (const r of all) { if (!groups.has(r.group)) groups.set(r.group, []); groups.get(r.group).push(r); }
     const sum = el('div', 'dsum'); sum.textContent = `The uses behind these readings: ${[...groups].map(([g, rs]) => `${rs.length} in "${g}"`).join(' · ')}. Open one to correct a line.`; d.append(sum);
     for (const [g, rs] of groups) { const sec = el('details', 'dgroup'); sec.open = false; sec.append(el('summary', null, `${g} (${rs.length})`)); const ul = el('ul');
       for (const r of rs.slice(0, 40)) { const li = el('li'); li.dataset.testid = 'reading'; li.append(el('span', 'rt', r.text), el('span', `rs ${r.status.replace(/ /g, '')}`, `${r.status} · ${r.from}`));

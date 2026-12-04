@@ -281,5 +281,12 @@
     return { by: 'facts', asked, facts, extra, lines, keptOut, missing, answer: best?.sentence ?? null, tokens: facts.length && !missing.length ? tokens(lines.join('\n') + '\n\nQuestion: ' + question) : 0, ms: performance.now() - t0 };
   }
 
-  g.RagDemo = { biggerRetrieve, search, read, widen, clashOf, sourceOf, chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
+  /* how each word was used (the engine thread's understanding/words API): read on its own copy of the world, only when the
+     word search first asks, so teaching and answering stay exactly as they were. Cached per knowledge. */
+  let usesBase = null;
+  function usesOf(kb) { const b = B(); if (!b.words) return null; if (kb.uses) return kb.uses;
+    if (usesBase?.b !== b) { const U = b.words.newUses(), W = b.engine.newWorld(); for (const l of b.baseLessons) { W.source = l.source.name; b.words.readLine(b.engine.execute, l.line, b.brain, W, U); W.source = null; } b.engine.execute('', b.brain, W); usesBase = { b, U, W }; }
+    const U = copyWorld(usesBase.U), W = copyWorld(usesBase.W); for (const e of kb.pack) { W.source = e.source.name; b.words.readLine(b.engine.execute, e.line, b.brain, W, U); W.source = null; }
+    kb.uses = { U, W, C: b.words.conceptsOf(U), readings: (w) => b.words.tracedReadingsOf(U, W, w, kb.uses.C) }; return kb.uses; }
+  g.RagDemo = { biggerRetrieve, usesOf, search, read, widen, clashOf, sourceOf, chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
 })();
