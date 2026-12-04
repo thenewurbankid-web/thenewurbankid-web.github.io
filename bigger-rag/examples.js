@@ -21,6 +21,23 @@ When asked to show X, I ask: What is X?
 When asked to list X, I name every X.
 When asked to name X, I name every X.`;
 
+  /* ---- the Everyday basics subject: read first, before the BRAG subject, by every example. Visitors edit it too. ---- */
+  window.BASICS_SUBJECT = `# Everyday basics: short words people use, taught once for every example.
+Cant means can not.
+Can't means can not.
+Doesnt means does not.
+Isnt means is not.
+Whats means what is.
+Wheres means where is.
+When asked to please X, I hear X.
+When asked can you X, I hear X.
+When asked could you X, I hear X.
+When asked to tell me X, I hear X.
+When asked to explain X, I give my reasons.
+When asked why X, I give my reasons.
+When a word is new to me, I answer without it and say so.
+A line that starts with explain, why, tell or please is a request.`;
+
   /* ---- small helpers for the answer keys ---- */
   const yes = (q, b) => (b ? { q, right: ['yes'], wrong: ['no', 'not'] } : { q, right: ['no', 'not'], wrong: ['yes'] });
   /* a "no" that a reader may also fairly leave open: "no" and "I don't know" both count as right, "yes" is wrong */

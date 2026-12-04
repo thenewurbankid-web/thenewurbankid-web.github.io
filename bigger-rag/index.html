@@ -250,6 +250,51 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
 .q .mood { font-size: 11px; opacity: .75; }
 .extabs { display: flex; gap: 4px; } .extabs button { background: var(--panel2); border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
 .extabs button.on { color: var(--text); border-color: var(--accent); }
+
+/* ---- v5: a calm scrolling page, numbered sections, three chat windows ---- */
+html, body { height: auto; } body { display: block; overflow: auto !important; }
+header { position: sticky; top: 0; z-index: 10; }
+.page { max-width: 1240px; margin: 0 auto; padding: 0 28px 80px; display: block; }
+.sec { padding: 44px 0 8px; border-bottom: 1px solid var(--line); } .sec:last-child { border-bottom: 0; }
+.shd { margin-bottom: 18px; } .shd .sk { font: 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.shd h2 { font-size: 24px; margin: 4px 0 6px; font-weight: 600; letter-spacing: -.01em; } .shd p { margin: 0; color: var(--muted); max-width: 820px; }
+.key { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; font-size: 12px; color: var(--muted); } .key i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.k-big { background: var(--bigger); } .k-llm { background: #4fc1ff; } .k-srch { background: #808080; } .k-code { background: #4ec9b0; }
+.hero .intro { max-width: 860px; text-align: left; margin: 0; padding: 26px 0 10px; } .hero h2.big { font-size: 40px; } .hero .lead { font-size: 15px; }
+.hero .flow { align-items: flex-start; } .hero .strip { max-width: 860px; }
+.work { display: flex !important; flex-direction: column; gap: 18px; padding: 0 !important; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.panel { height: auto !important; } #p-table .pb { overflow: visible; } #p-table .dgrid { max-height: 420px; }
+#p-para .pb, #p-tx .pb { min-height: 380px; } #docs, #subj, #tocode { min-height: 320px; } #p-code { min-height: 420px; }
+body:not(.adv) #p-code { display: none !important; }
+.split { display: none !important; }
+#composer { border: 1px solid var(--line); border-radius: var(--r); margin: 14px 0; padding: 12px 14px; }
+.score { padding: 0 0 14px; border: 0; grid-template-columns: 1fr 1fr 1fr; }
+.lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0; overflow: visible; }
+.lane { display: flex; flex-direction: column; height: 720px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.lane.big { border-color: #5a3d5c; }
+.lane .lh { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 8px; }
+.lane .lh b { font-size: 13px; } .lane .lh span { font-size: 11.5px; color: var(--dim); }
+.lane .lb { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.lane .lf { border-top: 1px solid var(--line); padding: 8px; } .lane .lf form { display: flex; gap: 6px; } .lane .lf input { flex: 1; min-width: 0; }
+.lane .card.reply { max-width: 100%; min-width: 0; }
+.lane .q { max-width: 90%; }
+.lane .empty { color: var(--dim); font-size: 12.5px; margin: auto; text-align: center; max-width: 260px; }
+/* the thinking line: one line while working; click it to open the whole chain */
+.live { cursor: pointer; user-select: none; } .live::after { content: '▸'; margin-left: auto; color: var(--dim); } .live.open::after { content: '▾'; }
+.steps { display: none; max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--bg); }
+.steps.open { display: flex; }
+.st .who2 { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .05em; padding: 0 5px; border-radius: 4px; border: 1px solid currentColor; flex: none; align-self: flex-start; margin-top: 2px; }
+.who2.bigger { color: var(--bigger); } .who2.llm { color: #4fc1ff; } .who2.search { color: #a0a0a0; } .who2.code { color: #4ec9b0; }
+.live .verb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .live { min-width: 0; }
+#s-more .intro { margin: 0; max-width: 900px; }
+.basics { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; min-height: 260px; } #basics { min-height: 260px; resize: vertical; }
+.aiside { display: flex; flex-direction: column; gap: 8px; } .aiside form { display: flex; gap: 6px; } .aiside input { flex: 1; min-width: 0; }
+.sugbox { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); overflow: auto; max-height: 260px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.sugbox .sl { display: flex; gap: 8px; align-items: baseline; font-family: var(--mono); } .sugbox .sl.bad { color: var(--dim); } .sugbox .sl .ok { color: #4ec9b0; } .sugbox .sl .no { color: #f48771; }
+#p-basics .pb { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 1000px) { .basics { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .lanes, .row2, .score { grid-template-columns: 1fr; } .lane { height: 560px; } }
 </style>
 </head>
 <body>
@@ -298,8 +343,25 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
   </details>
   <nav><a href="spec.html">Spec</a> <a href="api/">API</a> <a href="bigger.html">What is Bigger</a> <a href="how-it-works.html">Bigger in RAG</a></nav>
 </header>
-<div class="app" id="app">
-  <div class="work" id="work">
+<div class="page" id="app">
+  <section class="sec hero" id="hero" data-testid="intro"></section>
+  <section class="sec" id="s-ask">
+    <div class="shd"><span class="sk">01 / Ask</span><h2>Same question, three chat windows</h2>
+      <p>Each window is its own chat. RAG searches for similar sentences; BRAG lets Bigger find facts by logic; an LLM, when you pick one, only words the answer and picks a card. <span class="key"><i class="k-big"></i>Bigger</span> <span class="key"><i class="k-llm"></i>LLM</span> <span class="key"><i class="k-srch"></i>Search</span> <span class="key"><i class="k-code"></i>Code</span></p></div>
+    <div class="try" id="tryrow"></div>
+    <div class="composer" id="composer">
+      <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
+      <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact" aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
+      <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
+      <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
+    </div>
+    <div class="score" id="score" data-testid="score"></div>
+    <div class="lanes" id="chat" data-testid="chat" aria-live="polite"></div>
+  </section>
+  <section class="sec" id="s-data">
+    <div class="shd"><span class="sk">02 / Data</span><h2>One table, read two ways</h2>
+      <p>The table becomes short sentences. RAG searches the sentences; Bigger reads them into facts. One BRAG subject says how Bigger listens and answers.</p></div>
+    <div class="work" id="work">
     <section class="panel" id="p-table" data-testid="panel-table">
       <div class="ph"><h2><span class="num">1</span>Table <small id="tname">inventory</small></h2><span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Grid</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span>
         <button class="btn ghost sm" id="download" data-testid="download-excel">Download .xlsx</button><label class="btn ghost sm" for="upload">Upload Excel or CSV</label><input type="file" id="upload" class="vh" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" aria-label="Upload an Excel or CSV file" data-testid="upload-table"><button class="min" aria-label="Collapse table" data-testid="collapse-table">–</button></div>
@@ -310,14 +372,7 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
         <div class="pf"><span id="datafoot"></span><span class="help" id="upmsg" data-testid="upload-status" aria-live="polite">Files are read in your browser. Nothing is uploaded.</span></div>
       </div>
     </section>
-    <section class="panel" id="p-code" data-testid="panel-to-english">
-      <div class="ph"><h2><span class="num">2</span>Table → sentences <small>JS</small></h2><button class="btn ghost sm adv-only" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm adv-only" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>
-      <p class="cap">Simple JS turns each row into short sentences.</p>
-      <div class="pb">
-        <textarea id="tocode" aria-label="Table to English JavaScript function" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
-        <div class="pf"><span class="help" id="tomsg" data-testid="to-english-status" aria-live="polite">Static code does the labour: it turns rows into the paragraphs. Write it, start from code, or let the LLM write it. It runs sandboxed when you press Run.</span></div>
-      </div>
-    </section>
+      <div class="row2">
     <section class="panel" id="p-para" data-testid="panel-paragraphs">
       <div class="ph"><span class="tabs"><span class="num">3</span><button class="tab on" id="tabpara" data-testid="tab-paragraphs">Sentences <small id="doccount"></small></button><button class="tab" id="tabfacts" data-testid="tab-facts">Bigger's facts <small id="factn"></small></button></span><span class="sp"></span>
         <button class="btn ghost sm adv-only" id="sample" data-testid="load-sample">Reset example</button><button class="btn sm" id="use" data-testid="reread">Re-read</button><button class="min" aria-label="Collapse paragraphs" data-testid="collapse-paragraphs">–</button></div>
@@ -347,18 +402,33 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
         </div>
       </div>
     </section>
-  </div>
-  <div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0" data-testid="splitter"></div>
-  <main>
-    <div class="score" id="score" data-testid="score"></div>
-    <div class="chat" id="chat" data-testid="chat" aria-live="polite"></div>
-    <div class="composer">
-      <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
-      <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact" aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
-      <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
-      <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
+      </div>
+    <section class="panel" id="p-basics" data-testid="panel-basics">
+      <div class="ph"><h2>Everyday basics <small>a subject every example uses: short words, polite wrappers, "why"</small></h2><button class="btn sm" id="basicsreset" data-testid="basics-reset" title="Put back the lines the demo started with">Reset</button><button class="min" aria-expanded="true" title="Collapse">–</button></div>
+      <p class="cap">Plain lines Bigger reads before every question: "Cant means can not.", "When asked tell me X, I hear X.", "When asked why X, I give my reasons." Edit them by hand, or ask your AI to suggest lines. Bigger checks every line and names any it can't read.</p>
+      <div class="pb">
+        <div class="basics">
+          <textarea id="basics" aria-label="Everyday basics subject" spellcheck="false" class="code" data-testid="basics-text"></textarea>
+          <div class="aiside">
+            <label class="help" for="basicsask">Teach with your AI (the LLM under "Answer step")</label>
+            <form id="basicsform"><input id="basicsask" data-testid="basics-ask" placeholder='e.g. "wont", "gimme", or "how come" asks why'><button class="btn sm" type="submit" id="basicsgo" data-testid="basics-suggest">Suggest lines</button></form>
+            <div id="basicssug" class="sugbox" data-testid="basics-suggestions" aria-live="polite"><p class="help">Your AI only writes lines. Bigger reads each one; you accept the ones it can read.</p></div>
+          </div>
+        </div>
+        <div class="pf"><span class="help" id="basicsmsg" data-testid="basics-status" aria-live="polite"></span></div>
+      </div>
+    </section>
+    <section class="panel" id="p-code" data-testid="panel-to-english">
+      <div class="ph"><h2><span class="num">2</span>Table → sentences <small>JS</small></h2><button class="btn ghost sm adv-only" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm adv-only" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>
+      <p class="cap">Simple JS turns each row into short sentences.</p>
+      <div class="pb">
+        <textarea id="tocode" aria-label="Table to English JavaScript function" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
+        <div class="pf"><span class="help" id="tomsg" data-testid="to-english-status" aria-live="polite">Static code does the labour: it turns rows into the paragraphs. Write it, start from code, or let the LLM write it. It runs sandboxed when you press Run.</span></div>
+      </div>
+    </section>
     </div>
-  </main>
+  </section>
+  <section class="sec" id="s-more" data-testid="more"></section>
 </div>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
