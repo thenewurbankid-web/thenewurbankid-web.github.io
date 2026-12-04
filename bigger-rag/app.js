@@ -4,9 +4,9 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   let S = window.SAMPLES.farm; let ix = null, kb = null, chunks = [], score = null;
 
-  let chatLines = [], readMs = 0;
+  let chatLines = [], readMs = 0; let webFacts = []; // lines made from web finds: unconfirmed session knowledge, read like chat lines
   function apply() {
-    chunks = D.chunksOf($('docs').value); ix = D.index(chunks); const t0 = performance.now(); kb = D.teach($('docs').value, chatLines); readMs = performance.now() - t0;
+    chunks = D.chunksOf($('docs').value); ix = D.index(chunks); const t0 = performance.now(); kb = D.teach($('docs').value, [...chatLines, ...webFacts.map((f) => f.line)]); readMs = performance.now() - t0;
     $('doccount').textContent = `${chunks.length}`; $('factn').textContent = `${kb.report.filter((r) => r.kept).length}`;
     const kept = kb.report.filter((r) => r.kept).length; $('factcount').textContent = `${kept} of ${kb.report.length} lines learned · reading took ${ms(readMs).time}`;
     const ul = $('reportlist'); ul.replaceChildren();
@@ -237,6 +237,9 @@
   }
   /* RAG's search: keyword (BM25, instant) or the standard embeddings search once its model is loaded; never waits for a download */
   async function ragSearch(q) {
+    /* with "Use the web" on, the search also reads what the web lookups found (the Wikipedia lines), as passages of their own */
+    const webCh = $('webon')?.checked ? webLines.filter((x) => x.phrase && x.definition).map((x, i) => ({ id: `web ${i + 1}`, text: `${x.title}: ${x.definition}`, sents: [x.definition] })) : [];
+    if (webCh.length) { const all = [...chunks, ...D.chunksOf(webCh.map((c) => c.text).join('\n\n'))]; return { ...D.plainRag(D.index(all), joinNames(q).replace(/\b([A-Z][a-z]+)\b/g, (t) => showNames(t))), how: `keyword search (BM25), top 3 of ${all.length} passages, ${webCh.length} from the web (Wikipedia)` }; }
     const want = $('ragsearch').value === 'emb'; const of = `of ${chunks.length} passages`;
     if (!want || !window.Embed.ready()) return { ...D.plainRag(ix, q), how: `keyword search (BM25), top 3 ${of}${want ? ' (embeddings still loading)' : ''}` };
     const found = await window.Embed.search(chunks, q); const best = D.read(found, D.terms(q).map((term) => ({ term, weight: 1 })));
@@ -291,7 +294,7 @@
       return word; }); }
   /* one line -> the one question Bigger asks, and whether the visitor wants the reasons. Every step follows a subject line. */
   function hearLine(line, mood) {
-    let t = expandWords(line); for (const [a, b] of more.means.filter(([a]) => a.includes(' '))) t = t.replace(new RegExp(`(^|[^a-z'])${a}(?![a-z'])`, 'gi'), `$1${b}`);
+    let t = expandWords(joinNames(line)); for (const [a, b] of more.means.filter(([a]) => a.includes(' '))) t = t.replace(new RegExp(`(^|[^a-z'])${a}(?![a-z'])`, 'gi'), `$1${b}`);
     const notes = t !== line ? [`"${line}" read as "${t}"`] : []; let q = null, reasons = null, m2 = mood, whyQ = null;
     for (let part of t.split(/(?<=[.?!])\s+/).map((x) => x.trim()).filter(Boolean)) {
       for (let d = 0; d < 6; d++) { const k = B.listening.kindOf(part, hearing); const low = part.toLowerCase();
@@ -324,6 +327,32 @@
      reaches words I know. WEB_MAX lookups is only a safety net. All of it stays unconfirmed. */
   const WEB_MAX = 12;
   const newWordsIn = (text, seen) => [...new Set(sug.unknown(text).map((u) => u.word.toLowerCase()))].filter((w) => !caseOf.has(w) && !seen.has(w) && /^[a-z']{2,}$/.test(w));
+  /* the web research walkthrough: subject and lesson boxes, a switch, and questions that go to all three windows */
+  if ($('websubj')) { $('websubj').value = window.WEB_SUBJECT; $('weblesson').value = window.WEB_LESSON;
+    $('webgo').onclick = () => { $('webon').checked = true; $('webgo').textContent = '"Use the web" is on'; };
+    for (const q of ['What is wu tang clan?', 'How many members does wu tang clan have?', 'How many rappers does wu tang clan have?', 'What is snow?']) { const b = el('button', 'ex'); b.type = 'button'; b.dataset.testid = 'web-example'; b.append(el('b', null, q)); b.onclick = () => { $('webon').checked = true; $('s-ask').scrollIntoView({ behavior: 'smooth' }); ask(q); }; $('webtry').append(b); } }
+  /* the web research subject and lesson (BRAG-style plain lines): the page does only what a lesson line says */
+  const webSubj = () => $('websubj')?.value ?? window.WEB_SUBJECT; const webLesson = () => $('weblesson')?.value ?? window.WEB_LESSON;
+  const lessonSays = (re) => webLesson().split('\n').some((l) => re.test(l.trim()));
+  const webDoes = () => ({ names: lessonSays(/^when i don't know a name, i look it up on the web\.?$/i), words: lessonSays(/^when i don't know a word, i look it up in the dictionary\.?$/i), count: lessonSays(/^when a lookup gives a list, i count it\.?$/i), say: lessonSays(/^when i use a line from the web, i say where it came from\.?$/i) });
+  const webShapes = () => webSubj().split('\n').map((l) => l.trim()).filter((l) => /\bNAME\b/.test(l) && !l.startsWith('#'));
+  const partsWord = (kind) => { for (const l of webSubj().split('\n')) { const m = /^the parts of an? ([a-z]+) are its ([a-z]+)\.?$/i.exec(l.trim()); if (m && m[1].toLowerCase() === kind) return m[2].toLowerCase(); } return null; };
+  const sourceOrder = () => webSubj().split('\n').map((l) => /\b(wikipedia|wikidata|dictionary)\b/i.exec(l)?.[1].toLowerCase()).filter(Boolean);
+  /* a name found on the web is read as ONE word by Bigger ("wu tang clan" -> Wutangclan), and shown back as its title */
+  const tokenOf = (ph) => ph.split(' ').map((w, i) => (i ? w : w[0].toUpperCase() + w.slice(1))).join('');
+  const webNames = () => webLines.filter((x) => x.phrase && x.definition).map((x) => ({ ph: x.word, token: tokenOf(x.word), title: x.title }));
+  function joinNames(t) { for (const n of webNames()) { const re = new RegExp(n.ph.split(' ').join('[\\s-]+'), 'gi'); t = t.replace(re, n.token); } return t; }
+  const showNames = (t) => { let o = String(t); for (const n of webNames()) o = o.replace(new RegExp(`\\b${n.token}\\b`, 'gi'), n.title); return o; };
+  /* from a Wikidata find to lines, by the subject's shapes: kinds, and counts of the parts by kind and by job */
+  function factLinesOf(name, d) { const shapes = webShapes(); const out = []; const last = (l) => String(l).toLowerCase().split(/\s+/).at(-1).replace(/[^a-z]/g, '');
+    const plural = (w) => (/[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(s|x|ch|sh)$/.test(w) ? `${w}es` : `${w}s`);
+    const kinds = [...new Set(d.kinds.map(last).filter(Boolean))];
+    for (const sh of shapes) {
+      if (/\bKIND\b/.test(sh)) for (const k of kinds) out.push({ line: sh.replace('NAME', name).replace('KIND', k), from: `Wikidata: ${d.label} is an instance of ${k}` });
+      if (/\bNUMBER\b/.test(sh) && d.parts.length) { const tally = new Map(); for (const p of d.parts) for (const j of new Set([...p.jobs, ...p.kinds].map(last).filter((x) => x && x !== 'human'))) tally.set(j, (tally.get(j) ?? 0) + 1);
+        const pw = kinds.map(partsWord).find(Boolean); if (pw) tally.set(pw.replace(/s$/, ''), d.parts.length);
+        for (const [j, n] of tally) out.push({ line: sh.replace('NAME', name).replace('NUMBER', String(n)).replace('THINGS', n === 1 ? j : plural(j)), n, from: `Wikidata: ${n} of the ${d.parts.length} parts of ${d.label}${pw && j === pw.replace(/s$/, '') ? '' : ` are ${plural(j)}`}` }); } }
+    return out; }
   /* names and phrases first ("wu tang clan"): a phrase is the part before "is/are/has" in a line you taught, when the question
      has it, or a run of words I don't know (with one word on each side). Looked up whole, in Wikipedia; the page that fits what
      you taught about it ("a rap group") wins. Its words are then not looked up one by one. */
@@ -332,15 +361,23 @@
     const toks = q.trim().split(' '); const unk = new Set(newWordsIn(line, new Set()));
     for (let i = 0; i < toks.length; i++) { if (!unk.has(toks[i])) continue; let j = i; while (j + 1 < toks.length && unk.has(toks[j + 1])) j++; if (j > i) { if (i > 0 && j + 1 < toks.length) out.push(toks.slice(i - 1, j + 2).join(' ')); if (j + 1 < toks.length) out.push(toks.slice(i, j + 2).join(' ')); out.push(toks.slice(i, j + 1).join(' ')); } i = j; }
     return [...new Set(out)].slice(0, 4); }
-  async function learnPhrases(line, seen) { const notes = [];
+  async function learnPhrases(line, seen) { const notes = []; if (!webDoes().names) return notes;
     for (const ph of phrasesIn(line)) { if (seen.has(ph) || [...seen].some((x) => x.includes(' ') && x.includes(ph))) continue; seen.add(ph);
       const about = kb.report.filter((r) => r.line.toLowerCase().includes(ph)).flatMap((r) => r.line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !ph.split(' ').includes(w) && knownWords.has(w) && w.length > 2);
       const r = await window.Dict.lookupPhrase(ph, about);
       notes.push(r ? { word: ph, phrase: true, definition: r.text, source: r.source, url: r.url, title: r.title, fits: r.fits, depth: 0, parent: null, newWords: [], tried: ['Wikipedia'] } : { word: ph, phrase: true, definition: null, tried: ['Wikipedia'], depth: 0, parent: null, newWords: [] });
-      if (r) { webLines.push({ v: 2, word: ph, line: null, source: r.source, url: r.url, definition: r.text, pos: r.description, title: r.title, fits: r.fits, phrase: true, ok: false, at: new Date().toISOString().slice(0, 10) }); for (const w of ph.split(' ')) seen.add(w); break; } }
+      if (r) { webLines.push({ v: 2, word: ph, line: null, source: r.source, url: r.url, definition: r.text, pos: r.description, title: r.title, fits: r.fits, qid: r.qid, phrase: true, ok: false, at: new Date().toISOString().slice(0, 10) }); for (const w of ph.split(' ')) seen.add(w);
+        /* a list found (Wikidata parts): counted, made into lines by the subject's shapes, read by Bigger through the say-back gate */
+        if (r.qid && webDoes().count && sourceOrder().includes('wikidata')) { const d = await window.Dict.wikidata(r.qid); const name = tokenOf(ph);
+          if (d) { const made = factLinesOf(name, d); const kept = [], dropped = [];
+            for (const f of made) { if (f.n > 10) { dropped.push({ ...f, why: 'numbers over 10 are not read yet' }); continue; } webFacts.push({ line: f.line, from: f.from, url: d.url, phrase: ph }); }
+            apply(); for (const f of made.filter((x) => !(x.n > 10))) { const rr = kb.report.filter((x) => x.from === 'chat' && x.line === f.line.replace(/([^.!])$/, '$1.')).at(-1); if (rr?.kept) kept.push(f); else { dropped.push({ ...f, why: rr?.asks?.join(' ') || 'the say-back did not match' }); webFacts = webFacts.filter((x) => x.line !== f.line); } }
+            if (dropped.length) apply();
+            notes.push({ word: ph, wikidata: true, title: d.label, url: d.url, parts: d.parts.length, kept: kept.map((f) => showNames(f.line)), dropped: dropped.map((f) => `${showNames(f.line)} (${f.why})`), depth: 0, parent: null, newWords: [], tried: ['Wikidata'] }); } }
+        break; } }
     return notes; }
   async function learnFromWeb(line) { if (!sug || !window.Dict) return []; const seen = new Set(webLines.map((x) => x.word)); for (const x of webLines) if (x.phrase) for (const w of x.word.split(' ')) seen.add(w);
-    const notes = await learnPhrases(line, seen);
+    const notes = await learnPhrases(line, seen); if (!webDoes().words) { if (notes.length) { saveWeb(); readSubject(); buildSuggester(); renderWeb(); } return notes; }
     let frontier = newWordsIn(line, seen).slice(0, 3).map((w) => ({ w, parent: null, depth: 0, cost: 0 })); for (const x of frontier) seen.add(x.w); let n = 0;
     while (frontier.length && n < WEB_MAX) { frontier.sort((a, b) => a.cost - b.cost || a.depth - b.depth);
       const batch = frontier.splice(0, Math.min(4, WEB_MAX - n)); n += batch.length;
@@ -410,7 +447,9 @@
     const meantLines = raw == null ? more.means.filter(([a]) => new RegExp(`(^|[^a-z'])${a}(?![a-z'])`, 'i').test(line)).map(([a, b]) => { const wl = webLines.find((x) => x.word === a); return `${cap(a)} means ${b}${wl ? ` (from ${wl.source}${wl.ok ? '' : ', unconfirmed'})` : ''}.`; }) : [];
     const heldNote = `${meantLines.length ? ` All I hold about it: ${meantLines.join(' ')}` : ''}${defLines.length ? ` ${defLines.join(' ')}` : ''}`;
     const said0 = raw != null ? `${guess}${why ?? (guess && rs?.so ? `${dot(raw)} ${rs.so}` : cap(raw))}` : listed ? `I don't know (${listed.why}).` : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
-    const said = raw == null ? `${said0}${heldNote}` : said0;
+    const usedWeb = webFacts.filter((f) => (r.facts ?? []).some((x) => x.source?.line === f.line || String(x.s ?? '').toLowerCase().includes(tokenOf(f.phrase).toLowerCase())));
+    const webNote = usedWeb.length && raw != null && webDoes().say ? ` (from Wikidata, unconfirmed: ${[...new Set(usedWeb.map((f) => f.url))].join(' ')})` : '';
+    const said = showNames(raw == null ? `${said0}${heldNote}` : `${said0}${webNote}`);
     const bFacts = rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source }));
     const chainOf = (because) => String(because ?? '').split(':')[0].replace(/\s*->\s*thing\b/, '').replace(/->/g, '→');
     /* the thinking line is a replay at reading speed (display only; the real time is shown when done). One line per
@@ -421,8 +460,9 @@
     /* the thinking line, high level (owner Dec 4): 3 or 4 plain sentences of what Bigger is doing, built from this turn's data.
        Every detail (each fact, the chain, the subject lines) goes quietly into the chain that opens on click. */
     const bragSteps = async (c) => { const say = async (text, who = 'bigger') => { c.step(text, who); await pause(pace()); }; const note = (text, who = 'bigger') => c.step(text, who, true);
-      for (const n of webNotes.filter((x) => !x.parent)) await say(n.phrase ? `Looking up "${n.word}" on the web as one name.` : `Looking up "${n.word}" on the web, word by word until it resolves (simplest definitions first).`, 'search');
+      for (const n of webNotes.filter((x) => !x.parent && !x.wikidata)) await say(n.phrase ? `Looking up "${n.word}" on the web as one name.` : `Looking up "${n.word}" on the web, word by word until it resolves (simplest definitions first).`, 'search');
       for (const n of webNotes) { const pre = `${'  '.repeat(n.depth)}${n.parent ? `↳ in "${n.parent}": ` : ''}`;
+        if (n.wikidata) { note(`Wikidata: ${n.title} has ${n.parts} parts. Lines I made and kept: ${n.kept.join(' ') || 'none'}${n.dropped.length ? ` Not kept: ${n.dropped.join('; ')}` : ''}`, 'search'); continue; }
         if (n.phrase) { note(n.definition ? `"${n.word}" as one name: ${n.title} · ${n.source}, unconfirmed${n.fits?.length ? `. Fits what you taught: ${n.fits.join(', ')}` : ''}. ${n.definition}` : `"${n.word}" as one name: no page found (tried Wikipedia)`, 'search'); continue; }
         note(n.definition || n.line ? `${pre}${n.word}${n.form ? ` (as "${n.form}")` : ''}: ${n.definition ?? ''}${n.line ? ` (synonym: ${n.line})` : ''} · ${n.source}, unconfirmed${n.newWords.length ? `. New to me: ${n.newWords.join(', ')}` : ''}` : `${pre}${n.word}: no entry (tried ${n.tried.join(', ')})`, 'search'); }
       if (webNotes.length) { const none = webNotes.filter((x) => !x.definition && !x.line).map((x) => x.word);

@@ -3,6 +3,22 @@
    Every answer key is COMPUTED from the table, never written by hand. */
 (() => {
   /* ---- one subject for every example: how Bigger answers. Visitors can edit it in the page. ---- */
+  /* web research: the SUBJECT holds where Bigger looks (in order) and the shapes of the lines it makes; the LESSON holds what it does. Both are plain lines the visitor can edit. */
+  window.WEB_SUBJECT = `# Where I look, in order
+I look in Wikipedia for a name.
+I look in Wikidata for what a name is and what it has.
+I look in the dictionary for a word.
+# The lines I make from what I find (NAME, KIND, NUMBER and THINGS are filled in from the find)
+NAME is a KIND.
+NAME has NUMBER THINGS.
+# What the parts of a thing are called
+The parts of a group are its members.
+The parts of a band are its members.`;
+  window.WEB_LESSON = `When I don't know a name, I look it up on the web.
+When I don't know a word, I look it up in the dictionary.
+When a lookup gives a list, I count it.
+When a line I make does not match what I found, I do not keep it.
+When I use a line from the web, I say where it came from.`;
   window.BRAG_SUBJECT = `# What Bigger knows about lines and tables, the same for every example.
 A line that ends with a question mark is a question.
 A line that starts with a question word or an asking word is a question.

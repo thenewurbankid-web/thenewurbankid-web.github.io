@@ -66,7 +66,7 @@
    * @param {string} phrase two or more words
    * @param {string[]} [context] words taught about it, used only to pick among pages
    * @param {typeof fetch} [get] fetch, for tests
-   * @returns {Promise<{phrase: string, title: string, text: string, description: string|null, url: string, source: string, fits: string[]}|null>}
+   * @returns {Promise<{phrase: string, qid: string|null, title: string, text: string, description: string|null, url: string, source: string, fits: string[]}|null>}
    */
   async function lookupPhrase(phrase, context = [], get = fetch) { const norm = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); const want = norm(phrase);
     try { const r = await get(`https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(phrase)}&limit=5&namespace=0&format=json&origin=*`); if (!r.ok) return null;
@@ -74,8 +74,27 @@
       for (const t of titles.slice(0, 3)) { const s2 = await get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, '_'))}`); if (!s2.ok) continue; const j = await s2.json();
         if (j.type === 'disambiguation' || !j.extract) continue; const text = (j.extract.match(/^.*?[.!?](?=\s|$)/) ?? [j.extract])[0];
         const words = new Set(norm(`${j.description ?? ''} ${j.extract}`).split(' ')); const fits = [...new Set(context.map((w) => w.toLowerCase()))].filter((w) => words.has(w) || words.has(`${w}s`));
-        out.push({ phrase: want, title: j.title ?? t, text, description: j.description ?? null, url: j.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(t)}`, source: 'Wikipedia', fits }); }
+        out.push({ phrase: want, qid: j.wikibase_item ?? null, title: j.title ?? t, text, description: j.description ?? null, url: j.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(t)}`, source: 'Wikipedia', fits }); }
       out.sort((a, b) => b.fits.length - a.fits.length); return out[0] ?? null;
     } catch { return null; } }
-  window.Dict = { lookup, lookupPhrase, formsOf, candidates, definitionOf, SOURCES: SOURCES.map((s) => s.name) };
+  /**
+   * What Wikidata holds for an item, as plain data: its kinds (instance of), and its parts (has part) with each part's kinds and jobs.
+   * Lines are made from this by the page, by code; nothing here is worded.
+   * @memberof Dict
+   * @param {string} qid a Wikidata item id, like "Q12345"
+   * @param {typeof fetch} [get] fetch, for tests
+   * @returns {Promise<{qid: string, label: string, kinds: string[], parts: {qid: string, label: string, kinds: string[], jobs: string[]}[], url: string}|null>}
+   */
+  async function wikidata(qid, get = fetch) { const api = (ids, props) => `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.join('|')}&props=${props}&languages=en&format=json&origin=*`;
+    const ents = async (ids, props) => { const out = {}; for (let i = 0; i < ids.length; i += 50) { const r = await get(api(ids.slice(i, i + 50), props)); if (!r.ok) return null; Object.assign(out, (await r.json()).entities ?? {}); } return out; };
+    const ids = (e, p) => (e?.claims?.[p] ?? []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
+    const label = (e) => e?.labels?.en?.value ?? null;
+    try { const top = (await ents([qid], 'claims|labels'))?.[qid]; if (!top) return null;
+      const partIds = ids(top, 'P527'); const parts = partIds.length ? await ents(partIds, 'claims|labels') : {};
+      const kindIds = [...new Set([...ids(top, 'P31'), ...Object.values(parts).flatMap((e) => [...ids(e, 'P31'), ...ids(e, 'P106')])])];
+      const names = kindIds.length ? await ents(kindIds, 'labels') : {}; const nm = (q) => label(names?.[q]) ?? null;
+      return { qid, label: label(top), kinds: ids(top, 'P31').map(nm).filter(Boolean), url: `https://www.wikidata.org/wiki/${qid}`,
+        parts: partIds.map((q) => ({ qid: q, label: label(parts[q]) ?? q, kinds: ids(parts[q], 'P31').map(nm).filter(Boolean), jobs: ids(parts[q], 'P106').map(nm).filter(Boolean) })) };
+    } catch { return null; } }
+  window.Dict = { lookup, wikidata, lookupPhrase, formsOf, candidates, definitionOf, SOURCES: SOURCES.map((s) => s.name) };
 })();
