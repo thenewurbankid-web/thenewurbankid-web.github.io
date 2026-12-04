@@ -58,5 +58,24 @@
         if (means || d) return { word: w, means, line: means ? `${w[0].toUpperCase()}${w.slice(1)} means ${means}.` : null, source: s.name, url, tried, definition: d?.text ?? null, pos: d?.pos ?? null, definitions };
       } catch { /* blocked, offline or no entry: try the next source */ } }
     return { word: w, line: null, means: null, source: null, url: null, tried, definition: null, pos: null, definitions: [] }; }
-  window.Dict = { lookup, formsOf, candidates, definitionOf, SOURCES: SOURCES.map((s) => s.name) };
+  /**
+   * Look up a whole phrase or name ("wu tang clan") in Wikipedia: the titles that are this phrase (punctuation and case aside),
+   * best fit first: the summary that shares the most words with what was taught about it ("a rap group").
+   * Only the first sentence is kept, with its source; nothing else is copied.
+   * @memberof Dict
+   * @param {string} phrase two or more words
+   * @param {string[]} [context] words taught about it, used only to pick among pages
+   * @param {typeof fetch} [get] fetch, for tests
+   * @returns {Promise<{phrase: string, title: string, text: string, description: string|null, url: string, source: string, fits: string[]}|null>}
+   */
+  async function lookupPhrase(phrase, context = [], get = fetch) { const norm = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); const want = norm(phrase);
+    try { const r = await get(`https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(phrase)}&limit=5&namespace=0&format=json&origin=*`); if (!r.ok) return null;
+      const titles = ((await r.json())[1] ?? []).filter((t) => norm(t.replace(/\s*\(.*\)$/, '')) === want); const out = [];
+      for (const t of titles.slice(0, 3)) { const s2 = await get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, '_'))}`); if (!s2.ok) continue; const j = await s2.json();
+        if (j.type === 'disambiguation' || !j.extract) continue; const text = (j.extract.match(/^.*?[.!?](?=\s|$)/) ?? [j.extract])[0];
+        const words = new Set(norm(`${j.description ?? ''} ${j.extract}`).split(' ')); const fits = [...new Set(context.map((w) => w.toLowerCase()))].filter((w) => words.has(w) || words.has(`${w}s`));
+        out.push({ phrase: want, title: j.title ?? t, text, description: j.description ?? null, url: j.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(t)}`, source: 'Wikipedia', fits }); }
+      out.sort((a, b) => b.fits.length - a.fits.length); return out[0] ?? null;
+    } catch { return null; } }
+  window.Dict = { lookup, lookupPhrase, formsOf, candidates, definitionOf, SOURCES: SOURCES.map((s) => s.name) };
 })();

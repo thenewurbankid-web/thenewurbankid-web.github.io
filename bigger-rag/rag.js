@@ -116,11 +116,14 @@
     const entry = (line, from) => ({ line, source: { layer: 3, name: from === 'chat' ? 'chat' : 'paragraphs' } });
     let Wrun = base.W, kRun = base.told;
     for (const { line, from, para } of lines) {
-      const e = entry(line, from); const Wnext = readOn(Wrun, e);
+      const e = entry(line, from); let gate = null;
+      /* a line told in the chat goes through the say-back gate: Bigger says it back, and keeps it only if that matches (or asks) */
+      const Wnext = from === 'chat' && b.sayBackGate ? (() => { const X = copyWorld(Wrun); const before = b.believe(X); X.source = e.source.name; const res = b.engine.execute(e.line, b.brain, X); X.source = null; gate = b.sayBackGate(e.line, before, X, res); return X; })() : readOn(Wrun, e);
+      if (gate?.verdict === 'ask') { report.push({ line, from, para, kept: false, clash: null, saysBack: [], newWords: [], replaced: [], asks: gate.ask ?? [], gate }); continue; }
       const k0 = kRun; const now = b.knows(Wnext).told;
       const added = now.filter((s) => !k0.includes(s)); const clash = clashOf(k0, now);
       const unknown = [...new Set((line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !known(ok0, w) && !pack.some((e) => e.line.toLowerCase().match(/[a-z]+/g)?.includes(w))))];
-      const r = { line, from, para, kept: false, clash, saysBack: added, newWords: unknown, replaced: [] };
+      const r = { line, from, para, kept: false, clash, saysBack: added, newWords: unknown, replaced: [], guess: gate?.verdict === 'guess' ? gate.guess : null, gate };
       if (from === 'chat' && added.length && clash) { /* the user's correction wins: take out the lines that said the old fact */
         for (const c of clash) for (const old of report) if (old.kept && old.saysBack.includes(c.was)) { old.kept = false; old.replacedBy = line; const i = pack.findIndex((e) => e.line === old.line); if (i >= 0) pack.splice(i, 1); r.replaced.push(c); }
         r.clash = null; }

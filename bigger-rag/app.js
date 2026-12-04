@@ -30,7 +30,8 @@
     line = line.trim().replace(/([^.!])$/, '$1.'); const qb = el('div', 'q', line); qb.append(el('span', 'mood', ' · told to Bigger'));
     chatLines = [...chatLines.filter((c) => c !== line), line]; apply();
     const r = kb.report.filter((x) => x.from === 'chat' && x.line === line).at(-1); const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'));
-    if (r?.kept) { t.append(el('div', null, `Got it: ${r.saysBack.join(' ')}`)); if (r.replaced.length) t.append(el('div', 'says', `This replaces ${r.replaced.map((c) => `"${c.was}"`).join(', ')}. You can delete it in the facts list.`)); }
+    if (r?.asks?.length) { t.append(el('div', null, `I did not keep it. I read it as: ${(r.gate?.said ?? []).join(' ') || 'nothing I can keep'} That does not match your line, so I ask: ${r.asks.join(' ')}`)); chatLines = chatLines.filter((c) => c !== line); apply(); }
+    else if (r?.kept) { t.append(el('div', null, `Got it: ${r.saysBack.join(' ')}${r.guess ? ` (my guess: ${[].concat(r.guess).join(' ')})` : ''}`)); if (r.replaced.length) t.append(el('div', 'says', `This replaces ${r.replaced.map((c) => `"${c.was}"`).join(', ')}. You can delete it in the facts list.`)); }
     else { chatLines = chatLines.filter((c) => c !== line); apply(); t.append(el('div', null, r?.already ? 'Nothing changed. I already hold that, or a name keeps the first kind it was given, and I ask if it is another one.' : `I couldn't read that${r?.newWords.length ? `. Words I don't hold yet: ${r.newWords.join(', ')}` : ''}. Teach me those words first, and I will read it.`)); }
     toBigger(qb, t);
   }
@@ -323,7 +324,23 @@
      reaches words I know. WEB_MAX lookups is only a safety net. All of it stays unconfirmed. */
   const WEB_MAX = 12;
   const newWordsIn = (text, seen) => [...new Set(sug.unknown(text).map((u) => u.word.toLowerCase()))].filter((w) => !caseOf.has(w) && !seen.has(w) && /^[a-z']{2,}$/.test(w));
-  async function learnFromWeb(line) { if (!sug || !window.Dict) return []; const notes = []; const seen = new Set(webLines.map((x) => x.word));
+  /* names and phrases first ("wu tang clan"): a phrase is the part before "is/are/has" in a line you taught, when the question
+     has it, or a run of words I don't know (with one word on each side). Looked up whole, in Wikipedia; the page that fits what
+     you taught about it ("a rap group") wins. Its words are then not looked up one by one. */
+  function phrasesIn(line) { const q = ` ${line.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ')} `; const out = [];
+    for (const r of kb.report) { const m = /^(.+?) (?:is|are|has|have) /i.exec(r.line.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').trim()); const ph = m?.[1].replace(/^(the|a|an) /, ''); if (ph && ph.includes(' ') && q.includes(` ${ph} `)) out.push(ph); }
+    const toks = q.trim().split(' '); const unk = new Set(newWordsIn(line, new Set()));
+    for (let i = 0; i < toks.length; i++) { if (!unk.has(toks[i])) continue; let j = i; while (j + 1 < toks.length && unk.has(toks[j + 1])) j++; if (j > i) { if (i > 0 && j + 1 < toks.length) out.push(toks.slice(i - 1, j + 2).join(' ')); if (j + 1 < toks.length) out.push(toks.slice(i, j + 2).join(' ')); out.push(toks.slice(i, j + 1).join(' ')); } i = j; }
+    return [...new Set(out)].slice(0, 4); }
+  async function learnPhrases(line, seen) { const notes = [];
+    for (const ph of phrasesIn(line)) { if (seen.has(ph) || [...seen].some((x) => x.includes(' ') && x.includes(ph))) continue; seen.add(ph);
+      const about = kb.report.filter((r) => r.line.toLowerCase().includes(ph)).flatMap((r) => r.line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !ph.split(' ').includes(w) && knownWords.has(w) && w.length > 2);
+      const r = await window.Dict.lookupPhrase(ph, about);
+      notes.push(r ? { word: ph, phrase: true, definition: r.text, source: r.source, url: r.url, title: r.title, fits: r.fits, depth: 0, parent: null, newWords: [], tried: ['Wikipedia'] } : { word: ph, phrase: true, definition: null, tried: ['Wikipedia'], depth: 0, parent: null, newWords: [] });
+      if (r) { webLines.push({ v: 2, word: ph, line: null, source: r.source, url: r.url, definition: r.text, pos: r.description, title: r.title, fits: r.fits, phrase: true, ok: false, at: new Date().toISOString().slice(0, 10) }); for (const w of ph.split(' ')) seen.add(w); break; } }
+    return notes; }
+  async function learnFromWeb(line) { if (!sug || !window.Dict) return []; const seen = new Set(webLines.map((x) => x.word)); for (const x of webLines) if (x.phrase) for (const w of x.word.split(' ')) seen.add(w);
+    const notes = await learnPhrases(line, seen);
     let frontier = newWordsIn(line, seen).slice(0, 3).map((w) => ({ w, parent: null, depth: 0, cost: 0 })); for (const x of frontier) seen.add(x.w); let n = 0;
     while (frontier.length && n < WEB_MAX) { frontier.sort((a, b) => a.cost - b.cost || a.depth - b.depth);
       const batch = frontier.splice(0, Math.min(4, WEB_MAX - n)); n += batch.length;
@@ -389,7 +406,7 @@
     const guess = skipped.length && raw != null ? `Reading it without ${skipped.map((x) => `"${x}"`).join(', ')}, a word I was not taught: ` : '';
     /* when Bigger does not know, it still says what it holds about a word of the question: its "X means Y." line (from the web: marked) */
     const chainOf2 = (w) => { const out = []; const walk = (p) => { for (const y of webLines.filter((z) => z.parent === p)) { out.push(y.word); walk(y.word); } }; walk(w); return out; };
-    const defLines = raw == null ? webLines.filter((x) => x.definition && !x.parent && new RegExp(`(^|[^a-z'])${x.word}(?![a-z'])`, 'i').test(line)).map((x) => `${x.source} says (unconfirmed): ${cap(x.word)}${x.pos ? ` (${x.pos})` : ''}: ${x.definition.replace(/([^.!?])$/, '$1.')}${chainOf2(x.word).length ? ` (I looked up the words in it too: ${chainOf2(x.word).join(', ')}.)` : ''}`) : [];
+    const defLines = raw == null ? webLines.filter((x) => x.definition && !x.parent && new RegExp(`(^|[^a-z'])${x.word}(?![a-z'])`, 'i').test(line)).map((x) => `${x.source} says (unconfirmed): ${x.phrase ? `${x.title}${x.fits?.length ? ` (fits what you taught: ${x.fits.join(', ')})` : ''}` : `${cap(x.word)}${x.pos ? ` (${x.pos})` : ''}`}: ${x.definition.replace(/([^.!?])$/, '$1.')}${chainOf2(x.word).length ? ` (I looked up the words in it too: ${chainOf2(x.word).join(', ')}.)` : ''}`) : [];
     const meantLines = raw == null ? more.means.filter(([a]) => new RegExp(`(^|[^a-z'])${a}(?![a-z'])`, 'i').test(line)).map(([a, b]) => { const wl = webLines.find((x) => x.word === a); return `${cap(a)} means ${b}${wl ? ` (from ${wl.source}${wl.ok ? '' : ', unconfirmed'})` : ''}.`; }) : [];
     const heldNote = `${meantLines.length ? ` All I hold about it: ${meantLines.join(' ')}` : ''}${defLines.length ? ` ${defLines.join(' ')}` : ''}`;
     const said0 = raw != null ? `${guess}${why ?? (guess && rs?.so ? `${dot(raw)} ${rs.so}` : cap(raw))}` : listed ? `I don't know (${listed.why}).` : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
@@ -404,8 +421,9 @@
     /* the thinking line, high level (owner Dec 4): 3 or 4 plain sentences of what Bigger is doing, built from this turn's data.
        Every detail (each fact, the chain, the subject lines) goes quietly into the chain that opens on click. */
     const bragSteps = async (c) => { const say = async (text, who = 'bigger') => { c.step(text, who); await pause(pace()); }; const note = (text, who = 'bigger') => c.step(text, who, true);
-      for (const n of webNotes.filter((x) => !x.parent)) await say(`Looking up "${n.word}" on the web, word by word until it resolves (simplest definitions first).`, 'search');
+      for (const n of webNotes.filter((x) => !x.parent)) await say(n.phrase ? `Looking up "${n.word}" on the web as one name.` : `Looking up "${n.word}" on the web, word by word until it resolves (simplest definitions first).`, 'search');
       for (const n of webNotes) { const pre = `${'  '.repeat(n.depth)}${n.parent ? `↳ in "${n.parent}": ` : ''}`;
+        if (n.phrase) { note(n.definition ? `"${n.word}" as one name: ${n.title} · ${n.source}, unconfirmed${n.fits?.length ? `. Fits what you taught: ${n.fits.join(', ')}` : ''}. ${n.definition}` : `"${n.word}" as one name: no page found (tried Wikipedia)`, 'search'); continue; }
         note(n.definition || n.line ? `${pre}${n.word}${n.form ? ` (as "${n.form}")` : ''}: ${n.definition ?? ''}${n.line ? ` (synonym: ${n.line})` : ''} · ${n.source}, unconfirmed${n.newWords.length ? `. New to me: ${n.newWords.join(', ')}` : ''}` : `${pre}${n.word}: no entry (tried ${n.tried.join(', ')})`, 'search'); }
       if (webNotes.length) { const none = webNotes.filter((x) => !x.definition && !x.line).map((x) => x.word);
         note(webNotes.left?.length ? `Stopped after ${WEB_MAX} lookups (a safety net). Still new to me: ${[...webNotes.left, ...none].join(', ')}.` : none.length ? `Resolved except ${none.join(', ')}: no dictionary entry.` : 'Resolved: every word of these definitions is one I know or have just looked up.', 'search'); }
