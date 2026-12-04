@@ -99,7 +99,7 @@
     const list = el('div', 'beatsv'); const set = (i) => { const x = beats[i]; meterTitle.textContent = `${x.k} · ${x.t}`; for (const k in cells) { if (cells[k].textContent !== String(x.m[k])) { cells[k].textContent = String(x.m[k]); cells[k].classList.remove('tick'); void cells[k].offsetWidth; cells[k].classList.add('tick'); } } for (const [j, n] of [...list.children].entries()) n.classList.toggle('on', j === i); };
     beats.forEach((x, i) => { const b = el('div', `sbeat${x.tone ? ' ' + x.tone : ''}`); b.dataset.testid = 'story-step'; b.append(el('div', 'sk2', x.k), el('h3', null, x.t), el('p', null, x.p));
       if (x.teach) { const t = el('div', 'teach'); t.append(el('span', null, 'You type'), el('code', null, x.teach)); b.append(t); }
-      const chat = el('div', 'schat'); chat.append(el('div', 'sq', x.q)); for (const [l, v2] of x.out) { const o = el('div', 'so'); o.append(el('span', null, l), el('div', null, v2)); chat.append(o); } b.append(chat);
+      const chat = el('div', 'schat'); chat.append(el('div', 'squ', x.q)); for (const [l, v2] of x.out) { const o = el('div', 'so'); o.append(el('span', null, l), el('div', null, v2)); chat.append(o); } b.append(chat);
       if (x.note) b.append(el('p', 'snote', x.note)); list.append(b); });
     const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) set([...list.children].indexOf(e.target)); }, { rootMargin: '-40% 0px -45% 0px' });
     for (const n of list.children) io.observe(n); set(0);
