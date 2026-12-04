@@ -136,14 +136,19 @@
     const sm = $('s-model'); sm.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
     const hd = el('div', 'shd'); hd.append(el('span', 'sk', '01 / What Bigger is'), el('h2', null, 'It knows what it was taught, and says why.'), el('p', null, 'Teach it plain lines. It works the answer out from them, with no LLM.')); sm.append(hd);
     /* a worked example in three beats, run live by the real engine on two taught lines: nothing here is canned */
-    const TAUGHT = ['Leo is an intern.', 'An intern can not buy.'], ASK = 'Can Leo buy?';
+    const TAUGHT = ['Leo is an intern.', 'An intern is a worker.', 'A worker can not buy.'], ASK = 'Can Leo buy?';
     const wkb = D.teach(TAUGHT.join(' ')); const wr = D.biggerRetrieve(wkb, ASK); const wrs = reasonsOf(wr, [{ name: 'Leo' }]);
     const chainTxt = String(wr.because ?? '').replace(/\bleo\b/g, 'Leo'); const [path0, tail] = chainTxt.split(':'); const nodes = [...path0.split('->').map((x) => x.trim()).filter((x) => x && x !== 'thing'), ...(tail ? [tail.trim()] : [])];
     const model = el('div', 'model'); const beats = el('div', 'beats');
     const beat = (n, label, body) => { const b = el('div', 'beat'); b.style.setProperty('--d', `${n * 0.9}s`); b.append(el('div', 'bl', label), body); beats.append(b); return b; };
     const t1 = el('div', 'bt'); for (const l of TAUGHT) t1.append(el('div', 'line', l)); beat(0, 'You teach', t1);
-    const g = el('div', 'graph'); nodes.forEach((x, k) => { if (k) g.append(el('span', 'ga', '→')); g.append(el('span', `gn${k === nodes.length - 1 && tail ? ' end' : ''}`, x)); }); beat(1, 'Bigger knows', g);
-    const t3 = el('div', 'bt'); t3.append(el('div', 'line wq', ASK), el('div', 'line wa', wr.by === 'bigger' ? `${cap(wr.answer)}. Because ${wrs?.because ?? chainTxt}.` : 'I don\'t know.')); beat(2, 'You ask', t3);
+    /* every word of every taught line shows: the things are nodes, the words that join them are the labels on the links (read from the lines, by code) */
+    const words = (l) => l.replace(/[.?!]$/, '').split(/\s+/); const lowerAll = (a) => a.map((x) => x.toLowerCase());
+    const gnodes = nodes.slice(0, tail ? -1 : undefined); if (tail) gnodes.push(words(tail).at(-1));
+    const linkOf = (a, b) => { for (const l of TAUGHT) { const ws = words(l), lw = lowerAll(ws); const i = lw.indexOf(a.toLowerCase()), j = lw.lastIndexOf(b.toLowerCase()); if (i >= 0 && j > i) return { label: ws.slice(i + 1, j).join(' ').toLowerCase(), lead: i > 0 ? ws.slice(0, i).join(' ') : '', line: l }; } return { label: '→', lead: '', line: '' }; };
+    const g = el('div', 'graph'); gnodes.forEach((x, k) => { if (k) { const ln = linkOf(gnodes[k - 1], x); const a = el('span', 'ga lbl', ln.label); a.title = ln.line; g.append(a); }
+      g.append(el('span', `gn${k === gnodes.length - 1 && tail ? ' end' : ''}`, x)); }); beat(1, 'Bigger knows', g);
+    const t3 = el('div', 'bt'); t3.append(el('div', 'line wq', ASK), el('div', 'line wa', wr.by === 'bigger' ? `${cap(wr.answer)}. Because ${(() => { const used = gnodes.slice(1).map((x, k) => linkOf(gnodes[k], x).line.replace(/\.$/, '')).filter(Boolean); const ls = used.map((l, k) => (k ? l[0].toLowerCase() + l.slice(1) : l)); return ls.length > 1 ? `${ls.slice(0, -1).join(', ')}, and ${ls.at(-1)}` : ls[0] ?? (wrs?.because ?? chainTxt); })()}.` : 'I don\'t know.')); beat(2, 'You ask', t3);
     const replay = el('button', 'btn sm ghost', '↻ Play again'); replay.onclick = () => { beats.classList.remove('play'); void beats.offsetWidth; beats.classList.add('play'); };
     new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { beats.classList.add('play'); o.disconnect(); } }, { threshold: 0.4 }).observe(beats);
     const left = el('div', 'mleft'); left.append(beats, replay);
