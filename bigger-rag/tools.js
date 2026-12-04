@@ -24,8 +24,8 @@
   const obj = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 
   const TOOLS = [
-    { name: 'list_samples', description: 'List the built-in samples and their test questions.', inputSchema: obj(), run: (_, a) => a.samples() },
-    { name: 'load_sample', description: 'Load a sample (fills JSON data if it has any, the paragraphs, and Bigger\'s facts; clears the chat score).', inputSchema: obj({ id: str('Sample id from list_samples, e.g. "farm" or "pets".') }, ['id']), run: (i, a) => a.pickSample(i.id) },
+    { name: 'list_samples', description: 'List the examples (search, handbook, assets) and their test questions.', inputSchema: obj(), run: (_, a) => a.samples() },
+    { name: 'load_sample', description: 'Load an example (its table, To English code, sentences and Bigger\'s facts; clears the chat score). The BRAG subject stays as it is.', inputSchema: obj({ id: str('Example id from list_samples: "search", "handbook" or "assets".') }, ['id']), run: (i, a) => a.pickSample(i.id) },
     { name: 'get_paragraphs', description: 'Read the paragraphs box: the only source both RAG and Bigger use.', inputSchema: obj(), run: (_, a) => ({ paragraphs: a.getParagraphs() }) },
     { name: 'set_paragraphs', description: 'Replace the paragraphs (blank line between paragraphs). Bigger re-reads them in order; first said wins. Clears chat facts and the score.', inputSchema: obj({ text: str('The new paragraphs.') }, ['text']), run: (i, a) => a.setParagraphs(i.text) },
     { name: 'reread_paragraphs', description: 'Re-read the paragraphs box as it is now and reset the score.', inputSchema: obj(), run: (_, a) => a.reread() },
@@ -52,6 +52,7 @@
     { name: 'get_last_result', description: 'The last question\'s full result: both sides\' facts and answers, BRAG direct, and the prompts sent.', inputSchema: obj(), run: (_, a) => a.getLast() },
     { name: 'get_score', description: 'Running score: rag, ret (BRAG with the answer step) and dir (BRAG direct, no LLM): asked, right, wrong, missed, tokens, time.', inputSchema: obj(), run: (_, a) => a.getScore() },
     { name: 'set_answer_with', description: 'Choose the answer step for both sides: "none" (no LLM), "openai" (any OpenAI-compatible API), "anthropic", or "webllm" (experimental in-browser model; call load_webllm first, turns never wait for it). Mode "rephrase" rewords each side\'s own answer from its facts; "generate" answers from the facts. A key stays in this browser only.', inputSchema: obj({ kind: { type: 'string', enum: ['none', 'webllm', 'openai', 'anthropic'] }, mode: { type: 'string', enum: ['rephrase', 'generate'] }, webllmModel: str('Optional WebLLM model id.'), base: str('Optional API base URL (openai kind).'), model: str('Optional API model name.'), key: str('Optional API key; kept in this page only.') }, ['kind']), run: (i, a) => a.setAnswerWith(i) },
+    { name: 'set_rag_search', description: 'Choose RAG\'s search: "keyword" (BM25, instant) or "embeddings" (all-MiniLM-L6-v2 in the browser, cosine, top 3; downloads about 23 MB once). Turns never wait for the download.', inputSchema: obj({ search: { type: 'string', enum: ['keyword', 'embeddings'] } }, ['search']), run: (i, a) => a.setRagSearch(i.search) },
     { name: 'load_webllm', description: 'Download and start the chosen WebLLM model (needs WebGPU; can take minutes the first time).', inputSchema: obj(), run: (_, a) => a.loadWebLLM() },
   ];
 

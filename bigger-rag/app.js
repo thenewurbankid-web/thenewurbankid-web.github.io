@@ -33,27 +33,37 @@
     $('chat').append(t); t.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }
   const blank = () => ({ ms: 0, asked: 0, right: 0, wrong: 0, missed: 0, tokens: 0, clashes: 0, graded: 0 });
-  const isSample = () => !chatLines.length && [S.docs.trim(), S.docsWrongFirst.trim()].includes($('docs').value.trim());
+  const isSample = () => !chatLines.length && [S.docs, S.docsWrongFirst].filter(Boolean).map((x) => x.trim()).includes($('docs').value.trim());
   const wrongFirst = () => $('docs').value.trim() === S.docsWrongFirst.trim();
 
   function intro() {
     const chat = $('chat'); chat.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
-    box.append(el('h2', null, 'RAG vs BRAG'));
-    if (isSample() && S.examples) { const tr = el('div', 'try'); tr.append(el('div', 'tryh', 'Try this. Each one shows where plain RAG slips:'));
+    box.append(el('div', 'kick', 'A live comparison, in your browser'));
+    box.append(el('h2', 'big', 'Right facts, not similar sentences.'));
+    box.append(el('p', 'lead', 'Plain RAG searches for sentences that look like your question. BRAG has Bigger read the same sentences into facts and work the answer out by logic. Ask the same question; compare the two replies and the cards they fill from the table.'));
+    const strip = el('div', 'strip'); for (const t of ['Browser only', 'No backend', 'No LLM needed', 'Answer keys from the data']) strip.append(el('span', null, t)); box.append(strip);
+    /* the flow of one turn, drawn */
+    const flow = el('div', 'flow'); const node = (k, v) => { const n = el('div', 'fn'); n.append(el('div', 'fk', k), el('div', 'fv', v)); return n; };
+    const two = el('div', 'f2'); two.append(node('RAG · search', 'similar sentences → answer'), node('BRAG · Bigger', 'facts by logic → answer'));
+    flow.append(node('Your question', isSample() ? `about the ${S.table} table` : 'about your text'), el('div', 'fa', '↓'), node('Same sentences', 'made from the table by the To English code'), el('div', 'fa', '↙ ↘'), two, el('div', 'fa', '↓'), node('Card', 'picks rows by ID + fields; code fills the values'));
+    box.append(flow);
+    if (isSample()) { box.append(el('div', 'kick', `Example · ${S.title}`)); box.append(el('p', 'lead', S.blurb)); }
+    if (isSample() && S.examples) { const tr = el('div', 'try'); tr.append(el('div', 'tryh', 'Try one:'));
       for (const x of S.examples) { const b = el('button', 'ex'); b.dataset.testid = 'example'; b.append(el('b', null, x.q), el('span', null, x.shows)); b.onclick = () => ask(x.q); tr.append(b); }
       box.append(tr); }
     const how = el('details', 'fine'); how.append(el('summary', null, 'How it works'));
     how.append(el('p', null, 'Both sides first retrieve FACTS from the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template, rephrase or generate) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by its answering subject.'));
-    if (isSample()) how.append(el('p', null, S.blurb)); else how.append(el('p', null, 'Your own text is loaded. Ask a question about it below.')); box.append(how);
+    how.append(el('p', null, 'Cards: an answerer never writes values. It returns {answer, card, ids, fields}; code fills the values from the table by ID, and an ID or field that is not in the table shows as an error. BRAG direct picks by code from Bigger\'s reasoning chain; with an LLM, both sides get the same pick prompt with their facts, each fact tagged with the row IDs it names.'));
+    how.append(el('p', null, 'One BRAG subject (bottom left) is used for every example. It is plain lines; edit one and ask again.')); box.append(how);
     if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
       const run = el('button', 'btn sm', `Run all ${S.questions.length}`); run.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(run);
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); box.append(all); }
-    const fine = el('details', 'fine'); fine.append(el('summary', null, 'Read before trusting the score'));
+    const fine = el('details', 'fine'); fine.append(el('summary', null, 'What the score does and does not mean'));
     const caveats = el('ul');
     for (const s of ['With no LLM, RAG answers with a simple sentence picker, which can\'t say yes or no. Pick an LLM (top right) for a fair baseline; both sides then get the same prompt.',
-      'Bigger keeps whatever it reads first; a later line that clashes is flagged, not learned. Plain RAG doesn\'t depend on order.',
-      'The answering subject decides the wording. Out of the box it says "I don\'t know" when it was not told (Is Atlas a service? It was told Atlas is a server, never that it is not a service). Edit its lines to change that, for example "When I was not told, I say no."',
-      'Bigger reads simple English only. Look-alike names with two words (Atlas Backup) are read loosely; see Bigger\'s facts.']) caveats.append(el('li', null, s));
+      'The examples and questions were written for this demo, in the simple English Bigger reads. The answer keys are computed from the tables. A "no" about places or rules also counts "I don\'t know" as right.',
+      'Bigger keeps whatever it reads first; a later line that clashes is flagged, not learned. It reads simple English only: numbers up to 10, one-word places, and a small set of verbs.',
+      'The BRAG subject decides the wording. It says "no" when it was not told, because a table says all there is.']) caveats.append(el('li', null, s));
     fine.append(caveats); box.append(fine);
     const ag = el('details', 'fine'); ag.append(el('summary', null, 'Use it with Claude in Chrome'));
     ag.append(el('p', null, 'Every box has a label, and the page offers tools (window.BRAG, and WebMCP where the browser has it). Ask Claude, for example:'));
@@ -68,7 +78,7 @@
     const t = ` ${String(answer ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ')} `, has = (w) => t.includes(` ${w} `);
     if (answer == null) return key.unknownOk ? 'right' : 'missed';
     if (key.wrong.some(has)) return 'wrong';
-    return key.right.some(has) ? 'right' : 'missed';
+    return (key.all ? key.right.every(has) : key.right.some(has)) ? 'right' : 'missed';
   }
   const LABEL = { right: 'Right', wrong: 'Wrong', missed: 'Missed' };
 
@@ -76,11 +86,35 @@
   let queue = Promise.resolve();
   const ask = (q) => { queue = queue.then(() => turn(q)).catch((e) => console.error(e)); return queue; };
   /* the answer step, same prompt template for both sides; an LLM failure never loses the answer: it falls back to the no-LLM one */
-  async function side(cfg, facts, q, draft, onText) {
+  async function side(cfg, facts, q, draft, onText, rules = null) {
     if (!cfg || !facts.length) return null; const mode = $('llmmode').value;
-    try { const r = await window.LLM.answer(cfg, facts, q, mode, draft, onText); return { ...r, mode, text: window.LLM.saysUnknown(r.text) ? null : r.text, raw: r.text }; }
-    catch (e) { return { error: e.message, mode, sent: { system: window.LLM.MODES[mode], user: window.LLM.prompt(facts, q, mode, draft) } }; }
+    try { const r = await window.LLM.answer(cfg, facts, q, mode, draft, onText, rules);
+      if (rules) { const { pick, error } = window.Cards.parse(r.text); const said = pick?.answer ?? ''; return { ...r, mode, pick, perr: error, text: !pick || window.LLM.saysUnknown(said) ? null : said, raw: r.text }; }
+      return { ...r, mode, text: window.LLM.saysUnknown(r.text) ? null : r.text, raw: r.text }; }
+    catch (e) { return { error: e.message, mode, sent: { system: `${window.LLM.MODES[mode]}${rules ? ` ${rules}` : ''}`, user: window.LLM.prompt(facts, q, mode, draft) } }; }
   }
+  /* a chip on a card was clicked: show that row (and cell) in the table, and its sentence in the paragraphs */
+  function showRow(ri, col) {
+    const p = $('p-table'); if (p.classList.contains('min')) p.querySelector('.min').click(); if ($('datatable').hidden) $('tabtable').click();
+    for (const x of document.querySelectorAll('#datatable .hl, #datatable .hlc')) x.classList.remove('hl', 'hlc');
+    const tr = document.querySelector(`#datatable tr[data-row="${ri}"]`); if (!tr) return; tr.classList.add('hl'); const td = col ? tr.querySelector(`td[data-col="${CSS.escape(col)}"]`) : null; if (td) td.classList.add('hlc');
+    (td ?? tr).scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    const rows = records() ?? []; const name = String(rows[ri]?.name ?? Object.values(rows[ri] ?? {})[1] ?? ''); const docs = $('docs'); if (!name || docs.hidden) return;
+    /* the paragraph that starts a sentence with this name */
+    const starts = new RegExp(`(^|[.!?]\\s+)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    let at = 0; for (const part of docs.value.split(/(\n\s*\n)/)) { if (!/^\s*$/.test(part) && starts.test(part)) { docs.focus({ preventScroll: true }); docs.setSelectionRange(at, at + part.length);
+      docs.scrollTop = (docs.value.slice(0, at).split('\n').length - 1) * (docs.scrollHeight / docs.value.split('\n').length) - 8; return; } at += part.length; }
+  }
+  /* RAG's search: keyword (BM25, instant) or the standard embeddings search once its model is loaded; never waits for a download */
+  async function ragSearch(q) {
+    const want = $('ragsearch').value === 'emb'; const of = `of ${chunks.length} passages`;
+    if (!want || !window.Embed.ready()) return { ...D.plainRag(ix, q), how: `keyword search (BM25), top 3 ${of}${want ? ' (embeddings still loading)' : ''}` };
+    const found = await window.Embed.search(chunks, q); const best = D.read(found, D.terms(q).map((term) => ({ term, weight: 1 })));
+    return { answer: best?.sentence ?? null, from: best?.chunk ?? null, found, tokens: D.tokens(found.map((r) => r.chunk.text).join('\n\n') + '\n\nQuestion: ' + q), how: `embeddings (${window.Embed.MODEL}), cosine, top ${window.Embed.K} ${of}` };
+  }
+  async function setRagSearch(kind) { $('ragsearch').value = kind; if (kind !== 'emb') { $('embtext').textContent = 'Keyword search: instant, no download.'; return { search: 'keyword' }; }
+    try { await window.Embed.load((f, t) => { $('embtext').textContent = `${t}${f > 0 && f < 1 ? ` ${Math.round(f * 100)}%` : ''}`; }); return { search: 'embeddings', model: window.Embed.MODEL, ready: true }; }
+    catch (e) { $('embtext').textContent = `Could not load embeddings: ${e.message}. Using keyword search.`; $('ragsearch').value = 'bm25'; return { search: 'keyword', error: e.message }; } }
   /* which LLM can answer right now: a browser model that is not loaded yet is skipped, never waited for */
   function usableCfg() { const cfg = llmCfg(); if (cfg?.kind === 'webllm' && !window.LLM.webllmReady()) return { skip: 'The browser model is not loaded yet (press Load), so this turn ran without an LLM.' }; return cfg; }
   /* each side's FACTS, the only thing its answer step sees: RAG = the passages retrieved by search; BRAG = the facts Bigger retrieved by logic */
@@ -100,8 +134,12 @@
     const dc = pending(cfg ? 'BRAG direct · no LLM' : 'BRAG', true), rc = cfg ? pending('BRAG + LLM', true) : null, pc = pending(cfg ? 'RAG + LLM' : 'RAG', false);
 
     /* retrieval, both sides (real work, timed): RAG searches the sentences; Bigger finds facts by logic */
-    let t = performance.now(); const p = D.plainRag(ix, q); const pF = ragFacts(p); const pFind = performance.now() - t; const pClash = p.found.filter((x) => D.check(kb, x.chunk).clash).length;
+    let t = performance.now(); const p = await ragSearch(q); const pF = ragFacts(p); const pFind = performance.now() - t; const pClash = p.found.filter((x) => D.check(kb, x.chunk).clash).length;
     t = performance.now(); const r = D.biggerRetrieve(kb, q); r.missing ??= []; const w = r.missing.length ? null : worded(q); const rF = bragFacts(r); const rFind = performance.now() - t;
+    /* cards: both sides' facts carry row IDs the same way; the answerer picks card, IDs and fields; code fills the values */
+    const rows = records() ?? []; const C = window.Cards; const rules = rows.length ? C.rules(rows) : null;
+    const pFT = C.tag(pF, rows), rFT = C.tag(rF, rows); const idsOf = (fs) => [...new Set(fs.flatMap((f) => C.idsIn(f, rows)))];
+    const cards = {}; const cardFor = (c, pick, offered, path, who, side) => { if (!rows.length || !pick) return; const f = C.fill(pick, rows, offered); cards[side] = { pick, filled: { card: f.card, items: f.items.map(({ id, name, fields }) => ({ id, name, fields })), errors: f.errors, notes: f.notes } }; c.ui(C.render(f, showRow, path), pick, f, who); };
     const knowsNot = r.by !== 'bigger' && /don't know/i.test(r.asked?.said ?? '');
     const raw = r.missing.length || knowsNot ? null : w ? (w.said || (w.asks.length ? w.asks[0] : null)) : r.answer;
     const said = raw != null ? cap(raw) : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
@@ -116,32 +154,33 @@
     const dg = grade(q, raw);
     const runDirect = async () => { await bragSteps(dc); await typeIn(dc, said); dc.stop(rFind);
       dc.set(said, dg, [ms(rFind), '0 LLM tokens', r.by === 'bigger' ? `because ${r.because}` : r.missing.length ? 'does not know' : `${r.facts.length} facts`, ...(w?.asks ?? []).map((x) => ({ warn: `Bigger asks: ${x}` })), ...(w?.guesses ?? []).map((x) => `reading: ${x}`), w ? `worded by: ${w.applied.join(' ')}` : null, cfg ? null : skipNote], () => proof(r, null, w), raw == null, bFacts);
+      const dPick = C.pickByCode(r, raw ?? null, q, rows); cardFor(dc, dPick, null, r.by === 'bigger' ? chainOf(r.because).split(' → ').map((x) => x.replace(/^in /, '').trim()).filter((x) => x && !/\s(can|has)\s/.test(x)).map((x) => rows.find((y) => [String(y.name).toLowerCase(), String(y.name).toLowerCase().replace(/s$/, '')].includes(x))?.name ?? x) : [], 'code (no LLM)', 'direct');
       done(dc); lastTx = { question: q, answer: raw ?? null, by: r.by, facts: r.facts.map((f) => ({ fact: f.s, source: f.source.kind === 'paragraph' ? `paragraph ${f.source.para}` : f.source.kind, because: f.source.because ?? f.because ?? null })) }; if ($('txon').checked) transformInto(dc.el, lastTx); };
 
     /* the answer step for each side, streamed; both sides in parallel (the browser model takes one at a time) */
     let pLLM = null, rLLM = null, pAns = p.answer, rAns = raw, pMs = pFind, rMs = rFind;
     const ask1 = async (c, facts, draft) => { if (!cfg || !facts.length) return null; c.tok.up = Math.ceil((window.LLM.MODES[mode].length + facts.join(' ').length + q.length) / 4);
       c.step(`${mode === 'rephrase' ? 'Rephrasing' : 'Generating'} with ${cfg.model || cfg.kind}`);
-      const x = await side(cfg, facts, q, draft, (text) => { c.stream(text); c.tok.down = Math.ceil(text.length / 4); });
+      const x = await side(cfg, C.tag(facts, rows), q, draft, (text) => { c.stream(text); c.tok.down = Math.ceil(text.length / 4); }, rules);
       if (x && !x.error) { if (x.inTok != null) c.tok.up = x.inTok; if (x.outTok != null) c.tok.down = x.outTok; } return x; };
-    const runRag = async () => { const t1 = performance.now(); pc.step(`Searching the sentences · ${p.found.length} passages`); await pause(140);
+    const runRag = async () => { const t1 = performance.now(); pc.step(`Searching · ${p.how}`); await pause(140);
       pLLM = await ask1(pc, pF, p.answer); pMs = pFind + (pLLM?.ms ?? 0);
       const ok = pLLM && !pLLM.error; pAns = ok ? pLLM.text : p.answer; const shown = pAns ?? (ok ? 'I don\'t know.' : null);
       if (!ok) { pc.step(`Picking the best sentence`); await pause(100); if (shown) await typeIn(pc, shown); }
       pc.stop(ok ? pMs : pFind);
-      pc.set(shown, grade(q, pAns), [ms(ok ? pMs : pFind), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, ok ? `before the LLM: "${p.answer ?? 'none'}"` : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
-      done(pc); };
+      pc.set(shown, grade(q, pAns), [ms(ok ? pMs : pFind), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, pLLM?.perr ? { warn: `LLM card JSON: ${pLLM.perr}` } : null, ok ? `before the LLM: "${p.answer ?? 'none'}"` : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
+      if (ok) cardFor(pc, pLLM.pick, idsOf(pF), [], 'the LLM, from passages', 'rag'); done(pc); };
     const runBrag = async () => { if (!rc) return; const t1 = performance.now(); await bragSteps(rc);
       rLLM = await ask1(rc, rF, raw); rMs = rFind + (rLLM?.ms ?? 0);
       const ok = rLLM && !rLLM.error; rAns = ok ? rLLM.text : raw; const shown = ok ? rLLM.text ?? 'I don\'t know.' : said; if (!ok) await typeIn(rc, shown);
       rc.stop(rMs);
-      rc.set(shown, grade(q, rAns), [ms(rMs), tokLine(rLLM, Math.ceil(rF.join(' ').length / 4)), `${rF.length} facts`, rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, ok ? `before the LLM: "${raw ?? 'I don\'t know'}"` : null], () => proof(r, rLLM, w), rAns == null, bFacts);
-      done(rc); };
+      rc.set(shown, grade(q, rAns), [ms(rMs), tokLine(rLLM, Math.ceil(rF.join(' ').length / 4)), `${rF.length} facts`, rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, rLLM?.perr ? { warn: `LLM card JSON: ${rLLM.perr}` } : null, ok ? `before the LLM: "${raw ?? 'I don\'t know'}"` : null], () => proof(r, rLLM, w), rAns == null, bFacts);
+      if (ok) cardFor(rc, rLLM.pick, idsOf(rF), [], 'the LLM, from Bigger\'s facts', 'brag'); else cardFor(rc, C.pickByCode(r, raw ?? null, q, rows), null, [], 'code (no LLM)', 'brag'); done(rc); };
     if (cfg?.kind === 'webllm') { await Promise.all([runDirect(), runRag().then(runBrag)]); } else await Promise.all([runDirect(), runRag(), runBrag()]);
 
     const llmOut = (x) => x ? (x.error ? { error: x.error, prompt: x.sent } : { text: x.raw, prompt: x.sent, tokens: (x.inTok ?? 0) + (x.outTok ?? 0) }) : null;
     const pTok = pLLM && !pLLM.error ? (pLLM.inTok ?? 0) + (pLLM.outTok ?? 0) : p.tokens; const rTok = rLLM && !rLLM.error ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : Math.ceil(rF.join(' ').length / 4);
-    last = { q, rag: { answer: pAns, ownAnswer: p.answer, llm: llmOut(pLLM), facts: pF, ms: pMs }, brag: { answer: rAns, ms: rMs, direct: { answer: raw, ms: rFind, tokens: 0, subjectLines: w?.applied ?? [], asks: w?.asks ?? [], readings: w?.guesses ?? [], engineSaid: r.answer ?? null }, by: r.by, because: r.because ?? null, llm: llmOut(rLLM), facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
+    last = { q, cards, search: p.how, rag: { answer: pAns, ownAnswer: p.answer, llm: llmOut(pLLM), facts: pF, ms: pMs }, brag: { answer: rAns, ms: rMs, direct: { answer: raw, ms: rFind, tokens: 0, subjectLines: w?.applied ?? [], asks: w?.asks ?? [], readings: w?.guesses ?? [], engineSaid: r.answer ?? null }, by: r.by, because: r.because ?? null, llm: llmOut(rLLM), facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
     tally(score.rag, grade(q, pAns), pTok, pClash, pMs); tally(score.ret, grade(q, rAns), rTok, 0, rMs); tally(score.dir, dg, 0, 0, rFind); renderScore();
   }
   /* the exact prompt one side sent, for the proof */
@@ -166,6 +205,10 @@
     d.addEventListener('toggle', () => { if (d.open && !inner.dataset.filled) { inner.dataset.filled = '1'; how().forEach((n) => inner.append(n)); } });
     return { el: c, tok,
       say(v) { verb.textContent = v; },
+      /* the answer card, and its pick as JSON under Reasoning */
+      ui(node, pick, filled, who) { ans.after(node); const b = el('div', 'pickbox'); b.append(el('div', 'tag', `Card picked by ${who}: card, IDs and fields only. Values were filled by code from the table, by ID.`), el('pre', null, JSON.stringify(pick, null, 1)));
+        if (filled.errors.length) b.append(el('div', 'warn', `${filled.errors.length} error${filled.errors.length > 1 ? 's' : ''}: ${filled.errors.join('; ')}`)); else b.append(el('div', 'fs', 'Every ID and field exists in the table.'));
+        d.insertBefore(b, inner); },
       step(text) { doneStep(); cur = el('div', 'st run'); cur.append(el('span', 'sti', '•'), el('span', null, text)); steps.append(cur); verb.textContent = text; },
       stream(text) { ans.className = 'ans'; ans.textContent = text; },
       stop(realMs) { doneStep(); clearInterval(timer); live.className = 'live done'; spin.textContent = '✓'; verb.textContent = 'Done'; paint(realMs ?? performance.now() - t0); },
@@ -179,7 +222,7 @@
   const pass = (r, drop, extra) => { const p = el('div', `pass${drop ? ' drop' : ''}`); p.append(el('div', 'tag', `passage ${r.chunk.id} · score ${r.score.toFixed(2)}${extra ? ' · ' + extra : ''}`)); p.append(el('div', 't', r.chunk.text)); return p; };
   function howRag(p, llm) {
     const out = []; if (llm && !llm.error) out.push(el('div', null, `The LLM read these passages and wrote: "${llm.raw}" (${ms(llm.ms).time})`)); if (llm?.sent) out.push(promptBox(llm));
-    out.push(el('div', null, p.found.length ? `Top ${p.found.length} passages (BM25). The reader picked the best sentence from passage ${p.from}.` : 'No passage shares a word with the question.'));
+    out.push(el('div', null, p.found.length ? `Top ${p.found.length} passages, ${p.how}. The reader picked the best sentence from passage ${p.from}.` : 'No passage shares a word with the question.'));
     for (const r of p.found) { const c = D.check(kb, r.chunk); out.push(pass(r, c.clash, c.clash ? `clashes: ${c.why.map((w) => `"${w.was}" vs "${w.now}"`).join('; ')}` : '')); }
     return out;
   }
@@ -280,7 +323,7 @@
         if (v == null || v === '') { tr.append(el('td', 'null', 'null')); return; }
         if (ty === 'enum') { const td = el('td'); td.append(el('span', 'pill', String(v))); tr.append(td); return; }
         tr.append(el('td', ty === 'pk' ? 'id' : ty === 'fk' ? 'fk' : ty === 'number' ? 'num' : ty === 'date' ? 'date' : null, ty === 'number' ? Number(v).toLocaleString('en-US') : String(v))); });
-      tb.append(tr); }
+      tr.dataset.row = String(i); [...tr.children].slice(1).forEach((td, k) => { td.dataset.col = cols[k]; }); tb.append(tr); }
     t.append(tb); $('datatable').replaceChildren(t); $('datafoot').textContent = `${rows.length} rows · ${cols.length} columns`;
   }
   const tab = (json) => { $('tabjson').classList.toggle('on', json); $('tabtable').classList.toggle('on', !json); $('datajson').hidden = !json; $('datatable').hidden = json; if (!json) renderData(); };
@@ -317,9 +360,12 @@
   }
   $('towrite').onclick = () => writeCode('llm'); $('tostart').onclick = () => writeCode('starter');
   function pickSample(id) { S = window.SAMPLES[id] ?? window.SAMPLES.assets; $('samplepick').value = id; $('tname').textContent = S.table ?? (S.data ? id : 'none');
-    $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : ''; if (S.subject || $('subj').value !== B.answering.lesson) { $('subj').value = S.subject ?? B.answering.lesson; readSubject(); $('subjmode').value = policies.mode; } $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
+    $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : '';  for (const b of $('extabs').children) b.classList.toggle('on', b.dataset.id === id); $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
     renderData(); $('docs').value = S.docs; chatLines = []; reset(); }
   for (const [id, smp] of Object.entries(window.SAMPLES).filter(([, x]) => x.data)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
+  /* the example tabs: same page, same BRAG subject, another table */
+  for (const id of ['search', 'handbook', 'assets']) { const b = el('button', null, window.SAMPLES[id].tab); b.dataset.id = id; b.dataset.testid = `example-tab-${id}`; b.setAttribute('role', 'tab');
+    b.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); }; $('extabs').append(b); }
   $('samplepick').onchange = () => pickSample($('samplepick').value);
   $('txcode').value = window.Sandbox.TRANSFORM;
 
@@ -334,10 +380,11 @@
   /* runs the question once more to see the engine's signals, then lets the subject word it; null when no rule fired */
   function worded(q) { if (!policies.rules.length) return null; const x = B.engine.execute(q, B.brain, kb.world.W); const a = B.answering.answer(x, policies, q);
     return a.applied?.length ? { said: a.said ?? '', asks: a.asks ?? [], guesses: a.guesses ?? [], applied: [...new Set(a.applied)] } : null; }
-  $('subj').value = B.answering.lesson; $('subj').addEventListener('input', () => { readSubject(); $('subjmode').value = policies.mode; }); readSubject(); $('subjmode').value = policies.mode;
+  $('subj').value = window.BRAG_SUBJECT ?? B.answering.lesson; $('subj').addEventListener('input', () => { readSubject(); $('subjmode').value = policies.mode; }); readSubject(); $('subjmode').value = policies.mode;
   /* the Ask / Just understand switch is one line of the subject: switching it rewrites that line */
   $('subjmode').onchange = () => { const line = $('subjmode').value === 'ask' ? 'When unsure, I ask.' : 'When unsure, I just understand.'; const t = $('subj').value.split('\n').filter((l) => !/^\s*when unsure, i /i.test(l)); $('subj').value = [...t, line].join('\n'); readSubject(); };
 
+  $('ragsearch').onchange = () => setRagSearch($('ragsearch').value);
   $('advanced').onchange = () => document.body.classList.toggle('adv', $('advanced').checked);
   /* panels: tabs, collapse, and the splitter between the work grid and the chat */
   const tabs2 = (a, b, boxA, boxB, after) => { const go = (second) => { $(a).classList.toggle('on', !second); $(b).classList.toggle('on', second); $(boxA).hidden = second; $(boxB).hidden = !second; after?.(second); }; $(a).onclick = () => go(false); $(b).onclick = () => go(true); return go; };
@@ -374,13 +421,13 @@
   }
   const showDocsSug = wireSuggest($('docs'), $('sugdocs'), $('unkdocs')); const showQSug = wireSuggest($('q'), $('sugq'), $('unkq'));
   const apply0 = apply; apply = function () { apply0(); buildSuggester(); showDocsSug(); };
-  pickSample('assets');
+  pickSample('search');
   if (S.examples) ask(S.examples[0].q).then(() => [...$('chat').querySelectorAll('.q')].at(-1)?.scrollIntoView({ block: 'start' })); // the page opens on a worked example
 
   /* hooks for tools.js (browser agents such as Claude in Chrome): every section's action, with plain JSON results */
   const facts = () => kb.report.map((r) => ({ line: r.line, from: r.from, paragraph: r.para ?? null, learned: !!r.kept, clash: r.clash ?? null, saysBack: r.saysBack ?? [], newWords: r.newWords ?? [], replacedBy: r.replacedBy ?? null }));
   window.BRAGApp = {
-    samples: () => Object.entries(window.SAMPLES).map(([id, x]) => ({ id, title: x.title, hasData: !!x.data, questions: x.questions.map((y) => y.q) })),
+    samples: () => Object.entries(window.SAMPLES).filter(([, x]) => x.tab).map(([id, x]) => ({ id, title: x.title, hasData: !!x.data, questions: x.questions.map((y) => y.q) })),
     pickSample: (id) => { pickSample(id); return { sample: $('samplepick').value, paragraphs: $('docs').value }; },
     getParagraphs: () => $('docs').value,
     setParagraphs: (text) => { $('docs').value = text; chatLines = []; reset(); return { passages: chunks.length, facts: facts().filter((f) => f.learned).length }; },
@@ -408,6 +455,7 @@
     getLast: () => last,
     getScore: () => score,
     setAnswerWith: (o) => { if (o.kind) $('llmkind').value = o.kind; if (o.mode) $('llmmode').value = o.mode; if (o.webllmModel) $('wlmodel').value = o.webllmModel; if (o.base != null) $('apibase').value = o.base; if (o.key != null) $('apikey').value = o.key; showLLM(); if (o.model) { $('apimodel').value = o.model; save(); } save(); return { kind: $('llmkind').value, mode: $('llmmode').value, model: $('llmkind').value === 'webllm' ? $('wlmodel').value : $('apimodel').value }; },
+    setRagSearch: (kind) => setRagSearch(kind === 'embeddings' ? 'emb' : 'bm25'),
     loadWebLLM: async () => { try { const id = await window.LLM.loadWebLLM($('wlmodel').value, onProgress); $('wltext').textContent = `Ready: ${id}. Ask away.`; save(); return { ready: true, model: id }; } catch (e) { $('wltext').textContent = `Could not load: ${e.message}`; return { ready: false, error: e.message }; } },
   };
   window.dispatchEvent(new Event('brag-ready'));

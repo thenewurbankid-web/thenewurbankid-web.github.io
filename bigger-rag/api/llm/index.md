@@ -39,33 +39,6 @@ Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by t
 - `Promise.<string>` — the model id actually loaded
 
 <MemberHeading
-  id="complete"
-  depth="3"
-  name="complete"
-  sig="complete(
-	cfg: Object,
-	system: string,
-	user: string,
-	maxTokens?: number,
-): Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number}>"
-/>
-
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L63" sourceLabel="llm.js:63" />
-
-One call to the chosen LLM: a system prompt and one user message. Used by the answer step and by the code writer.
-
-**Parameters**
-
-- `cfg` (Object) — {kind: 'webllm' | 'openai' | 'anthropic', model, base, key, onProgress}
-- `system` (string)
-- `user` (string)
-- `maxTokens` (number, optional, default: `80`)
-
-**Returns**
-
-- `Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number}>` — real token usage as the provider reports it
-
-<MemberHeading
   id="answer"
   depth="3"
   name="answer"
@@ -75,20 +48,22 @@ One call to the chosen LLM: a system prompt and one user message. Used by the an
 	question: string,
 	mode?: 'generate' | 'rephrase',
 	draft?: string,
+	onText?: function,
 ): Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number, sent: {system: string, user: string}}>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L97" sourceLabel="llm.js:97" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L113" sourceLabel="llm.js:113" />
 
 The answer step, the same for both sides: one call with the same system prompt and the same template. Only the context differs: retrieved passages for RAG, Bigger's answer and facts for BRAG.
 
 **Parameters**
 
-- `cfg` (Object) — see [LLM.complete](/bigger-rag/api/llm#complete)
+- `cfg` (Object) — see `LLM.complete`
 - `passages` (Array.\<string>) — what the model may use; nothing else
 - `question` (string)
 - `mode` ('generate' | 'rephrase', optional, default: `'generate'`) — generate: answer from the facts; rephrase: reword the side's own answer, using the facts only
 - `draft` (string, optional, default: `null`) — the side's own answer (rephrase mode)
+- `onText` (function, optional, default: `null`) — streaming callback
 
 **Returns**
 
@@ -104,13 +79,13 @@ The answer step, the same for both sides: one call with the same system prompt a
 ): Promise.<{code: string, inTok: ?number, outTok: ?number, ms: number}>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L108" sourceLabel="llm.js:108" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L124" sourceLabel="llm.js:124" />
 
 Asks the chosen LLM to write the To English function for a table. The code is only returned, never run here: the page shows it in the editable box and runs it in the sandbox when the visitor says so.
 
 **Parameters**
 
-- `cfg` (Object) — see [LLM.complete](/bigger-rag/api/llm#complete)
+- `cfg` (Object) — see `LLM.complete`
 - `records` (Array.\<Object>) — the table rows (only the columns and 3 rows are sent)
 
 **Returns**

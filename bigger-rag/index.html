@@ -197,8 +197,8 @@ main { min-width: 0; border-left: 1px solid var(--line); }
 .try .ex b { color: var(--text); font-size: 13.5px; font-weight: 600; } .try .ex:hover { border-color: var(--accent); }
 .num { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--btn); color: #fff; font-size: 11px; font-weight: 700; margin-right: 6px; letter-spacing: 0; }
 .cap { margin: 0; padding: 4px 10px 0; font-size: 12.5px; color: var(--text); }
-body:not(.adv) .adv-only, body:not(.adv) #p-code, body:not(.adv) #p-tx, body:not(.adv) .num { display: none !important; }
-body:not(.adv) .work { grid-template-columns: 1fr; }
+body:not(.adv) .adv-only, body:not(.adv) #p-code, body:not(.adv) .num { display: none !important; }
+body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .75fr) !important; }
 @media (min-width: 1101px) { body:not(.adv) .app { --chatw: 52%; } }
 .advt { white-space: nowrap; }
 .sugg { display: flex; gap: 6px; flex-wrap: wrap; min-height: 26px; align-items: center; }
@@ -221,12 +221,39 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
 .card.reply details.how { margin-top: 2px; } .card.reply .notes { color: var(--muted); font-size: 12px; margin: 6px 0; display: flex; flex-direction: column; gap: 2px; }
 .card.reply .cfacts { margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .steps .st { animation: none; } }
+/* answer cards: picked by ID, filled from the table by code */
+.ui { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.ui-stat { display: flex; align-items: baseline; gap: 8px; } .ui-stat b { font-size: 28px; line-height: 1; color: var(--text); } .ui-stat span { color: var(--muted); font-size: 12px; }
+.ui-path { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font: 12px var(--mono); }
+.ui-path .node { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; color: var(--text); } .ui-path .arr { color: var(--dim); }
+.ui-results { display: flex; flex-direction: column; gap: 4px; }
+.ui-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; }
+.ui-row button { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 6px; padding: 2px 8px; font-size: 12.5px; cursor: pointer; }
+.ui-row button:hover { border-color: var(--accent); }
+.ui-row .ent { font-weight: 600; display: inline-flex; gap: 6px; } .ui-row .ent .id { font: 11px var(--mono); color: var(--dim); align-self: center; }
+.ui-row .prop { display: inline-flex; gap: 6px; } .ui-row .prop .k { color: var(--muted); font: 11.5px var(--mono); } .ui-row .prop .v { color: var(--text); }
+.ui-err { color: var(--bad); font: 12px var(--mono); } .ui-note { color: var(--warn); font: 12px var(--mono); }
+.pickbox { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; margin: 6px 0; }
+.pickbox .tag { font: 11px var(--mono); color: var(--dim); } .pickbox pre { margin: 4px 0; font: 11.5px var(--mono); white-space: pre-wrap; color: var(--text); } .pickbox .warn { color: var(--bad); }
+.dgrid tr.hl td { background: #2b3440 !important; } .dgrid td.hlc { outline: 2px solid var(--accent); outline-offset: -2px; }
+.intro .kick { font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-top: 6px; }
+.intro h2.big { font-size: 26px; line-height: 1.15; margin: 2px 0 6px; letter-spacing: -.01em; }
+.strip { display: flex; flex-wrap: wrap; gap: 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 5px 0; margin: 6px 0 10px; font: 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.flow { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 10px; }
+.flow .fn { border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 5px 10px; min-width: 220px; text-align: center; }
+.flow .fk { font: 10.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--dim); } .flow .fv { font-size: 12.5px; color: var(--text); }
+.flow .fa { color: var(--dim); font-size: 13px; } .flow .f2 { display: flex; gap: 8px; } .flow .f2 .fn { min-width: 0; flex: 1; }
+.flow .f2 .fn:first-child { border-color: var(--accent); } .flow .f2 .fn:last-child { border-color: var(--bigger); }
+.intro .lead { margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
+.how3 { margin: 0 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); } .how3 b { color: var(--text); }
+.extabs { display: flex; gap: 4px; } .extabs button { background: var(--panel2); border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
+.extabs button.on { color: var(--text); border-color: var(--accent); }
 </style>
 </head>
 <body>
 <header>
   <h1><span class="b">BRAG</span> <span class="vs">Bigger RAG</span></h1>
-  <p>Same table, same question: plain RAG finds similar sentences, BRAG finds the right facts and works out the answer.</p>
+  <div class="extabs" id="extabs" role="tablist" aria-label="Example" data-testid="examples"></div>
   <label class="check help advt"><input type="checkbox" id="advanced" data-testid="show-code"> Show the code</label>
   <details class="llm pop" id="llmpop">
     <summary data-testid="answer-step-toggle">Answer step: <b id="llmsum">No LLM</b></summary>
@@ -243,6 +270,12 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
         <option value="rephrase">Rephrase: reword the side's own answer, using its facts only</option>
         <option value="generate">Generate: answer the question from the side's facts</option>
       </select></label>
+      <label>RAG search
+      <select id="ragsearch" data-testid="rag-search" aria-label="RAG search">
+        <option value="bm25">Keyword search (BM25, instant)</option>
+        <option value="emb">Embeddings: all-MiniLM-L6-v2, cosine, top 3 (about 23 MB, loads once)</option>
+      </select></label>
+      <div class="help" id="embtext" data-testid="rag-search-status" aria-live="polite">Keyword search: instant, no download.</div>
       <div id="wlbox" hidden>
         <p class="help">Experimental. Needs WebGPU (Chrome or Edge on a desktop). Downloads once, then cached. Questions never wait for it: until it is loaded, turns run without an LLM.</p>
         <div class="row"><select id="wlmodel" data-testid="webllm-model" aria-label="Model">
@@ -299,8 +332,8 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
       </div>
     </section>
     <section class="panel" id="p-tx" data-testid="panel-answer">
-      <div class="ph"><span class="tabs"><span class="num">4</span><button class="tab on" id="tabsubj" data-testid="tab-subject">How Bigger answers</button><button class="tab adv-only" id="tabtx" data-testid="tab-transform">Transform JS</button></span><span class="sp"></span><label class="check help adv-only" id="txonrow" hidden><input type="checkbox" id="txon" checked data-testid="transform-on"> on each answer</label><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
-      <p class="cap">Plain rules for how Bigger words its answers. Edit them.</p>
+      <div class="ph"><span class="tabs"><span class="num">4</span><button class="tab on" id="tabsubj" data-testid="tab-subject">BRAG subject</button><button class="tab adv-only" id="tabtx" data-testid="tab-transform">Transform JS</button></span><span class="sp"></span><label class="check help adv-only" id="txonrow" hidden><input type="checkbox" id="txon" data-testid="transform-on"> on each answer</label><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
+      <p class="cap">One subject for every example: plain lines that say how Bigger answers. Bigger is taught, not trained. Edit a line and ask again.</p>
       <div class="pb">
         <div id="subjbox" class="fill">
           <textarea id="subj" aria-label="Answering subject: how Bigger words its answers" spellcheck="false" class="code" data-testid="subject-text"></textarea>
@@ -328,10 +361,13 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
 <script src="sample.js"></script>
+<script src="examples.js"></script>
 <script src="llm.js"></script>
 <script src="data.js"></script>
 <script src="table.js"></script>
 <script src="suggest.js"></script>
+<script src="cards.js"></script>
+<script src="emb.js"></script>
 <script src="app.js"></script>
 <script src="tools.js"></script>
 </body>

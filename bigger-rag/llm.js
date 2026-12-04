@@ -16,7 +16,7 @@
     rephrase: 'Rephrase the given answer into one short, natural sentence, using ONLY the facts given. Do not add, guess or change any fact, name, number, place or yes/no. If the answer is empty or the facts do not support it, reply exactly: I don\'t know.',
   };
   const SYSTEM = MODES.generate;
-  const prompt = (facts, question, mode = 'generate', draft = null) => `Facts:\n${facts.map((p, i) => `[${i + 1}] ${p}`).join('\n')}\n\nQuestion: ${question}${mode === 'rephrase' ? `\nAnswer to rephrase: ${draft ?? '(none)'}` : ''}`;
+  const prompt = (facts, question, mode = 'generate', draft = null) => `Facts:\n${facts.map((p) => `- ${p}`).join('\n')}\n\nQuestion: ${question}${mode === 'rephrase' ? `\nAnswer to rephrase: ${draft ?? '(none)'}` : ''}`;
   const clean = (t) => String(t ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 
   let webllm = null, webllmModel = null, loading = null, loadingModel = null;
@@ -110,7 +110,7 @@
    * @param {?function(string)} [onText] streaming callback
    * @returns {Promise<{text: string, inTok: ?number, outTok: ?number, ms: number, sent: {system: string, user: string}}>} sent = the exact prompt
    */
-  const answer = async (cfg, passages, question, mode = 'generate', draft = null, onText = null) => { const system = MODES[mode] ?? SYSTEM; const user = prompt(passages, question, mode, draft); return { ...(await complete(cfg, system, user, 80, onText)), sent: { system, user } }; };
+  const answer = async (cfg, passages, question, mode = 'generate', draft = null, onText = null, card = null) => { const system = card ? `${MODES[mode] ?? SYSTEM} ${card}` : MODES[mode] ?? SYSTEM; const user = prompt(passages, question, mode, draft); return { ...(await complete(cfg, system, user, card ? 200 : 80, onText)), sent: { system, user } }; };
 
   const CODE_SYSTEM = 'You write JavaScript. Reply with ONE arrow function and nothing else: (records) => string. It turns an array of table rows into English paragraphs, one paragraph per row, joined with "\n\n". Use very simple sentences a child reads, each ending with a period, like "Rover is a cat. Rover is in the shop. Rover has 2 toys." Use only the words is, are, a, an, in, on, has, have and the values. Skip empty values. Do not use other functions, imports, or network.';
   /**

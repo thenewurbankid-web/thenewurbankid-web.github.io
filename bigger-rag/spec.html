@@ -110,29 +110,22 @@ flowchart TB
   R --> QQ["QUESTION"]
 </pre></div>
 <p class="cap">Each layer reads through the ones below it and never changes them. See it drawn live from real facts on <a href="bigger.html#brain">What is Bigger</a>.</p>
-<h3>4.2 BRAG: the three columns of the demo</h3>
+<h3>4.2 BRAG: RAG vs BRAG, with cards picked by ID</h3>
 <div class="diagram"><pre class="mermaid">
 flowchart LR
-  P[["Paragraphs"]] --> IX["BM25 index"]
+  T[["Table"]] --> E["To English code"] --> P[["Sentences"]]
+  P --> S["RAG search: BM25, or embeddings<br/>(all-MiniLM-L6-v2, cosine, top 3)"]
   P --> BR["Bigger reads line by line<br/>(first said wins, clashes flagged)"]
-  CH[["Chat lines"]] --> BR
-  BR --> F[("Facts: told + follows<br/>with sources")]
-  subgraph C1["Plain RAG"]
-    IX --> A1["top passages"] --> L1["answer step"]
-  end
-  subgraph C2["RAG + Bigger"]
-    F --> K2{"Bigger knows?"}
-    K2 -- yes --> D2["answer, 0 tokens"]
-    K2 -- no --> W2["widen query"] --> IX
-    IX --> X2["drop clashing passages"] --> L2["answer step"]
-  end
-  subgraph C3["BRAG"]
-    F --> K3{"Bigger knows?"}
-    K3 -- yes --> D3["composed answer + because"]
-    K3 -- no --> R3["retrieve facts by words + groups"] --> L3["answer step"]
-  end
+  BR --> F[("Facts with sources")]
+  SUBJ[["One BRAG subject"]] --> D
+  S --> L1["LLM: pick card, IDs, fields"]
+  F --> D["BRAG direct: answer + pick by code"]
+  F --> L2["LLM: pick card, IDs, fields"]
+  L1 --> FILL["Code fills values from the table by ID<br/>(unknown ID or field = error)"]
+  L2 --> FILL
+  D --> FILL
 </pre></div>
-<p class="cap">The answer step is the same for every column: a sentence picker (no LLM), WebLLM in the browser, or the user's own API.</p>
+<p class="cap">Three replies per question, run in parallel: RAG (+ LLM when chosen), BRAG + LLM, and BRAG direct (no LLM). An answerer never writes values: it returns <code>{answer, card, ids, fields}</code>, and <code>Cards.fill</code> reads the values from the table. Facts on both sides are tagged with the row IDs they name, by the same code. Three examples share one editable BRAG subject: product search, a company handbook, and an IT inventory; each answer key is computed from its table.</p>
 
 <h2 id="data"><span class="n">5</span>Data model</h2>
 <table>
@@ -201,38 +194,39 @@ Then ask me.</pre>
 
 <h3>7.4 Browser and agent tools</h3>
 <p><b>Tables in.</b> A visitor can upload an Excel (.xlsx, .xls, .ods) or CSV file. It is read in the browser (<code>Table</code>: a small CSV reader, and SheetJS for Excel, loaded from cdn.sheetjs.com the first time), first sheet, first row as header, up to 200 rows, into the JSON table. The To English function then comes from one of three places: written by hand, a starter written by code, or written by the LLM chosen under "Answer with" (WebLLM in the browser or the visitor's own API). LLM-written code is only shown in the editable box; it runs in the sandbox when the visitor presses Run.</p>
-<p>Every section of the demo can be driven by an agent in the browser, such as Claude in Chrome. <code>tools.js</code> holds one table of 29 tools and offers it three ways: registered with WebMCP (<code>navigator.modelContext</code>) when the browser has it, as async functions on <code>window.BRAG</code> (for example <code>await BRAG.ask({ question: "Where is Rover?" })</code>), and through the page itself, where every input has a label and a <code>data-testid</code>. Each tool takes one JSON object and returns plain JSON. User JS (To English, Transform) always runs in a sandboxed Worker with a 2 second limit. An API key set with <code>set_answer_with</code> stays in the page.</p>
+<p>Every section of the demo can be driven by an agent in the browser, such as Claude in Chrome. <code>tools.js</code> holds one table of 30 tools and offers it three ways: registered with WebMCP (<code>navigator.modelContext</code>) when the browser has it, as async functions on <code>window.BRAG</code> (for example <code>await BRAG.ask({ question: "Where is Rover?" })</code>), and through the page itself, where every input has a label and a <code>data-testid</code>. Each tool takes one JSON object and returns plain JSON. User JS (To English, Transform) always runs in a sandboxed Worker with a 2 second limit. An API key set with <code>set_answer_with</code> stays in the page.</p>
 <table>
 <tr><th>Tool</th><th>Input</th><th>Does</th></tr>
-<tr><td><code>list_samples</code></td><td>none</td><td>List the built-in samples and their test questions.</td></tr>
-<tr><td><code>load_sample</code></td><td><code>id</code>: string</td><td>Load a sample (fills JSON data if it has any, the paragraphs, and Bigger's facts; clears the chat score).</td></tr>
-<tr><td><code>get_paragraphs</code></td><td>none</td><td>Read the paragraphs box: the only source both RAG and Bigger use.</td></tr>
-<tr><td><code>set_paragraphs</code></td><td><code>text</code>: string</td><td>Replace the paragraphs (blank line between paragraphs). Bigger re-reads them in order; first said wins. Clears chat facts and the score.</td></tr>
-<tr><td><code>reread_paragraphs</code></td><td>none</td><td>Re-read the paragraphs box as it is now and reset the score.</td></tr>
-<tr><td><code>get_facts</code></td><td>none</td><td>Read-only list of every line Bigger read: where it came from, whether it was learned, clashes, and what Bigger says back.</td></tr>
-<tr><td><code>ask</code></td><td><code>question</code>: string</td><td>Ask a question (end it with "?"). Both sides retrieve facts (RAG: passages from search; BRAG: facts Bigger finds by logic), then the same answer step runs. Returns rag (facts, answer, LLM prompt), brag (facts with sources, answer, LLM prompt) and brag.direct (Bigger's own answer, no LLM, worded by the answering subject).</td></tr>
-<tr><td><code>tell</code></td><td><code>fact</code>: string</td><td>Tell Bigger a fact in plain English (no "?"). It replaces clashing paragraph lines and is marked "from chat".</td></tr>
-<tr><td><code>list_chat_facts</code></td><td>none</td><td>List the facts told in the chat (the only facts that can be deleted).</td></tr>
-<tr><td><code>delete_chat_fact</code></td><td><code>fact</code>: string</td><td>Delete one fact told in the chat; Bigger re-reads the paragraphs without it.</td></tr>
-<tr><td><code>get_data</code></td><td>none</td><td>Read the JSON records behind the data table (null if the box is not valid JSON).</td></tr>
-<tr><td><code>set_data</code></td><td><code>records</code>: array</td><td>Replace the JSON records behind the data table.</td></tr>
-<tr><td><code>upload_table</code></td><td><code>filename</code>: string<br><code>text?</code>: string<br><code>base64?</code>: string</td><td>Load a CSV or Excel file into the data table (first sheet, first row as header, at most 200 rows). Read in the browser; nothing is uploaded. Give CSV as text, or any file as base64.</td></tr>
-<tr><td><code>download_table_excel</code></td><td>none</td><td>Save the current table as an Excel file (.xlsx) made in the browser, so it can be edited and uploaded back with upload_table.</td></tr>
-<tr><td><code>write_to_english_code</code></td><td><code>with</code>: "llm" | "starter"</td><td>Fill the To English box with code for the loaded table: written by the LLM chosen under "Answer with" ("llm"), or starter code written from the columns and their types, no LLM ("starter"). It is shown, not run; call run_to_english to run it.</td></tr>
-<tr><td><code>show_data_as</code></td><td><code>view</code>: "table" | "json"</td><td>Switch the data section between the table view and the JSON view.</td></tr>
-<tr><td><code>get_to_english_code</code></td><td>none</td><td>Read the JS that turns the JSON records into English paragraphs.</td></tr>
-<tr><td><code>set_to_english_code</code></td><td><code>code</code>: string</td><td>Set the JS that turns records into English. Must be one function: (records) =&gt; text. Runs in a sandboxed Worker with a 2 s limit.</td></tr>
-<tr><td><code>run_to_english</code></td><td>none</td><td>Run the To English JS on the records, fill the paragraphs with the result, and have Bigger re-read them.</td></tr>
-<tr><td><code>get_answering_subject</code></td><td>none</td><td>Read the answering subject: the plain lines that word Bigger's direct answer ("When I was not told, I say I don't know.") and its mode (ask or understand).</td></tr>
-<tr><td><code>set_answering_subject</code></td><td><code>text</code>: string</td><td>Replace the answering subject text. One rule per line: "When &lt;I was not told | nobody told me what someone is | two lines clash | a name does not fit | someone was only told about&gt;, I &lt;say I don't know | say no | ask | ask which is right | ask if it is another one&gt;." plus "When unsure, I ask." or "When unsure, I just understand." Returns the rules read and any line it could not read.</td></tr>
-<tr><td><code>get_transform_code</code></td><td>none</td><td>Read the JS that transforms each BRAG result.</td></tr>
-<tr><td><code>set_transform_code</code></td><td><code>code</code>: string</td><td>Set the JS that transforms each BRAG result. One function: (result) =&gt; any. Sandboxed, 2 s limit.</td></tr>
-<tr><td><code>set_transform_enabled</code></td><td><code>on</code>: boolean</td><td>Turn the transform on or off for later questions.</td></tr>
-<tr><td><code>run_transform</code></td><td><code>result?</code>: object</td><td>Run the transform JS now on the last question's result (or on a result you pass).</td></tr>
-<tr><td><code>get_last_result</code></td><td>none</td><td>The last question's full result: both sides' facts and answers, BRAG direct, and the prompts sent.</td></tr>
-<tr><td><code>get_score</code></td><td>none</td><td>Running score: rag, ret (BRAG with the answer step) and dir (BRAG direct, no LLM): asked, right, wrong, missed, tokens, time.</td></tr>
-<tr><td><code>set_answer_with</code></td><td><code>kind</code>: "none" | "webllm" | "openai" | "anthropic"<br><code>mode?</code>: "rephrase" | "generate"<br><code>webllmModel?</code>: string<br><code>base?</code>: string<br><code>model?</code>: string<br><code>key?</code>: string</td><td>Choose the answer step for both sides: "none" (no LLM), "openai" (any OpenAI-compatible API), "anthropic", or "webllm" (experimental in-browser model; call load_webllm first, turns never wait for it). Mode "rephrase" rewords each side's own answer from its facts; "generate" answers from the facts. A key stays in this browser only.</td></tr>
-<tr><td><code>load_webllm</code></td><td>none</td><td>Download and start the chosen WebLLM model (needs WebGPU; can take minutes the first time).</td></tr>
+<tr><td><code>list_samples</code></td><td>-</td><td>List the examples (search, handbook, assets) and their test questions.</td></tr>
+<tr><td><code>load_sample</code></td><td><code>id</code></td><td>Load an example (its table, To English code, sentences and Bigger's facts; clears the chat score). The BRAG subject stays as it is.</td></tr>
+<tr><td><code>get_paragraphs</code></td><td>-</td><td>Read the paragraphs box: the only source both RAG and Bigger use.</td></tr>
+<tr><td><code>set_paragraphs</code></td><td><code>text</code></td><td>Replace the paragraphs (blank line between paragraphs). Bigger re-reads them in order; first said wins. Clears chat facts and the score.</td></tr>
+<tr><td><code>reread_paragraphs</code></td><td>-</td><td>Re-read the paragraphs box as it is now and reset the score.</td></tr>
+<tr><td><code>get_facts</code></td><td>-</td><td>Read-only list of every line Bigger read: where it came from, whether it was learned, clashes, and what Bigger says back.</td></tr>
+<tr><td><code>ask</code></td><td><code>question</code></td><td>Ask a question (end it with "?"). Both sides retrieve facts (RAG: passages from search; BRAG: facts Bigger finds by logic), then the same answer step runs. Returns rag (facts, answer, LLM prompt), brag (facts with sources, answer, LLM prompt) and brag.direct (Bigger's own answer, no LLM, worded by the answering subject).</td></tr>
+<tr><td><code>tell</code></td><td><code>fact</code></td><td>Tell Bigger a fact in plain English (no "?"). It replaces clashing paragraph lines and is marked "from chat".</td></tr>
+<tr><td><code>list_chat_facts</code></td><td>-</td><td>List the facts told in the chat (the only facts that can be deleted).</td></tr>
+<tr><td><code>delete_chat_fact</code></td><td><code>fact</code></td><td>Delete one fact told in the chat; Bigger re-reads the paragraphs without it.</td></tr>
+<tr><td><code>get_data</code></td><td>-</td><td>Read the JSON records behind the data table (null if the box is not valid JSON).</td></tr>
+<tr><td><code>set_data</code></td><td><code>records</code></td><td>Replace the JSON records behind the data table.</td></tr>
+<tr><td><code>upload_table</code></td><td><code>filename</code>, <code>text</code>?, <code>base64</code>?</td><td>Load a CSV or Excel file into the data table (first sheet, first row as header, at most 200 rows). Read in the browser; nothing is uploaded. Give CSV as text, or any file as base64.</td></tr>
+<tr><td><code>download_table_excel</code></td><td>-</td><td>Save the current table as an Excel file (.xlsx) made in the browser, so it can be edited and uploaded back with upload_table.</td></tr>
+<tr><td><code>write_to_english_code</code></td><td><code>with</code> (llm | starter)</td><td>Fill the To English box with code for the loaded table: written by the LLM chosen under "Answer with" ("llm"), or starter code written from the columns and their types, no LLM ("starter"). It is shown, not run; call run_to_english to run it.</td></tr>
+<tr><td><code>show_data_as</code></td><td><code>view</code> (table | json)</td><td>Switch the data section between the table view and the JSON view.</td></tr>
+<tr><td><code>get_to_english_code</code></td><td>-</td><td>Read the JS that turns the JSON records into English paragraphs.</td></tr>
+<tr><td><code>set_to_english_code</code></td><td><code>code</code></td><td>Set the JS that turns records into English. Must be one function: (records) =&gt; text. Runs in a sandboxed Worker with a 2 s limit.</td></tr>
+<tr><td><code>run_to_english</code></td><td>-</td><td>Run the To English JS on the records, fill the paragraphs with the result, and have Bigger re-read them.</td></tr>
+<tr><td><code>get_answering_subject</code></td><td>-</td><td>Read the answering subject: the plain lines that word Bigger's direct answer ("When I was not told, I say I don't know.") and its mode (ask or understand).</td></tr>
+<tr><td><code>set_answering_subject</code></td><td><code>text</code></td><td>Replace the answering subject text. One rule per line: "When &lt;I was not told | nobody told me what someone is | two lines clash | a name does not fit | someone was only told about&gt;, I &lt;say I don't know | say no | ask | ask which is right | ask if it is another one&gt;." plus "When unsure, I ask." or "When unsure, I just understand." Returns the rules read and any line it could not read.</td></tr>
+<tr><td><code>get_transform_code</code></td><td>-</td><td>Read the JS that transforms each BRAG result.</td></tr>
+<tr><td><code>set_transform_code</code></td><td><code>code</code></td><td>Set the JS that transforms each BRAG result. One function: (result) =&gt; any. Sandboxed, 2 s limit.</td></tr>
+<tr><td><code>set_transform_enabled</code></td><td><code>on</code></td><td>Turn the transform on or off for later questions.</td></tr>
+<tr><td><code>run_transform</code></td><td><code>result</code>?</td><td>Run the transform JS now on the last question's result (or on a result you pass).</td></tr>
+<tr><td><code>get_last_result</code></td><td>-</td><td>The last question's full result: both sides' facts and answers, BRAG direct, and the prompts sent.</td></tr>
+<tr><td><code>get_score</code></td><td>-</td><td>Running score: rag, ret (BRAG with the answer step) and dir (BRAG direct, no LLM): asked, right, wrong, missed, tokens, time.</td></tr>
+<tr><td><code>set_answer_with</code></td><td><code>kind</code> (none | webllm | openai | anthropic), <code>mode</code>? (rephrase | generate), <code>webllmModel</code>?, <code>base</code>?, <code>model</code>?, <code>key</code>?</td><td>Choose the answer step for both sides: "none" (no LLM), "openai" (any OpenAI-compatible API), "anthropic", or "webllm" (experimental in-browser model; call load_webllm first, turns never wait for it). Mode "rephrase" rewords each side's own answer from its facts; "generate" answers from the facts. A key stays in this browser only.</td></tr>
+<tr><td><code>set_rag_search</code></td><td><code>search</code> (keyword | embeddings)</td><td>Choose RAG's search: "keyword" (BM25, instant) or "embeddings" (all-MiniLM-L6-v2 in the browser, cosine, top 3; downloads about 23 MB once). Turns never wait for the download.</td></tr>
+<tr><td><code>load_webllm</code></td><td>-</td><td>Download and start the chosen WebLLM model (needs WebGPU; can take minutes the first time).</td></tr>
 </table>
 <p><b>Page addresses</b> (<code>data-testid</code>): <code>show-code</code>, <code>answer-step-toggle</code>, <code>answer-with</code>, <code>llm-mode</code>, <code>webllm-model</code>, <code>webllm-load</code>, <code>webllm-status</code>, <code>api-base-url</code>, <code>api-model</code>, <code>api-key</code>, <code>api-remember</code>, <code>panel-table</code>, <code>data-tab-table</code>, <code>data-tab-json</code>, <code>download-excel</code>, <code>upload-table</code>, <code>collapse-table</code>, <code>data-table</code>, <code>data-json</code>, <code>upload-status</code>, <code>panel-to-english</code>, <code>to-english-starter</code>, <code>to-english-write-llm</code>, <code>to-english-run</code>, <code>collapse-to-english</code>, <code>to-english-code</code>, <code>to-english-status</code>, <code>panel-paragraphs</code>, <code>tab-paragraphs</code>, <code>tab-facts</code>, <code>load-sample</code>, <code>reread</code>, <code>collapse-paragraphs</code>, <code>paragraphs</code>, <code>facts-count</code>, <code>facts-list</code>, <code>panel-answer</code>, <code>tab-subject</code>, <code>tab-transform</code>, <code>transform-on</code>, <code>collapse-answer</code>, <code>subject-text</code>, <code>subject-mode</code>, <code>subject-status</code>, <code>transform-code</code>, <code>splitter</code>, <code>score</code>, <code>chat</code>, <code>chat-input</code>, <code>chat-send</code>, <code>sample-pick</code>.</p>
 <p>Example prompts for Claude in Chrome: "Load the pets sample, run all its questions, and tell me which column got the most right." · "Add a record for a dog named Pip in the park to the JSON, turn it into English, then ask: Where is Pip?" · "Tell Bigger that Rover is in the park, ask Where is Rover?, then delete that fact again."</p>
