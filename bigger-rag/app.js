@@ -39,12 +39,15 @@
   function intro() {
     const chat = $('chat'); chat.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
     box.append(el('h2', null, 'RAG vs BRAG'));
-    box.append(el('p', null, 'Both sides first retrieve FACTS from the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template, rephrase or generate) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by its answering subject.'));
-    box.append(el('p', null, isSample() ? S.blurb : 'Your own text is loaded. Ask a question about it below.'));
-    const chips = el('div', 'chips');
-    if (isSample()) { const all = el('button', 'btn', `Run all ${S.questions.length} questions`); all.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(all);
-      for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } }
-    box.append(chips);
+    if (isSample() && S.examples) { const tr = el('div', 'try'); tr.append(el('div', 'tryh', 'Try this. Each one shows where plain RAG slips:'));
+      for (const x of S.examples) { const b = el('button', 'ex'); b.dataset.testid = 'example'; b.append(el('b', null, x.q), el('span', null, x.shows)); b.onclick = () => ask(x.q); tr.append(b); }
+      box.append(tr); }
+    const how = el('details', 'fine'); how.append(el('summary', null, 'How it works'));
+    how.append(el('p', null, 'Both sides first retrieve FACTS from the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template, rephrase or generate) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by its answering subject.'));
+    if (isSample()) how.append(el('p', null, S.blurb)); else how.append(el('p', null, 'Your own text is loaded. Ask a question about it below.')); box.append(how);
+    if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
+      const run = el('button', 'btn sm', `Run all ${S.questions.length}`); run.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(run);
+      for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); box.append(all); }
     const fine = el('details', 'fine'); fine.append(el('summary', null, 'Read before trusting the score'));
     const caveats = el('ul');
     for (const s of ['With no LLM, RAG answers with a simple sentence picker, which can\'t say yes or no. Pick an LLM (top right) for a fair baseline; both sides then get the same prompt.',
@@ -278,6 +281,7 @@
   $('use').onclick = reset;
   $('sample').onclick = () => pickSample($('samplepick').value);
   pickSample('assets');
+  if (S.examples) ask(S.examples[0].q); // the page opens on a worked example
 
   /* the answering subject: plain lines ("When I was not told, I say I don't know.") that word Bigger's answer when the engine notices something */
   const B = window.Bigger; let policies = B.answering.readPolicies(B.answering.lesson);

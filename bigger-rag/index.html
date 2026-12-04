@@ -191,6 +191,10 @@ main { min-width: 0; border-left: 1px solid var(--line); }
 .intro { padding: 12px 0 4px; } .intro p { margin: 6px 0; } details.fine { font-size: 12.5px; text-align: left; margin-top: 10px; } details.fine summary { cursor: pointer; color: var(--accent); } details.fine ul { margin: 6px 0; padding-left: 18px; }
 #subjmode { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font-size: 12px; }
 .direct .asks { color: var(--warn); font-size: 12.5px; } .direct .reading { color: var(--muted); font-size: 12.5px; }
+.try { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin: 10px 0; text-align: left; }
+.tryh { grid-column: 1 / -1; color: var(--text); font-weight: 600; font-size: 13px; }
+.try .ex { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; text-align: left; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.try .ex b { color: var(--text); font-size: 13.5px; font-weight: 600; } .try .ex:hover { border-color: var(--accent); }
 </style>
 </head>
 <body>

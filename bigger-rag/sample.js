@@ -119,6 +119,13 @@ window.SAMPLES = { farm: Object.assign(window.SAMPLE, { title: 'Farm: old, wrong
     blurb: 'An IT asset register: each row has an id, a type and a site (a foreign key the code joins to a site name). Names look alike on purpose: "Atlas Backup" is a service, "Atlas" is a server; "Orion Print" is a printer, "Orion" is a laptop. Several look-alikes come before the real rows. Lynx has no site, so "Where is Lynx?" has no answer.',
     data, toEnglish, docs,
     get docsWrongFirst() { return this.docs.split(/\n\s*\n/).reverse().join('\n\n'); },
+    /* the guided examples: one click each, the first runs on page load */
+    examples: [
+      { q: 'Where is Atlas?', shows: 'Look-alike names. "Atlas Backup" is in the cloud; the real Atlas is in the lab. RAG hands back its best-matching sentence, which does not say where; BRAG answers from what it knows about Atlas itself.' },
+      { q: 'Is Atlas a server?', shows: 'Yes/no. RAG can only hand back a sentence; BRAG answers yes, with its reason (atlas -> server).' },
+      { q: 'Where is Vega?', shows: 'The place comes from a foreign key (site_id S-01) that the table code joins to "lab". "Vega Cloud" sits in the cloud as a trap.' },
+      { q: 'Where is Lynx?', shows: 'Not in the data: Lynx has no site. RAG returns a near-miss sentence; BRAG says it does not know instead of guessing.' },
+    ],
     questions: [
       { q: 'What is Atlas?', right: ['server'], wrong: ['service', 'backup'] },
       { q: 'Where is Atlas?', right: ['lab'], wrong: ['cloud'] },
