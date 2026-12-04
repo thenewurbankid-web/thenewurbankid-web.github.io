@@ -42,15 +42,15 @@
      is not learned, it is flagged). Then it reads what the user said in the chat: the user's word wins, so a chat line that
      clashes replaces the paragraph lines behind the old fact. The facts list is read-only: it only changes through these two. */
   function teach(paraText, chat = []) {
-    const b = B(); const pack = []; const report = []; const lines = [...factsOf(paraText).map((line) => ({ line, from: 'paragraphs' })), ...chat.map((line) => ({ line, from: 'chat' }))];
+    const b = B(); const pack = []; const report = []; const lines = [...chunksOf(paraText).flatMap((c) => factsOf(c.text).map((line) => ({ line, from: 'paragraphs', para: c.id }))), ...chat.map((line) => ({ line, from: 'chat' }))];
     const ok0 = b.allowedWords(b.buildWorld(b.engine, b.brain, b.baseLessons, []), b.engineSource);
     const told = (pk) => b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, pk).W).told;
     const entry = (line, from) => ({ line, source: { layer: 3, name: from === 'chat' ? 'chat' : 'paragraphs' } });
-    for (const { line, from } of lines) {
+    for (const { line, from, para } of lines) {
       const k0 = told(pack); const now = told([...pack, entry(line, from)]);
       const added = now.filter((s) => !k0.includes(s)); const clash = clashOf(k0, now);
       const unknown = [...new Set((line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !known(ok0, w)))];
-      const r = { line, from, kept: false, clash, saysBack: added, newWords: unknown, replaced: [] };
+      const r = { line, from, para, kept: false, clash, saysBack: added, newWords: unknown, replaced: [] };
       if (from === 'chat' && added.length && clash) { /* the user's correction wins: take out the lines that said the old fact */
         for (const c of clash) for (const old of report) if (old.kept && old.saysBack.includes(c.was)) { old.kept = false; old.replacedBy = line; const i = pack.findIndex((e) => e.line === old.line); if (i >= 0) pack.splice(i, 1); r.replaced.push(c); }
         r.clash = null; }
@@ -58,7 +58,7 @@
       if (r.kept) pack.push(entry(line, from)); report.push(r);
     }
     const world = b.buildWorld(b.engine, b.brain, b.baseLessons, pack);
-    return { world, pack, report, told: b.knows(world.W).told };
+    return { world, pack, report, told: b.knows(world.W).told, school: new Set(told([])) };
   }
   /* a change is a CLASH when reading a line makes Bigger drop a fact it held (the cows move from the barn to the field), say the
      same fact with another number (3 pigs / 5 pigs) or flip can / can not. Not a clash: learning a closer kind ("a girl is a
@@ -122,5 +122,34 @@
     return { by: 'rag', asked, extra, found: top, dropped, missing, answer: best?.sentence ?? null, from: best?.chunk ?? null, tokens: top.length && !missing.length ? tokens(context) : 0, ms: performance.now() - t0 };
   }
 
-  g.RagDemo = { chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
+
+  /* RAG BY BIGGER: Bigger is the retriever. It does not search the paragraphs; it retrieves from what it holds: the facts it
+     read (told) and what follows from them by its chains (a kind of a kind, what a kind can do, having a kind), each with its
+     "because". It ranks them by the question's words and Bigger's groups (widen), and that set of sentences is the augmentation.
+     If Bigger can answer outright, the answer is composed from those facts and no LLM is called. */
+  /* where a fact came from: the paragraph or chat line that said it, Bigger's school lessons, or worked out (follows) */
+  function sourceOf(kb, f) {
+    if (f.kind === 'follows') return { kind: 'worked out', because: f.because };
+    const r = kb.report.find((x) => x.kept && x.saysBack.includes(f.s)); if (r) return r.from === 'chat' ? { kind: 'chat', line: r.line } : { kind: 'paragraph', para: r.para, line: r.line };
+    return kb.school.has(f.s) ? { kind: 'school' } : { kind: 'read' };
+  }
+  function biggerRetrieve(kb, question, k = 6) {
+    const b = B(); const t0 = performance.now();
+    const asked = b.askKB(b.engine, b.brain, kb.world, question, b.engineSource);
+    const kn = b.knows(kb.world.W); const extra = widen(kb, question);
+    const q = [...terms(question).map((term) => ({ term, weight: 1 })), ...extra.map((e) => ({ term: e.term, weight: 0.5 }))];
+    const all = [...kn.told.map((s) => ({ s, kind: 'told' })), ...kn.follows.map((f) => ({ s: f.s, kind: 'follows', because: f.because }))];
+    const facts = all.map((f) => { const t = new Set(terms(f.s)); let score = 0; const hit = []; for (const { term, weight } of q) if (t.has(term)) { score += weight; hit.push(term); } return { ...f, score, hit }; })
+      .map((f) => ({ ...f, source: sourceOf(kb, f), score: kb.school.has(f.s) ? f.score * 0.3 : f.score }))
+      .filter((f) => f.score > 0).sort((x, y) => y.score - x.score || (x.kind === 'told' ? -1 : 1)).slice(0, k);
+    /* the lines Bigger did NOT learn because they clash, when they touch this question: shown as kept out, with the reason */
+    const keptOut = kb.report.filter((r) => r.clash || r.replacedBy).filter((r) => { const t = new Set(terms(r.line)); return q.some(({ term, weight }) => weight === 1 && t.has(term)); });
+    const lines = facts.map((f) => f.because ? `${f.s} (because ${f.because})` : f.s);
+    if (asked.status === 'clear') return { by: 'bigger', asked, answer: asked.said, because: asked.because, facts, extra, lines, keptOut, tokens: 0, ms: performance.now() - t0 };
+    const missing = (asked.failedWords ?? []).filter((w) => !STOP.has(w)).filter((w) => !facts.some((f) => terms(f.s).includes(stem(w))));
+    const best = missing.length || !facts.length ? null : read([{ chunk: { id: 'facts', sents: facts.map((f) => f.s) }, score: 0 }], q);
+    return { by: 'facts', asked, facts, extra, lines, keptOut, missing, answer: best?.sentence ?? null, tokens: facts.length && !missing.length ? tokens(lines.join('\n') + '\n\nQuestion: ' + question) : 0, ms: performance.now() - t0 };
+  }
+
+  g.RagDemo = { biggerRetrieve, chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
 })();
