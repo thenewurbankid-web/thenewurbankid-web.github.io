@@ -86,60 +86,83 @@ window.SAMPLES = { farm: Object.assign(window.SAMPLE, { title: 'Farm: old, wrong
   };
 })();
 
-/* SAMPLE 3, "IT assets": an enterprise-style table (primary key, a foreign key into a sites table, status, cost, dates).
-   Look-alike names sit next to the real assets ("Atlas Backup" is a service, "Atlas" is a server); several come first.
-   The To English code joins site_id to the site name. The answer key is the rows themselves. */
+/* SAMPLE 3, "IT inventory": one enterprise-style table where parent_id points to another row (category -> model -> asset).
+   Answers need DEDUCING across rows: walking parent_id (Orion -> laptop -> computer -> machine) and inheriting what a type
+   can do. Look-alike names ("Atlas Backup" next to "Atlas") are traps for search. The answer key is COMPUTED from the table
+   below, never written by hand. */
 (() => {
   const data = [
-  { asset_id: 'AST-1001', name: 'Atlas Backup', type: 'service', site_id: 'S-04', status: 'active', cost_usd: 1200, updated: '2026-11-02' },
-  { asset_id: 'AST-1002', name: 'Orion Print', type: 'printer', site_id: 'S-03', status: 'active', cost_usd: 640, updated: '2026-10-18' },
-  { asset_id: 'AST-1003', name: 'Atlas', type: 'server', site_id: 'S-01', status: 'active', cost_usd: 8900, updated: '2026-11-20' },
-  { asset_id: 'AST-1004', name: 'Nova Desk', type: 'desk', site_id: 'S-02', status: 'retired', cost_usd: 310, updated: '2025-06-01' },
-  { asset_id: 'AST-1005', name: 'Vega Cloud', type: 'service', site_id: 'S-04', status: 'active', cost_usd: 2400, updated: '2026-09-30' },
-  { asset_id: 'AST-1006', name: 'Orion', type: 'laptop', site_id: 'S-02', status: 'active', cost_usd: 1850, updated: '2026-11-11' },
-  { asset_id: 'AST-1007', name: 'Lynx Scan', type: 'scanner', site_id: 'S-03', status: 'in repair', cost_usd: 420, updated: '2026-08-14' },
-  { asset_id: 'AST-1008', name: 'Nova', type: 'truck', site_id: 'S-05', status: 'active', cost_usd: 46000, updated: '2026-07-07' },
-  { asset_id: 'AST-1009', name: 'Vega', type: 'router', site_id: 'S-01', status: 'active', cost_usd: 980, updated: '2026-10-02' },
-  { asset_id: 'AST-1010', name: 'Lynx', type: 'tablet', site_id: null, status: 'lost', cost_usd: 700, updated: '2026-11-28' },
+  { item_id: 'C-01', name: 'machine', level: 'category', parent_id: null, site: null, can_move: null, status: null, cost_usd: null },
+  { item_id: 'C-02', name: 'computer', level: 'category', parent_id: 'C-01', site: null, can_move: null, status: null, cost_usd: null },
+  { item_id: 'C-03', name: 'vehicle', level: 'category', parent_id: null, site: null, can_move: 'yes', status: null, cost_usd: null },
+  { item_id: 'C-04', name: 'service', level: 'category', parent_id: null, site: null, can_move: null, status: null, cost_usd: null },
+  { item_id: 'M-01', name: 'server', level: 'model', parent_id: 'C-02', site: null, can_move: 'no', status: null, cost_usd: null },
+  { item_id: 'M-02', name: 'laptop', level: 'model', parent_id: 'C-02', site: null, can_move: 'yes', status: null, cost_usd: null },
+  { item_id: 'M-03', name: 'router', level: 'model', parent_id: 'C-01', site: null, can_move: null, status: null, cost_usd: null },
+  { item_id: 'M-04', name: 'printer', level: 'model', parent_id: 'C-01', site: null, can_move: null, status: null, cost_usd: null },
+  { item_id: 'M-05', name: 'truck', level: 'model', parent_id: 'C-03', site: null, can_move: null, status: null, cost_usd: null },
+  { item_id: 'A-101', name: 'Atlas Backup', level: 'asset', parent_id: 'C-04', site: 'cloud', can_move: null, status: 'active', cost_usd: 1200 },
+  { item_id: 'A-102', name: 'Orion Print', level: 'asset', parent_id: 'M-04', site: 'hall', can_move: null, status: 'active', cost_usd: 640 },
+  { item_id: 'A-103', name: 'Atlas', level: 'asset', parent_id: 'M-01', site: 'lab', can_move: null, status: 'active', cost_usd: 8900 },
+  { item_id: 'A-104', name: 'Nova', level: 'asset', parent_id: 'M-05', site: 'yard', can_move: null, status: 'active', cost_usd: 46000 },
+  { item_id: 'A-105', name: 'Orion', level: 'asset', parent_id: 'M-02', site: 'office', can_move: null, status: 'active', cost_usd: 1850 },
+  { item_id: 'A-106', name: 'Vega', level: 'asset', parent_id: 'M-03', site: 'lab', can_move: null, status: 'in repair', cost_usd: 980 },
+  { item_id: 'A-107', name: 'Lynx', level: 'asset', parent_id: 'M-02', site: null, can_move: null, status: 'lost', cost_usd: 700 },
 ];
-  const toEnglish = `// Table -> English. Runs in your browser, sandboxed. Gets the rows, returns the paragraphs.
-// site_id is a foreign key into the sites table; the join happens here, in code.
-(records) => {
-  const SITES = { 'S-01': 'lab', 'S-02': 'office', 'S-03': 'hall', 'S-04': 'cloud', 'S-05': 'yard' };
-  const a = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
-  return records.map((r) => [
-    \`\${r.name} is \${a(r.type)} \${r.type}.\`,
-    SITES[r.site_id] ? \`\${r.name} is in the \${SITES[r.site_id]}.\` : '',
-  ].filter(Boolean).join(' ')).join('\\n\\n');
+  const toEnglish = `// Table -> English: one short sentence per fact. Runs in your browser, sandboxed.
+// parent_id points to another row of the same table (category -> model -> asset).
+(rows) => {
+  const byId = {};
+  for (const row of rows) byId[row.item_id] = row;
+
+  const paragraphs = [];
+  for (const row of rows) {
+    const parent = byId[row.parent_id];
+    const lines = [];
+    if (row.level === 'asset') {
+      if (parent) lines.push(row.name + ' is a ' + parent.name + '.');
+      if (row.site) lines.push(row.name + ' is in the ' + row.site + '.');
+    } else {
+      if (parent) lines.push('A ' + row.name + ' is a kind of ' + parent.name + '.');
+      if (row.can_move === 'yes') lines.push('A ' + row.name + ' can move.');
+      if (row.can_move === 'no') lines.push('A ' + row.name + ' can not move.');
+    }
+    if (lines.length) paragraphs.push(lines.join(' '));
+  }
+  return paragraphs.join('\\n\\n');
 }`;
+
+  /* ---- the answer key, computed from the rows ---- */
+  const byId = Object.fromEntries(data.map((r) => [r.item_id, r]));
+  const row = (name) => data.find((r) => r.name.toLowerCase() === name.toLowerCase());
+  const chain = (r) => { const out = []; for (let p = byId[r.parent_id]; p; p = byId[p.parent_id]) out.push(p); return out; };
+  const canMove = (r) => { for (const p of [r, ...chain(r)]) if (p.can_move) return p.can_move === 'yes'; return null; };
+  const sites = [...new Set(data.map((r) => r.site).filter(Boolean))];
+  const types = data.filter((r) => r.level !== 'asset').map((r) => r.name);
+  const yes = (b) => (b ? { right: ['yes'], wrong: ['no', 'not'] } : { right: ['no', 'not'], wrong: ['yes'] });
+  const key = {
+    isA: (x, y) => ({ q: `Is ${x} a ${y}?`, ...yes(chain(row(x)).some((p) => p.name === y)) }),
+    canMove: (x) => { const c = canMove(row(x)); return c == null ? { q: `Can ${x} move?`, right: [], unknownOk: true, wrong: ['yes', 'no'] } : { q: `Can ${x} move?`, ...yes(c) }; },
+    what: (x) => { const t = chain(row(x))[0].name; return { q: `What is ${x}?`, right: [t], wrong: types.filter((n) => n !== t && !chain(row(x)).some((p) => p.name === n)) }; },
+    where: (x) => { const s = row(x).site; return s ? { q: `Where is ${x}?`, right: [s], wrong: sites.filter((n) => n !== s) } : { q: `Where is ${x}?`, right: [], unknownOk: true, wrong: sites }; },
+  };
   const docs = (0, eval)(toEnglish)(data); // our own code, the same text the page shows
   window.SAMPLES.assets = {
-    title: 'IT assets table (look-alike names)',
-    table: 'assets',
-    blurb: 'An IT asset register: each row has an id, a type and a site (a foreign key the code joins to a site name). Names look alike on purpose: "Atlas Backup" is a service, "Atlas" is a server; "Orion Print" is a printer, "Orion" is a laptop. Several look-alikes come before the real rows. Lynx has no site, so "Where is Lynx?" has no answer.',
+    title: 'IT inventory (needs deducing)',
+    table: 'inventory',
+    blurb: 'An IT inventory: categories, models and assets in one table; parent_id links each row to the row above it. Questions need deducing across rows (Orion -> laptop -> computer -> machine) and inheriting what a type can do. Look-alike names ("Atlas Backup", "Orion Print") are traps for search. The answer key is computed from the table. A table says all there is, so this example\'s answering subject says "no" when Bigger was not told.',
+    subject: '# A table says all there is: what it does not say is not so.\nWhen I was not told, I say no.\nWhen nobody told me what someone is, I ask.\nWhen two lines clash, I ask which is right.\nWhen a name does not fit, I ask if it is another one.\nSomeone I was told about is not real.',
     data, toEnglish, docs,
     get docsWrongFirst() { return this.docs.split(/\n\s*\n/).reverse().join('\n\n'); },
-    /* the guided examples: one click each, the first runs on page load */
     examples: [
-      { q: 'Where is Atlas?', shows: 'Look-alike names. "Atlas Backup" is in the cloud; the real Atlas is in the lab. RAG hands back its best-matching sentence, which does not say where; BRAG answers from what it knows about Atlas itself.' },
-      { q: 'Is Atlas a server?', shows: 'Yes/no. RAG can only hand back a sentence; BRAG answers yes, with its reason (atlas -> server).' },
-      { q: 'Where is Vega?', shows: 'The place comes from a foreign key (site_id S-01) that the table code joins to "lab". "Vega Cloud" sits in the cloud as a trap.' },
-      { q: 'Where is Lynx?', shows: 'Not in the data: Lynx has no site. RAG returns a near-miss sentence; BRAG says it does not know instead of guessing.' },
+      { q: 'Is Orion a machine?', shows: 'Three joins: Orion -> laptop -> computer -> machine, through parent_id. Search finds Orion\'s row but not the chain; BRAG walks it and shows the because line.' },
+      { q: 'Can Orion move?', shows: 'Inherited: the table says laptops can move, never Orion. BRAG deduces it through the type.' },
+      { q: 'Where is Atlas?', shows: 'Look-alike names: "Atlas Backup" is in the cloud, the real Atlas is in the lab.' },
+      { q: 'Is Nova a machine?', shows: 'A "no" that needs reasoning: Nova is a truck, a truck is a vehicle, and nothing makes a vehicle a machine.' },
     ],
     questions: [
-      { q: 'What is Atlas?', right: ['server'], wrong: ['service', 'backup'] },
-      { q: 'Where is Atlas?', right: ['lab'], wrong: ['cloud'] },
-      { q: 'Is Atlas a service?', right: ['no', 'not'], wrong: ['yes'] },
-      { q: 'Is Atlas a server?', right: ['yes'], wrong: ['no', 'not'] },
-      { q: 'What is Orion?', right: ['laptop'], wrong: ['printer', 'print'] },
-      { q: 'Where is Orion?', right: ['office'], wrong: ['hall'] },
-      { q: 'Is Orion a printer?', right: ['no', 'not'], wrong: ['yes'] },
-      { q: 'What is Nova?', right: ['truck'], wrong: ['desk'] },
-      { q: 'Where is Nova?', right: ['yard'], wrong: ['office'] },
-      { q: 'What is Vega?', right: ['router'], wrong: ['service', 'cloud'] },
-      { q: 'Where is Vega?', right: ['lab'], wrong: ['cloud'] },
-      { q: 'Is Vega a router?', right: ['yes'], wrong: ['no', 'not'] },
-      { q: 'Where is Lynx?', right: [], unknownOk: true, wrong: ['hall', 'tablet', 'scan', 'lab', 'office', 'yard', 'cloud'] },
+      key.isA('Orion', 'machine'), key.canMove('Orion'), key.isA('Atlas', 'computer'), key.where('Atlas'), key.canMove('Nova'), key.isA('Nova', 'machine'),
+      key.canMove('Atlas'), key.isA('Vega', 'computer'), key.what('Lynx'), key.where('Lynx'), key.isA('Atlas', 'machine'), key.what('Vega'), key.where('Orion'),
     ],
   };
 })();

@@ -195,12 +195,19 @@ main { min-width: 0; border-left: 1px solid var(--line); }
 .tryh { grid-column: 1 / -1; color: var(--text); font-weight: 600; font-size: 13px; }
 .try .ex { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; text-align: left; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
 .try .ex b { color: var(--text); font-size: 13.5px; font-weight: 600; } .try .ex:hover { border-color: var(--accent); }
+.num { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--btn); color: #fff; font-size: 11px; font-weight: 700; margin-right: 6px; letter-spacing: 0; }
+.cap { margin: 0; padding: 4px 10px 0; font-size: 12.5px; color: var(--text); }
+body:not(.adv) .adv-only, body:not(.adv) #p-code, body:not(.adv) #p-tx, body:not(.adv) .num { display: none !important; }
+body:not(.adv) .work { grid-template-columns: 1fr; }
+@media (min-width: 1101px) { body:not(.adv) .app { --chatw: 52%; } }
+.advt { white-space: nowrap; }
 </style>
 </head>
 <body>
 <header>
   <h1><span class="b">BRAG</span> <span class="vs">Bigger RAG</span></h1>
-  <p>RAG vs BRAG on one table. Each side retrieves facts; the same answer step turns them into an answer.</p>
+  <p>Same table, same question: plain RAG finds similar sentences, BRAG finds the right facts and works out the answer.</p>
+  <label class="check help advt"><input type="checkbox" id="advanced" data-testid="show-code"> Show the code</label>
   <details class="llm pop" id="llmpop">
     <summary data-testid="answer-step-toggle">Answer step: <b id="llmsum">No LLM</b></summary>
     <div class="popbody">
@@ -239,8 +246,9 @@ main { min-width: 0; border-left: 1px solid var(--line); }
 <div class="app" id="app">
   <div class="work" id="work">
     <section class="panel" id="p-table" data-testid="panel-table">
-      <div class="ph"><h2>Table <small id="tname">assets</small></h2><span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Grid</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span>
-        <label class="btn ghost sm" for="upload">Upload Excel or CSV</label><input type="file" id="upload" class="vh" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" aria-label="Upload an Excel or CSV file" data-testid="upload-table"><button class="min" aria-label="Collapse table" data-testid="collapse-table">–</button></div>
+      <div class="ph"><h2><span class="num">1</span>Table <small id="tname">inventory</small></h2><span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Grid</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span>
+        <button class="btn ghost sm" id="download" data-testid="download-excel">Download .xlsx</button><label class="btn ghost sm" for="upload">Upload Excel or CSV</label><input type="file" id="upload" class="vh" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" aria-label="Upload an Excel or CSV file" data-testid="upload-table"><button class="min" aria-label="Collapse table" data-testid="collapse-table">–</button></div>
+      <p class="cap">Your data. Download it as Excel, change it, upload it back.</p>
       <div class="pb">
         <div id="datatable" data-testid="data-table" class="dgrid"></div>
         <textarea id="datajson" aria-label="Data as JSON" spellcheck="false" hidden data-testid="data-json" class="code"></textarea>
@@ -248,15 +256,17 @@ main { min-width: 0; border-left: 1px solid var(--line); }
       </div>
     </section>
     <section class="panel" id="p-code" data-testid="panel-to-english">
-      <div class="ph"><h2>Table → English <small>JS</small></h2><button class="btn ghost sm" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>
+      <div class="ph"><h2><span class="num">2</span>Table → sentences <small>JS</small></h2><button class="btn ghost sm adv-only" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm adv-only" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>
+      <p class="cap">Simple JS turns each row into short sentences.</p>
       <div class="pb">
         <textarea id="tocode" aria-label="Table to English JavaScript function" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
         <div class="pf"><span class="help" id="tomsg" data-testid="to-english-status" aria-live="polite">Static code does the labour: it turns rows into the paragraphs. Write it, start from code, or let the LLM write it. It runs sandboxed when you press Run.</span></div>
       </div>
     </section>
     <section class="panel" id="p-para" data-testid="panel-paragraphs">
-      <div class="ph"><span class="tabs"><button class="tab on" id="tabpara" data-testid="tab-paragraphs">Paragraphs <small id="doccount"></small></button><button class="tab" id="tabfacts" data-testid="tab-facts">Bigger's facts <small id="factn"></small></button></span><span class="sp"></span>
-        <button class="btn ghost sm" id="sample" data-testid="load-sample">Reset example</button><button class="btn sm" id="use" data-testid="reread">Re-read</button><button class="min" aria-label="Collapse paragraphs" data-testid="collapse-paragraphs">–</button></div>
+      <div class="ph"><span class="tabs"><span class="num">3</span><button class="tab on" id="tabpara" data-testid="tab-paragraphs">Sentences <small id="doccount"></small></button><button class="tab" id="tabfacts" data-testid="tab-facts">Bigger's facts <small id="factn"></small></button></span><span class="sp"></span>
+        <button class="btn ghost sm adv-only" id="sample" data-testid="load-sample">Reset example</button><button class="btn sm" id="use" data-testid="reread">Re-read</button><button class="min" aria-label="Collapse paragraphs" data-testid="collapse-paragraphs">–</button></div>
+      <p class="cap">RAG searches these sentences. Bigger reads them into facts.</p>
       <div class="pb">
         <textarea id="docs" aria-label="Paragraphs" data-testid="paragraphs" spellcheck="false"></textarea>
         <div id="factsbox" hidden>
@@ -267,11 +277,12 @@ main { min-width: 0; border-left: 1px solid var(--line); }
       </div>
     </section>
     <section class="panel" id="p-tx" data-testid="panel-answer">
-      <div class="ph"><span class="tabs"><button class="tab on" id="tabsubj" data-testid="tab-subject">Answering subject</button><button class="tab" id="tabtx" data-testid="tab-transform">Transform JS</button></span><span class="sp"></span><label class="check help" id="txonrow" hidden><input type="checkbox" id="txon" checked data-testid="transform-on"> on each answer</label><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
+      <div class="ph"><span class="tabs"><span class="num">4</span><button class="tab on" id="tabsubj" data-testid="tab-subject">How Bigger answers</button><button class="tab adv-only" id="tabtx" data-testid="tab-transform">Transform JS</button></span><span class="sp"></span><label class="check help adv-only" id="txonrow" hidden><input type="checkbox" id="txon" checked data-testid="transform-on"> on each answer</label><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
+      <p class="cap">Plain rules for how Bigger words its answers. Edit them.</p>
       <div class="pb">
         <div id="subjbox" class="fill">
           <textarea id="subj" aria-label="Answering subject: how Bigger words its answers" spellcheck="false" class="code" data-testid="subject-text"></textarea>
-          <div class="pf"><label class="help">When unsure <select id="subjmode" data-testid="subject-mode" aria-label="When unsure"><option value="ask">ask me</option><option value="understand">just understand (keep all readings)</option></select></label><span class="help" id="subjmsg" data-testid="subject-status" aria-live="polite"></span></div>
+          <div class="pf"><label class="help adv-only">When unsure <select id="subjmode" data-testid="subject-mode" aria-label="When unsure"><option value="ask">ask me</option><option value="understand">just understand (keep all readings)</option></select></label><span class="help" id="subjmsg" data-testid="subject-status" aria-live="polite"></span></div>
         </div>
         <div id="txbox" class="fill" hidden>
           <textarea id="txcode" aria-label="Transform BRAG result JavaScript function" spellcheck="false" class="code" data-testid="transform-code"></textarea>

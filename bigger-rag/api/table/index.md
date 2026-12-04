@@ -52,11 +52,27 @@ Reads a CSV or Excel file into records (first sheet, first row as header, at mos
 
 - `Promise.<{records: Array.<Object>, sheet: ?string, cut: number}>` — cut = rows left out over the limit
 
+<MemberHeading id="coltype" depth="3" name="colType" sig="colType(col: string, i: number, values: Array): string" />
+
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/table-js/#L65" sourceLabel="table.js:65" />
+
+A column's type, read from its name and values: pk (first \*id column), fk (other \*id column), number, date, enum, text.
+
+**Parameters**
+
+- `col` (string) — column name
+- `i` (number) — column position
+- `values` (Array) — the column's values
+
+**Returns**
+
+- `string`
+
 <MemberHeading id="starter" depth="3" name="starter" sig="starter(records: Array.<Object>): string" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/table-js/#L63" sourceLabel="table.js:63" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/table-js/#L81" sourceLabel="table.js:81" />
 
-A To English function to start from, written by code (no LLM): the first column names the row, every other column becomes "The column of name is value."
+Starter code for any table, written by code (no LLM): one sentence per column, picked by the column's type. A foreign key into the same table becomes a join ("Orion is a laptop."). The visitor edits the words.
 
 **Parameters**
 
@@ -64,4 +80,29 @@ A To English function to start from, written by code (no LLM): the first column 
 
 **Returns**
 
-- `string` — source of (records) => string
+- `string` — source of (rows) => string
+
+<MemberHeading
+  id="download"
+  depth="3"
+  name="download"
+  sig="download(
+	records: Array.<Object>,
+	filename?: string,
+	sheet?: string,
+): Promise.<{file: string, rows: number}>"
+/>
+
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/table-js/#L126" sourceLabel="table.js:126" />
+
+Saves rows as an Excel file (.xlsx), made in the browser with SheetJS. Upload it back after editing.
+
+**Parameters**
+
+- `records` (Array.\<Object>)
+- `filename` (string, optional, default: `'table.xlsx'`)
+- `sheet` (string, optional, default: `'table'`)
+
+**Returns**
+
+- `Promise.<{file: string, rows: number}>`

@@ -215,13 +215,7 @@
     out.className = `txout${r.ok ? '' : ' err'}`; out.textContent = r.ok ? (typeof r.r === 'string' ? r.r : JSON.stringify(r.r, null, 2)) : `Error: ${r.e}`;
     return r;
   }
-  /* a column's type, read from its name and values: PK (first *id column), FK (other *_id), number, date, enum (few repeated values), text */
-  function colType(c, i, vals) { const v = vals.filter((x) => x != null && x !== '');
-    if (/(^|_)id$/i.test(c)) return i === 0 ? 'pk' : 'fk';
-    if (v.length && v.every((x) => typeof x === 'number')) return 'number';
-    if (v.length && v.every((x) => /^\d{4}-\d\d-\d\d/.test(String(x)))) return 'date';
-    const d = new Set(v); if (v.length >= 4 && d.size <= Math.max(2, v.length / 2) && [...d].every((x) => String(x).length < 20)) return 'enum';
-    return 'text'; }
+  const colType = window.Table.colType;
   let sortBy = null;
   function renderData() {
     if (!$('datajson').value.trim()) { $('datatable').replaceChildren(el('p', 'help', 'No table yet. Upload an Excel or CSV file, or paste JSON in the JSON view.')); $('datafoot').textContent = ''; return; }
@@ -259,10 +253,14 @@
       return { ok: true, rows: r.records.length, cut: r.cut, sheet: r.sheet, columns: [...new Set(r.records.flatMap((x) => Object.keys(x)))] };
     } catch (e) { $('upmsg').textContent = `Couldn't read ${name}: ${e.message}`; return { ok: false, error: e.message }; }
   }
+  $('download').onclick = () => downloadTable();
+  async function downloadTable() { const rows = records(); if (!rows) { $('upmsg').textContent = 'No table to download.'; return { ok: false, error: 'no table' }; }
+    try { const r = await window.Table.download(rows, `${$('tname').textContent || 'table'}.xlsx`, $('tname').textContent || 'table'); $('upmsg').textContent = `Saved ${r.file}. Edit it in Excel, then upload it back.`; return { ok: true, ...r }; }
+    catch (e) { $('upmsg').textContent = `Couldn't make the Excel file: ${e.message}`; return { ok: false, error: e.message }; } }
   $('upload').onchange = async () => { const f = $('upload').files[0]; if (f) await uploadTable(f.name, await f.arrayBuffer()); $('upload').value = ''; };
   async function writeCode(how) {
     const rows = records(); if (!rows) { $('tomsg').textContent = 'Load a table first.'; return { ok: false, error: 'no table' }; }
-    if (how === 'starter') { $('tocode').value = window.Table.starter(rows); $('tomsg').textContent = 'Starter code written by code. Edit it, then Run.'; return { ok: true, code: $('tocode').value, by: 'starter' }; }
+    if (how === 'starter') { $('tocode').value = window.Table.starter(rows); $('tomsg').textContent = 'Starter code written from your columns (no LLM). Edit the sentences, then Run.'; return { ok: true, code: $('tocode').value, by: 'starter' }; }
     const cfg = llmCfg(); if (!cfg) { $('tomsg').textContent = 'Pick an LLM under "Answer with" first, or use Starter code.'; return { ok: false, error: 'no LLM chosen' }; }
     $('towrite').disabled = true; $('tomsg').textContent = 'the LLM is writing the code…';
     try { const r = await window.LLM.writeToEnglish(cfg, rows); $('tocode').value = r.code;
@@ -271,7 +269,7 @@
   }
   $('towrite').onclick = () => writeCode('llm'); $('tostart').onclick = () => writeCode('starter');
   function pickSample(id) { S = window.SAMPLES[id] ?? window.SAMPLES.assets; $('samplepick').value = id; $('tname').textContent = S.table ?? (S.data ? id : 'none');
-    $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : ''; $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
+    $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : ''; if (S.subject || $('subj').value !== B.answering.lesson) { $('subj').value = S.subject ?? B.answering.lesson; readSubject(); $('subjmode').value = policies.mode; } $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
     renderData(); $('docs').value = S.docs; chatLines = []; reset(); }
   for (const [id, smp] of Object.entries(window.SAMPLES).filter(([, x]) => x.data)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
   $('samplepick').onchange = () => pickSample($('samplepick').value);
@@ -280,8 +278,6 @@
   $('ask').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); $('q').value = ''; if (!q) return; if (/\?\s*$/.test(q)) ask(q); else queue = queue.then(() => tell(q)); });
   $('use').onclick = reset;
   $('sample').onclick = () => pickSample($('samplepick').value);
-  pickSample('assets');
-  if (S.examples) ask(S.examples[0].q); // the page opens on a worked example
 
   /* the answering subject: plain lines ("When I was not told, I say I don't know.") that word Bigger's answer when the engine notices something */
   const B = window.Bigger; let policies = B.answering.readPolicies(B.answering.lesson);
@@ -294,6 +290,7 @@
   /* the Ask / Just understand switch is one line of the subject: switching it rewrites that line */
   $('subjmode').onchange = () => { const line = $('subjmode').value === 'ask' ? 'When unsure, I ask.' : 'When unsure, I just understand.'; const t = $('subj').value.split('\n').filter((l) => !/^\s*when unsure, i /i.test(l)); $('subj').value = [...t, line].join('\n'); readSubject(); };
 
+  $('advanced').onchange = () => document.body.classList.toggle('adv', $('advanced').checked);
   /* panels: tabs, collapse, and the splitter between the work grid and the chat */
   const tabs2 = (a, b, boxA, boxB, after) => { const go = (second) => { $(a).classList.toggle('on', !second); $(b).classList.toggle('on', second); $(boxA).hidden = second; $(boxB).hidden = !second; after?.(second); }; $(a).onclick = () => go(false); $(b).onclick = () => go(true); return go; };
   const showFacts = tabs2('tabpara', 'tabfacts', 'docs', 'factsbox'); const showTx = tabs2('tabsubj', 'tabtx', 'subjbox', 'txbox', (tx) => { $('txonrow').hidden = !tx; });
@@ -302,6 +299,9 @@
   { const sp = $('split'), app = $('app'); const set = (px) => { const w = Math.min(Math.max(px, 320), app.clientWidth - 420); app.style.setProperty('--chatw', `${w}px`); };
     sp.onpointerdown = (e) => { sp.setPointerCapture(e.pointerId); sp.onpointermove = (m) => set(app.getBoundingClientRect().right - m.clientX); sp.onpointerup = () => { sp.onpointermove = null; }; };
     sp.onkeydown = (e) => { const cur = $('app').querySelector('main').clientWidth; if (e.key === 'ArrowLeft') set(cur + 30); if (e.key === 'ArrowRight') set(cur - 30); }; }
+
+  pickSample('assets');
+  if (S.examples) ask(S.examples[0].q).then(() => [...$('chat').querySelectorAll('.q')].at(-1)?.scrollIntoView({ block: 'start' })); // the page opens on a worked example
 
   /* hooks for tools.js (browser agents such as Claude in Chrome): every section's action, with plain JSON results */
   const facts = () => kb.report.map((r) => ({ line: r.line, from: r.from, paragraph: r.para ?? null, learned: !!r.kept, clash: r.clash ?? null, saysBack: r.saysBack ?? [], newWords: r.newWords ?? [], replacedBy: r.replacedBy ?? null }));
@@ -318,6 +318,7 @@
     deleteChatFact: (line) => { const n = chatLines.length; chatLines = chatLines.filter((c) => c !== line && c !== line.trim().replace(/([^.!])$/, '$1.')); if (chatLines.length === n) return { deleted: false }; relearn(`Deleted "${line}". Bigger re-read the paragraphs without it.`); return { deleted: true }; },
     getData: () => { try { return JSON.parse($('datajson').value); } catch { return null; } },
     uploadTable: (name, bytes) => uploadTable(name, bytes),
+    downloadTable: () => downloadTable(),
     writeToEnglishCode: (how) => writeCode(how),
     setData: (rows) => { $('datajson').value = JSON.stringify(rows, null, 2); renderData(); return { records: rows.length }; },
     showData: (as) => { tab(as === 'json'); return { showing: as === 'json' ? 'json' : 'table' }; },

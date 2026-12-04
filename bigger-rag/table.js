@@ -55,15 +55,80 @@
     return { records: all.slice(0, MAX_ROWS), sheet, cut: Math.max(0, all.length - MAX_ROWS) };
   }
   /**
-   * A To English function to start from, written by code (no LLM): the first column names the row, every other column becomes "The column of name is value."
+   * A column's type, read from its name and values: pk (first *id column), fk (other *id column), number, date, enum, text.
+   * @memberof Table
+   * @param {string} col column name
+   * @param {number} i column position
+   * @param {Array} values the column's values
+   * @returns {string}
+   */
+  function colType(col, i, values) {
+    const v = values.filter((x) => x != null && x !== '');
+    if (/(^|_)id$/i.test(col)) return i === 0 ? 'pk' : 'fk';
+    if (v.length && v.every((x) => typeof x === 'number')) return 'number';
+    if (v.length && v.every((x) => /^\d{4}-\d\d-\d\d/.test(String(x)))) return 'date';
+    const d = new Set(v);
+    if (v.length >= 4 && d.size <= Math.max(2, v.length / 2) && [...d].every((x) => String(x).length < 20)) return 'enum';
+    return 'text';
+  }
+  /**
+   * Starter code for any table, written by code (no LLM): one sentence per column, picked by the column's type.
+   * A foreign key into the same table becomes a join ("Orion is a laptop."). The visitor edits the words.
    * @memberof Table
    * @param {Object[]} records
-   * @returns {string} source of (records) => string
+   * @returns {string} source of (rows) => string
    */
   function starter(records) {
-    const cols = [...new Set(records.flatMap((r) => Object.keys(r)))]; const [id, ...rest] = cols;
-    const lines = rest.map((c) => `    r[${JSON.stringify(c)}] != null ? \`The ${c.replace(/[`$\\]/g, '')} of \${r[${JSON.stringify(id)}]} is \${r[${JSON.stringify(c)}]}.\` : '',`).join('\n');
-    return `// Starting point, written by code: edit the sentences into simple English Bigger can read.\n(records) => records.map((r) => [\n${lines}\n  ].filter(Boolean).join(' ')).join('\\n\\n')`;
+    const cols = [...new Set(records.flatMap((r) => Object.keys(r)))];
+    const types = cols.map((c, i) => colType(c, i, records.map((r) => r[c])));
+    const pk = cols[types.indexOf('pk')];
+    const name = cols.find((c, i) => types[i] === 'text' && new Set(records.map((r) => r[c])).size === records.length) ?? pk ?? cols[0];
+    const pkValues = new Set(pk ? records.map((r) => r[pk]) : []);
+    const words = (c) => c.replace(/_/g, ' ');
+    const q = (c) => JSON.stringify(c);
+    const lines = [];
+    cols.forEach((c, i) => {
+      const t = types[i]; const v = `row[${q(c)}]`;
+      if (c === name) return;
+      if (t === 'pk') { lines.push(`    // ${c}: the row's key, not needed in sentences`); return; }
+      if (t === 'fk' && records.some((r) => pkValues.has(r[c]))) {
+        lines.push(`    // ${c} points to another row of this table: join it`);
+        lines.push(`    const ${c.replace(/\W/g, '_')}_row = byId[${v}];`);
+        lines.push(`    if (${c.replace(/\W/g, '_')}_row) lines.push(name + ' is a ' + ${c.replace(/\W/g, '_')}_row[${q(name)}] + '.');`); return;
+      }
+      const sentence = t === 'number' ? `name + ' has ' + ${v} + ' ${words(c)}.'` : `'The ${words(c)} of ' + name + ' is ' + ${v} + '.'`;
+      lines.push(`    if (${v} != null) lines.push(${sentence}); // ${t}`);
+    });
+    return `// Starter code, written from your columns (no LLM). One sentence per column:
+// edit the words into simple English, e.g. "Atlas is in the lab." Runs in your browser, sandboxed.
+(rows) => {
+  const byId = {};
+  for (const row of rows) byId[row[${q(pk ?? name)}]] = row;
+
+  const paragraphs = [];
+  for (const row of rows) {
+    const name = row[${q(name)}];
+    const lines = [];
+${lines.join('\n')}
+    if (lines.length) paragraphs.push(lines.join(' '));
   }
-  window.Table = { read, csvRows, starter, MAX_ROWS, SHEETJS_URL };
+  return paragraphs.join('\\n\\n');
+}`;
+  }
+  /**
+   * Saves rows as an Excel file (.xlsx), made in the browser with SheetJS. Upload it back after editing.
+   * @memberof Table
+   * @param {Object[]} records
+   * @param {string} [filename='table.xlsx']
+   * @param {string} [sheet='table']
+   * @returns {Promise<{file: string, rows: number}>}
+   */
+  async function download(records, filename = 'table.xlsx', sheet = 'table') {
+    sheetjs ??= await import(SHEETJS_URL);
+    const wb = sheetjs.utils.book_new();
+    sheetjs.utils.book_append_sheet(wb, sheetjs.utils.json_to_sheet(records), sheet.slice(0, 31));
+    sheetjs.writeFile(wb, filename);
+    return { file: filename, rows: records.length };
+  }
+  window.Table = { read, csvRows, starter, colType, download, MAX_ROWS, SHEETJS_URL };
 })();
