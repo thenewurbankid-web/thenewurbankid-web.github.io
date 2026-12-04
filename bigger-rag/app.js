@@ -21,7 +21,7 @@
       if (r.from === 'chat') { const x = el('button', 'del', '×'); x.title = 'Delete this fact'; x.setAttribute('aria-label', `Delete "${r.line}"`); x.onclick = () => { chatLines = chatLines.filter((c) => c !== r.line); relearn(`Deleted "${r.line}". Bigger re-read the paragraphs without it.`); }; li.append(x); } else li.append(el('span'));
       ul.append(li); }
   }
-  function reset() { apply(); score = { rag: blank(), big: blank() }; renderScore(); intro(); }
+  function reset() { apply(); score = { rag: blank(), big: blank(), ret: blank() }; renderScore(); intro(); }
   function relearn(note) { apply(); if (note) { const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'), el('div', null, note)); $('chat').append(t); t.scrollIntoView({ behavior: 'smooth', block: 'end' }); } }
   /* a line without a question mark is a fact for Bigger: it reads it, and says back what it learned or why it could not */
   function tell(line) {
@@ -78,7 +78,7 @@
   async function turn(q) {
     q = q.trim(); if (!q || !kb) return; const chat = $('chat'); const cfg = llmCfg();
     chat.append(el('div', 'q', q));
-    const pair = el('div', 'pair'); const pc = card('Plain RAG', false), bc = card('RAG + Bigger', true); pair.append(pc.el, bc.el); chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const pair = el('div', 'pair'); const pc = card('Plain RAG', false), bc = card('RAG + Bigger', true), rc = card('RAG by Bigger', true, 'Proof'); pair.append(pc.el, bc.el, rc.el); chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
     /* plain RAG: search, then the answer step */
     let t = performance.now(); const p = D.plainRag(ix, q); let pLLM = null;
     try { pLLM = await side(cfg, p.found.map((r) => r.chunk.text), q); } catch (e) { pLLM = { error: e.message }; }
@@ -93,19 +93,26 @@
     const status = b.by === 'bigger' ? 'answered from facts' : b.missing.length ? 'does not know' : 'found in documents';
     const shown = b.by === 'bigger' ? cap(b.answer) : bLLM?.error ? `LLM error: ${bLLM.error}` : bAns ?? (b.missing.length ? `I don't know. No passage I kept mentions ${b.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.');
     bc.set(shown, bLLM?.error ? null : grade(q, bAns), [ms(bMs), status, b.by === 'bigger' || b.missing.length ? '0 LLM tokens' : tokLine(bLLM, b.tokens), b.dropped?.length ? `${b.dropped.length} passages dropped` : null], () => howBig(b, bLLM), bAns == null);
-    tally(score.rag, pLLM?.error ? null : grade(q, pAns), pTok, pClash, pMs); tally(score.big, bLLM?.error ? null : grade(q, bAns), bTok, 0, bMs); renderScore();
+    /* RAG by Bigger: Bigger is the retriever; it pulls facts (and what follows from them) and composes the answer, or hands those facts to the LLM */
+    t = performance.now(); const r = D.biggerRetrieve(kb, q); let rLLM = null;
+    if (r.by === 'facts' && !r.missing.length && r.facts.length) { try { rLLM = await side(cfg, r.lines, q); } catch (e) { rLLM = { error: e.message }; } }
+    const rMs = performance.now() - t;
+    const rAns = r.by === 'bigger' ? r.answer : rLLM ? (rLLM.error ? null : rLLM.text) : r.answer; const rTok = r.by === 'bigger' || r.missing.length ? 0 : rLLM ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : r.tokens;
+    const rShown = r.by === 'bigger' ? cap(r.answer) : rLLM?.error ? `LLM error: ${rLLM.error}` : rAns ?? (r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.');
+    rc.set(rShown, rLLM?.error ? null : grade(q, rAns), [ms(rMs), r.by === 'bigger' ? 'composed from facts' : r.missing.length ? 'does not know' : `${r.facts.length} facts retrieved`, r.by === 'bigger' || r.missing.length ? '0 LLM tokens' : tokLine(rLLM, r.tokens)], () => proof(r, rLLM), rAns == null);
+    tally(score.rag, pLLM?.error ? null : grade(q, pAns), pTok, pClash, pMs); tally(score.big, bLLM?.error ? null : grade(q, bAns), bTok, 0, bMs); tally(score.ret, rLLM?.error ? null : grade(q, rAns), rTok, 0, rMs); renderScore();
   }
   const tokLine = (r, est) => r && !r.error ? (r.skipped ? '0 LLM tokens' : `${r.inTok ?? '?'} in + ${r.outTok ?? '?'} out tokens`) : `~${est} tokens an LLM would read`;
   const ms = (v) => ({ time: v < 1 ? `${v.toFixed(2)} ms` : v < 1000 ? `${v.toFixed(1)} ms` : `${(v / 1000).toFixed(2)} s` });
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   function tally(s, g, tokens, clashes, took) { s.ms += took; s.asked++; s.tokens += tokens; s.clashes += clashes; if (g) { s.graded++; s[g]++; } }
 
-  function card(name, big) {
+  function card(name, big, label = 'How it got this') {
     const c = el('div', `card${big ? ' bg' : ''}`); const who = el('div', 'who'); who.append(el('span', 'name', name)); c.append(who);
     const ans = el('div', 'ans none', 'Thinking…'); const m = el('div', 'meta'); c.append(ans, m);
-    const d = el('details', 'how'); d.append(el('summary', null, 'How it got this')); c.append(d); let how = () => [];
+    const d = el('details', `how${label === 'Proof' ? ' proof' : ''}`); d.append(el('summary', null, label)); c.append(d); let how = () => [];
     d.addEventListener('toggle', () => { if (d.open && d.children.length === 1) how().forEach((n) => d.append(n)); });
-    return { el: c, set(answer, g, meta, h, none = false) { how = h; if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
+    return { el: c, set(answer, g, meta, h, none = false) { how = h; if (label === 'Proof') d.open = true; if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
       ans.className = `ans${answer == null || none ? ' none' : ''}`; ans.textContent = answer ?? 'No sentence found.';
       for (const x of meta) if (x) m.append(typeof x === 'string' ? el('span', null, x) : x.time ? el('span', 'time', `⏱ ${x.time}`) : el('span', 'warn', x.warn)); } };
   }
@@ -130,9 +137,36 @@
     return out;
   }
 
+  /* the proof: every step a visitor can check by eye, top to bottom */
+  function proof(r, llm) {
+    const out = [];
+    /* the turn as a sequence: who asked whom, and what came back */
+    const seq = el('div', 'seq'); const msg = (a, b, text, cls = '') => { const row = el('div', `sq ${cls}`); row.append(el('span', 'sa', a), el('span', 'arrow', '→'), el('span', 'sa', b), el('span', 'sm', text)); seq.append(row); };
+    msg('User', 'Bigger', `"${r.asked.question}"`);
+    msg('Bigger', 'Facts', `look up ${D.terms(r.asked.question).length} words${r.extra.length ? ` + ${r.extra.length} group words` : ''}`);
+    msg('Facts', 'Bigger', `${r.facts.length} facts${r.keptOut.length ? `, ${r.keptOut.length} kept out` : ''}`, 'back');
+    if (r.by === 'bigger') msg('Bigger', 'Answer', `composes "${r.answer}" (no LLM)`, 'end');
+    else if (r.missing.length) msg('Bigger', 'Answer', `"I don't know" (no fact mentions ${r.missing.join(', ')})`, 'end');
+    else if (llm && !llm.error) { msg('Bigger', 'LLM', `${r.facts.length} facts + question`); msg('LLM', 'Answer', `"${llm.raw}"`, 'end'); }
+    else msg('Bigger', 'Answer', `best matching fact (no LLM chosen)`, 'end');
+    out.push(seq);
+    const step = (n, title, body) => { const s = el('div', 'step'); const h = el('div', 'sh'); h.append(el('span', 'sn', String(n)), el('span', null, title)); s.append(h); for (const b of body) s.append(b); out.push(s); };
+    const words = D.terms(r.asked.question).join(', ');
+    step(1, 'Question words', [el('div', 'pl', words || '(none)'), ...(r.extra.length ? [el('div', 'pl', `+ Bigger's groups: ${r.extra.map((e) => `${e.term} (${e.why})`).join(', ')}`)] : [])]);
+    step(2, `Facts retrieved (${r.facts.length})`, r.facts.length ? r.facts.map((f) => { const row = el('div', 'fact'); row.append(el('span', 'ft', f.s));
+      const src = f.source; row.append(el('span', `chip ${src.kind.replace(' ', '-')}`, src.kind === 'paragraph' ? `¶${src.para}` : src.kind === 'chat' ? 'chat' : src.kind === 'worked out' ? 'worked out' : src.kind === 'school' ? 'school lesson' : 'read'));
+      if (src.line) row.append(el('div', 'fs', `said in: "${src.line}"`)); if (src.because) row.append(el('div', 'fs', `because ${src.because}`)); return row; }) : [el('div', 'pl', 'Bigger holds no fact with these words.')]);
+    if (r.keptOut.length) step(3, 'Kept out (not learned)', r.keptOut.map((x) => { const row = el('div', 'fact out'); row.append(el('span', 'ft', x.line), el('span', 'chip clash', x.from === 'chat' ? 'chat' : `¶${x.para}`));
+      row.append(el('div', 'fs', x.replacedBy ? `replaced from chat by "${x.replacedBy}"` : x.clash.map((c) => `Bigger already read "${c.was}"`).join('; '))); return row; }));
+    const n = r.keptOut.length ? 4 : 3;
+    if (r.by === 'bigger') step(n, 'Answer, composed by Bigger', [el('div', 'pl', `${cap(r.answer)}`), (() => { const c = el('div', 'fs'); c.append('because: '); c.append(el('code', null, r.because)); return c; })(), el('div', 'fs', 'No LLM was called. Check it against the facts above.')]);
+    else if (r.missing.length) step(n, 'No answer', [el('div', 'pl', `No fact mentions ${r.missing.join(', ')}, so Bigger does not guess.`)]);
+    else step(n, llm && !llm.error ? 'Answer, written by the LLM from these facts only' : 'Answer, the best matching fact', [el('div', 'pl', llm && !llm.error ? `"${llm.raw}" (${ms(llm.ms).time})` : r.answer ?? '(none)'), el('div', 'fs', 'Bigger could not compose this one itself; the facts above are everything the answer step saw.')]);
+    return out;
+  }
   function renderScore() {
     const box = $('score'); box.replaceChildren();
-    for (const [k, name] of [['rag', 'Plain RAG'], ['big', 'RAG + Bigger']]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k === 'big') h.style.color = 'var(--bigger)'; side.append(h);
+    for (const [k, name] of [['rag', 'Plain RAG'], ['big', 'RAG + Bigger'], ['ret', 'RAG by Bigger']]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k !== 'rag') h.style.color = 'var(--bigger)'; side.append(h);
       if (!s.asked) { side.append(el('div', 'empty', 'Ask a question to start the score.')); box.append(side); continue; }
       const nums = el('div', 'nums'); const n = (cls, v, l) => { const d = el('div', cls); d.append(el('b', null, String(v))); d.append(document.createTextNode(l)); nums.append(d); };
       if (s.graded) { n('g', s.right, 'right'); n('w', s.wrong, 'wrong'); n('m', s.missed, 'missed'); } else n('', s.asked, 'asked');
