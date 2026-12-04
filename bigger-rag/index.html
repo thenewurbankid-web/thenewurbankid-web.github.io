@@ -84,6 +84,14 @@ details.how code { font-family: var(--mono); font-size: 12px; color: var(--text)
 .composer .note { max-width: 980px; margin: 6px auto 0; font-size: 12px; color: var(--dim); }
 .toggle { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 8px; }
 @media (max-width: 860px) { .app { grid-template-columns: 1fr; } .app aside { display: none; } .app.open aside { display: flex; position: fixed; inset: 49px 0 0 0; z-index: 5; } .pair, .score { grid-template-columns: 1fr; } header p { display: none; } }
+.llm select, .llm input:not([type=checkbox]) { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font: inherit; font-size: 13px; }
+.llm .row select { flex: 1; width: auto; }
+.llm label { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.llm label.check { display: flex; gap: 6px; align-items: center; }
+.llm #wlbox, .llm #apibox { margin-top: 10px; }
+.llm [hidden] { display: none !important; }
+.bar { height: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.bar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 </style>
 </head>
 <body>
@@ -95,6 +103,31 @@ details.how code { font-family: var(--mono); font-size: 12px; color: var(--text)
 </header>
 <div class="app" id="app">
   <aside>
+    <section class="llm">
+      <h2>Answer with</h2>
+      <select id="llmkind" aria-label="Who writes the answer">
+        <option value="none">No LLM: pick the best sentence</option>
+        <option value="webllm">LLM in this browser (WebLLM, free)</option>
+        <option value="openai">My API: OpenAI-compatible</option>
+        <option value="anthropic">My API: Anthropic</option>
+      </select>
+      <div id="wlbox" hidden>
+        <p class="help">Runs on your GPU with WebGPU (Chrome or Edge on a desktop). Downloaded once, then cached.</p>
+        <div class="row"><select id="wlmodel" aria-label="Model">
+          <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B Instruct (about 1 GB)</option>
+          <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B Instruct (about 0.4 GB)</option>
+          <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen2.5 3B Instruct (about 2 GB)</option>
+        </select><button class="btn" id="wlload">Load</button></div>
+        <div class="bar"><div id="wlbar"></div></div><div class="help" id="wltext">Not loaded yet. It also loads on your first question.</div>
+      </div>
+      <div id="apibox" hidden>
+        <label id="apibaserow">Base URL<input id="apibase" placeholder="https://api.openai.com/v1" spellcheck="false"></label>
+        <label>Model<input id="apimodel" spellcheck="false"></label>
+        <label>API key<input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="Stays in this browser"></label>
+        <label class="check"><input type="checkbox" id="remember"> Remember the key on this device</label>
+        <p class="help">The key goes only from your browser to that API. This page has no server.</p>
+      </div>
+    </section>
     <section>
       <h2>Facts Bigger trusts <small id="factcount"></small></h2>
       <p class="help">Plain sentences. Bigger reads each one and says back what it learned. Lines it can't read are shown below.</p>
@@ -117,13 +150,14 @@ details.how code { font-family: var(--mono); font-size: 12px; color: var(--text)
     <div class="chat" id="chat" aria-live="polite"></div>
     <div class="composer">
       <form id="ask"><input id="q" autocomplete="off" placeholder="Ask a question about the text, e.g. How many pigs does the farm have?" aria-label="Question"><button class="btn" type="submit">Ask both</button></form>
-      <div class="note">Runs fully in your browser. No server, no LLM calls: the "reader" on both sides picks the best sentence, and token counts are what an LLM would have to read.</div>
+      <div class="note">Runs in your browser. Both sides use the same answer step, chosen on the left: no LLM, a model in your browser, or your own API. Bigger answers from its facts with no LLM call.</div>
     </div>
   </main>
 </div>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
 <script src="sample.js"></script>
+<script src="llm.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

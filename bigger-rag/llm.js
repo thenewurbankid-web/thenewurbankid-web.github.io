@@ -1,0 +1,48 @@
+// THE ANSWER STEP: who writes the final answer from the passages. Same prompt and same passages rules on both sides.
+//   none    : the sentence picker (no LLM)
+//   webllm  : a small model running in this browser with WebGPU (WebLLM, Qwen2.5), downloaded once, cached by the browser
+//   openai  : any OpenAI-compatible endpoint (OpenAI, Groq, Together, OpenRouter, a local server...) with the visitor's key
+//   anthropic: Anthropic's Messages API with the visitor's key
+// Keys stay in this browser tab (and in localStorage only if the visitor ticks "remember"). Nothing is sent anywhere else.
+(() => {
+  const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
+  const SYSTEM = 'You answer questions using ONLY the passages given. Reply with one short sentence. If the passages do not contain the answer, reply exactly: I don\'t know.';
+  const prompt = (passages, question) => `Passages:\n${passages.map((p, i) => `[${i + 1}] ${p}`).join('\n')}\n\nQuestion: ${question}`;
+  const clean = (t) => String(t ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+
+  let webllm = null, webllmModel = null;
+  async function loadWebLLM(model, onProgress) {
+    if (webllm && webllmModel === model) return webllm;
+    if (!navigator.gpu) throw new Error('This browser has no WebGPU. Use Chrome or Edge on a desktop, or connect an API.');
+    const lib = await import(WEBLLM_URL);
+    if (webllm) { try { await webllm.unload(); } catch {} }
+    webllm = await lib.CreateMLCEngine(model, { initProgressCallback: (r) => onProgress?.(r.progress ?? 0, r.text ?? '') });
+    webllmModel = model; return webllm;
+  }
+
+  async function answer(cfg, passages, question) {
+    const user = prompt(passages, question); const t0 = performance.now();
+    if (cfg.kind === 'webllm') {
+      const engine = await loadWebLLM(cfg.model, cfg.onProgress);
+      const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], temperature: 0, max_tokens: 80 });
+      return { text: clean(r.choices?.[0]?.message?.content), inTok: r.usage?.prompt_tokens ?? null, outTok: r.usage?.completion_tokens ?? null, ms: performance.now() - t0 };
+    }
+    if (cfg.kind === 'openai') {
+      const base = (cfg.base || 'https://api.openai.com/v1').replace(/\/+$/, '');
+      const res = await fetch(`${base}/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
+        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }], temperature: 0, max_tokens: 80 }) });
+      const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error?.message ?? `HTTP ${res.status}`);
+      return { text: clean(j.choices?.[0]?.message?.content), inTok: j.usage?.prompt_tokens ?? null, outTok: j.usage?.completion_tokens ?? null, ms: performance.now() - t0 };
+    }
+    if (cfg.kind === 'anthropic') {
+      const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: cfg.model, system: SYSTEM, max_tokens: 80, temperature: 0, messages: [{ role: 'user', content: user }] }) });
+      const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error?.message ?? `HTTP ${res.status}`);
+      return { text: clean((j.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join(' ')), inTok: j.usage?.input_tokens ?? null, outTok: j.usage?.output_tokens ?? null, ms: performance.now() - t0 };
+    }
+    throw new Error('no LLM chosen');
+  }
+  const saysUnknown = (t) => /^i\s*(do not|don'?t)\s*know/i.test(String(t).trim());
+  window.LLM = { answer, loadWebLLM, saysUnknown, SYSTEM };
+})();
