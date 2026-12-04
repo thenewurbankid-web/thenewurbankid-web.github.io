@@ -5,6 +5,8 @@ kind: guide
 
 # Source Files
 
-- [bigger-api.js](/bigger-rag/api/source/bigger-api-js/)
+- [data.js](/bigger-rag/api/source/data-js/)
+- [docs-src/bigger-api.js](/bigger-rag/api/source/docs-src/bigger-api-js/)
 - [llm.js](/bigger-rag/api/source/llm-js/)
 - [rag.js](/bigger-rag/api/source/rag-js/)
+- [tools.js](/bigger-rag/api/source/tools-js/)

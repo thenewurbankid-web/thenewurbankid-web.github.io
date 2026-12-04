@@ -38,3 +38,46 @@ Tom has a farm too. Tom's farm has 8 pigs and a horse named Star.`,
     { q: 'What do the pigs like?', right: ['mud'], wrong: [] },
   ],
 };
+
+/* SAMPLE 2, "Pet town": names that look alike. The data is JSON records; a small JS converter (editable in the page, run
+   sandboxed in the browser) turns them into the paragraphs. Look-alike names are mixed in, several before the real ones,
+   so "first said wins" does not decide it. The answer key is the records themselves. */
+window.SAMPLES = { farm: Object.assign(window.SAMPLE, { title: 'Farm: old, wrong and look-alike lines' }) };
+(() => {
+  const data = [
+    { name: 'Bella Cat Cafe', is: 'cafe', at: 'park', note: 'It sells cake and tea.' },
+    { name: 'Rover', is: 'cat', at: 'shop' },
+    { name: 'Rover Dog Treats', is: 'treat', note: 'They are sold at Dog Town.' },
+    { name: 'Max Bird Seed', is: 'food', at: 'shop' },
+    { name: 'Bella', is: 'dog', at: 'barn' },
+    { name: 'Kit Dog Beds', is: 'bed', note: 'They are big and soft.' },
+    { name: 'Dog Town', is: 'shop' },
+    { name: 'Kit', is: 'bird', note: 'Kit is small.' },
+    { name: 'Max', is: 'dog', at: 'park' },
+  ];
+  const toEnglish = `// JSON -> English. Runs in your browser, sandboxed. Gets the records, returns the paragraphs.
+(records) => records.map((r) => [
+  \`\${r.name} is \${/^[aeiou]/i.test(r.is) ? 'an' : 'a'} \${r.is}.\`,
+  r.at ? \`\${r.name} is in the \${r.at}.\` : '',
+  r.note ?? '',
+].filter(Boolean).join(' ')).join('\\n\\n')`;
+  const docs = (0, eval)(toEnglish)(data); // our own code, the same text the page shows
+  window.SAMPLES.pets = {
+    title: 'Pet town: names that look alike (JSON data)',
+    blurb: 'Pet town is built from JSON records by a small JS converter. Names collide on purpose: "Bella Cat Cafe" is a cafe, not Bella; "Rover Dog Treats" is a treat, not Rover. Several look-alikes come before the real records, so reading order does not decide it.',
+    data, toEnglish, docs,
+    get docsWrongFirst() { return this.docs.split(/\n\s*\n/).reverse().join('\n\n'); },
+    questions: [
+      { q: 'Is Rover a dog?', right: ['no', 'not'], wrong: ['yes'] },
+      { q: 'What is Rover?', right: ['cat'], wrong: ['dog', 'treat'] },
+      { q: 'Is Bella a cat?', right: ['no', 'not'], wrong: ['yes'] },
+      { q: 'Where is Bella?', right: ['barn'], wrong: ['park', 'cafe'] },
+      { q: 'Where is Rover?', right: ['shop'], wrong: ['town', 'treat'] },
+      { q: 'What is Kit?', right: ['bird'], wrong: ['bed', 'dog'] },
+      { q: 'Is Kit a dog?', right: ['no', 'not'], wrong: ['yes'] },
+      { q: 'Where is the cafe?', right: ['park'], wrong: [] },
+      { q: 'Is Max a bird?', right: ['no', 'not'], wrong: ['yes'] },
+      { q: 'Where is Max?', right: ['park'], wrong: ['shop', 'seed'] },
+    ],
+  };
+})();

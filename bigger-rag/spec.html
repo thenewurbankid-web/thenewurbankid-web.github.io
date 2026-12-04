@@ -166,7 +166,7 @@ flowchart LR
 
 <h2 id="api"><span class="n">7</span>API</h2>
 <h3>7.1 Page API (generated)</h3>
-<p>The demo's functions, documented in the code with JSDoc and generated into the <a href="api/">API reference</a>: <code>Bigger</code> (engine calls), <code>RagDemo</code> (search, reading, clash check, the three columns) and <code>LLM</code> (the answer step).</p>
+<p>The demo's functions, documented in the code with JSDoc and generated into the <a href="api/">API reference</a>: <code>Bigger</code> (engine calls), <code>RagDemo</code> (search, reading, clash check, the three columns) and <code>LLM</code> (the answer step), <code>Sandbox</code> (runs user JS) and <code>BRAG</code> (the browser tools in 7.4).</p>
 <h3>7.2 Bigger's command door</h3>
 <p>The same engine behind a command line, for people and agents:</p>
 <table>
@@ -198,6 +198,38 @@ Then ask me.</pre>
  ]
 }</pre></div>
 <p>Source kinds are <code>module</code> (code), <code>static</code>, <code>http</code> (the user's API) and <code>user</code>. They are asked in order. Every answer is a GUESS until the user confirms it, and only fact lines come back.</p>
+
+<h3>7.4 Browser and agent tools</h3>
+<p>Every section of the demo can be driven by an agent in the browser, such as Claude in Chrome. <code>tools.js</code> holds one table of 24 tools and offers it three ways: registered with WebMCP (<code>navigator.modelContext</code>) when the browser has it, as async functions on <code>window.BRAG</code> (for example <code>await BRAG.ask({ question: "Where is Rover?" })</code>), and through the page itself, where every input has a label and a <code>data-testid</code>. Each tool takes one JSON object and returns plain JSON. User JS (To English, Transform) always runs in a sandboxed Worker with a 2 second limit. An API key set with <code>set_answer_with</code> stays in the page.</p>
+<table>
+<tr><th>Tool</th><th>Input</th><th>Does</th></tr>
+<tr><td><code>list_samples</code></td><td>none</td><td>List the built-in samples and their test questions.</td></tr>
+<tr><td><code>load_sample</code></td><td><code>id</code>: string</td><td>Load a sample (fills JSON data if it has any, the paragraphs, and Bigger's facts; clears the chat score).</td></tr>
+<tr><td><code>get_paragraphs</code></td><td>none</td><td>Read the paragraphs box: the only source both RAG and Bigger use.</td></tr>
+<tr><td><code>set_paragraphs</code></td><td><code>text</code>: string</td><td>Replace the paragraphs (blank line between paragraphs). Bigger re-reads them in order; first said wins. Clears chat facts and the score.</td></tr>
+<tr><td><code>reread_paragraphs</code></td><td>none</td><td>Re-read the paragraphs box as it is now and reset the score.</td></tr>
+<tr><td><code>get_facts</code></td><td>none</td><td>Read-only list of every line Bigger read: where it came from, whether it was learned, clashes, and what Bigger says back.</td></tr>
+<tr><td><code>ask</code></td><td><code>question</code>: string</td><td>Ask a question (end it with "?"). Runs all three columns: plain RAG, RAG + Bigger, and BRAG, and returns each answer plus BRAG's proof (facts used with sources, lines kept out, missing words).</td></tr>
+<tr><td><code>tell</code></td><td><code>fact</code>: string</td><td>Tell Bigger a fact in plain English (no "?"). It replaces clashing paragraph lines and is marked "from chat".</td></tr>
+<tr><td><code>list_chat_facts</code></td><td>none</td><td>List the facts told in the chat (the only facts that can be deleted).</td></tr>
+<tr><td><code>delete_chat_fact</code></td><td><code>fact</code>: string</td><td>Delete one fact told in the chat; Bigger re-reads the paragraphs without it.</td></tr>
+<tr><td><code>get_data</code></td><td>none</td><td>Read the JSON records behind the data table (null if the box is not valid JSON).</td></tr>
+<tr><td><code>set_data</code></td><td><code>records</code>: array</td><td>Replace the JSON records behind the data table.</td></tr>
+<tr><td><code>show_data_as</code></td><td><code>view</code>: "table" | "json"</td><td>Switch the data section between the table view and the JSON view.</td></tr>
+<tr><td><code>get_to_english_code</code></td><td>none</td><td>Read the JS that turns the JSON records into English paragraphs.</td></tr>
+<tr><td><code>set_to_english_code</code></td><td><code>code</code>: string</td><td>Set the JS that turns records into English. Must be one function: (records) =&gt; text. Runs in a sandboxed Worker with a 2 s limit.</td></tr>
+<tr><td><code>run_to_english</code></td><td>none</td><td>Run the To English JS on the records, fill the paragraphs with the result, and have Bigger re-read them.</td></tr>
+<tr><td><code>get_transform_code</code></td><td>none</td><td>Read the JS that transforms each BRAG result.</td></tr>
+<tr><td><code>set_transform_code</code></td><td><code>code</code>: string</td><td>Set the JS that transforms each BRAG result. One function: (result) =&gt; any. Sandboxed, 2 s limit.</td></tr>
+<tr><td><code>set_transform_enabled</code></td><td><code>on</code>: boolean</td><td>Turn the transform on or off for later questions.</td></tr>
+<tr><td><code>run_transform</code></td><td><code>result?</code>: object</td><td>Run the transform JS now on the last question's result (or on a result you pass).</td></tr>
+<tr><td><code>get_last_result</code></td><td>none</td><td>The last question's full result: all three answers and BRAG's proof.</td></tr>
+<tr><td><code>get_score</code></td><td>none</td><td>Running score per column: asked, right, wrong, missed, tokens, time.</td></tr>
+<tr><td><code>set_answer_with</code></td><td><code>kind</code>: "none" | "webllm" | "openai" | "anthropic"<br><code>webllmModel?</code>: string<br><code>base?</code>: string<br><code>model?</code>: string<br><code>key?</code>: string</td><td>Choose the answer step: "none" (sentence picker, no LLM), "webllm" (in-browser model), "openai" (any OpenAI-compatible API) or "anthropic". A key stays in this browser only.</td></tr>
+<tr><td><code>load_webllm</code></td><td>none</td><td>Download and start the chosen WebLLM model (needs WebGPU; can take minutes the first time).</td></tr>
+</table>
+<p><b>Page addresses</b> (<code>data-testid</code>): <code>toggle-sidebar</code>, <code>answer-with</code>, <code>webllm-model</code>, <code>webllm-load</code>, <code>api-base-url</code>, <code>api-model</code>, <code>api-key</code>, <code>api-remember</code>, <code>sample-pick</code>, <code>data-tab-table</code>, <code>data-tab-json</code>, <code>data-table</code>, <code>data-json</code>, <code>to-english-code</code>, <code>to-english-run</code>, <code>to-english-status</code>, <code>paragraphs</code>, <code>reread</code>, <code>load-sample</code>, <code>facts-count</code>, <code>facts-list</code>, <code>transform-code</code>, <code>transform-on</code>, <code>score</code>, <code>chat</code>, <code>chat-input</code>, <code>chat-send</code>.</p>
+<p>Example prompts for Claude in Chrome: "Load the pets sample, run all its questions, and tell me which column got the most right." · "Add a record for a dog named Pip in the park to the JSON, turn it into English, then ask: Where is Pip?" · "Tell Bigger that Rover is in the park, ask Where is Rover?, then delete that fact again."</p>
 
 <h2 id="flows"><span class="n">8</span>Flows</h2>
 <h3>8.1 A question in BRAG</h3>

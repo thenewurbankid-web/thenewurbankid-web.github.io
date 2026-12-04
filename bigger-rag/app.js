@@ -1,8 +1,8 @@
 // The page: paragraphs (RAG searches them, Bigger reads them into read-only facts), a chat that asks both sides or tells Bigger a fact, and a running score.
 (() => {
-  const D = window.RagDemo, S = window.SAMPLE, $ = (id) => document.getElementById(id);
+  const D = window.RagDemo, $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  let ix = null, kb = null, chunks = [], score = null;
+  let S = window.SAMPLES.farm; let ix = null, kb = null, chunks = [], score = null;
 
   let chatLines = [], readMs = 0;
   function apply() {
@@ -29,7 +29,7 @@
     chatLines = [...chatLines.filter((c) => c !== line), line]; apply();
     const r = kb.report.filter((x) => x.from === 'chat' && x.line === line).at(-1); const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'));
     if (r?.kept) { t.append(el('div', null, `Got it: ${r.saysBack.join(' ')}`)); if (r.replaced.length) t.append(el('div', 'says', `This replaces ${r.replaced.map((c) => `"${c.was}"`).join(', ')}. You can delete it in the facts list.`)); }
-    else { chatLines = chatLines.filter((c) => c !== line); apply(); t.append(el('div', null, r?.already ? 'I already knew that.' : `I couldn't read that${r?.newWords.length ? `. Words I don't hold yet: ${r.newWords.join(', ')}` : ''}. Try simpler words.`)); }
+    else { chatLines = chatLines.filter((c) => c !== line); apply(); t.append(el('div', null, r?.already ? 'Nothing changed. I already hold that, or I can\'t change what I hold this way (a name keeps the first kind it was given).' : `I couldn't read that${r?.newWords.length ? `. Words I don't hold yet: ${r.newWords.join(', ')}` : ''}. Try simpler words.`)); }
     $('chat').append(t); t.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }
   const blank = () => ({ ms: 0, asked: 0, right: 0, wrong: 0, missed: 0, tokens: 0, clashes: 0, graded: 0 });
@@ -42,7 +42,7 @@
     box.append(el('p', null, 'Plain RAG searches the documents and reads the best sentence. RAG + Bigger runs the same search and reader, with Bigger in front:'));
     const ol = el('ol'); for (const s of ['Bigger reads the paragraphs into facts. When its facts hold the answer, it answers straight away and no LLM tokens are spent.', 'Otherwise it widens the search with the groups it holds (a pig is an animal).', 'It reads each passage on top of its facts and drops the ones that clash (5 pigs when it read 3 first).', 'If the question has a word nothing mentions, it says it doesn\'t know instead of guessing.']) ol.append(el('li', null, s));
     box.append(ol);
-    box.append(el('p', null, !isSample() ? 'Your own text is loaded. Ask a question about it below.' : wrongFirst() ? 'This is the same sample with the old, wrong and look-alike paragraphs moved to the top. Bigger keeps whatever it reads first, so watch it get these wrong:' : 'The sample has old, wrong and look-alike passages on purpose, and it puts the true lines first, which favours Bigger. Try a question, or run them all:'));
+    box.append(el('p', null, !isSample() ? 'Your own text is loaded. Ask a question about it below.' : S.blurb && !wrongFirst() ? S.blurb : wrongFirst() ? 'This is the same sample with the old, wrong and look-alike paragraphs moved to the top. Bigger keeps whatever it reads first, so watch it get these wrong:' : 'The sample has old, wrong and look-alike passages on purpose, and it puts the true lines first, which favours Bigger. Try a question, or run them all:'));
     const chips = el('div', 'chips');
     if (isSample()) { const all = el('button', 'btn', `Run all ${S.questions.length} sample questions`); all.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(all); const wf = el('button', 'btn ghost', wrongFirst() ? 'Back to the sample' : 'Try it with the wrong ones first'); wf.onclick = () => { $('docs').value = wrongFirst() ? S.docs : S.docsWrongFirst; chatLines = []; reset(); }; chips.append(wf);
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } }
@@ -55,6 +55,9 @@
       'Bigger starts with about 65 school lessons (for example "rex is a dog") and can answer from those too. The "How it got this" panel shows where each fact came from.',
       'Bigger only reads simple English and a small school vocabulary. Lines it can\'t read are skipped and shown in the facts list.']) caveats.append(el('li', null, s));
     fine.append(caveats); fine.style.fontSize = '12.5px'; box.append(fine);
+    const ag = el('div', 'agent'); ag.append(el('p', null, 'Try it with Claude in Chrome (or any browser agent). Every box has a label, and the page offers tools (window.BRAG, and WebMCP where the browser has it). Ask Claude, for example:'));
+    const ex = el('ul'); for (const s of ['"Load the pets sample, run all its questions, and tell me which column got the most right."', '"Add a record for a dog named Pip in the park to the JSON, turn it into English, then ask: Where is Pip?"', '"Tell Bigger that Rover is in the park, ask Where is Rover?, then delete that fact again."', '"Turn on the transform so each answer comes back as one line with its sources."']) ex.append(el('li', null, s));
+    ex.style.textAlign = 'left'; ex.style.display = 'inline-block'; ag.append(ex); ag.style.fontSize = '12.5px'; box.append(ag);
     chat.append(box);
   }
 
@@ -100,6 +103,8 @@
     const rAns = r.by === 'bigger' ? r.answer : rLLM ? (rLLM.error ? null : rLLM.text) : r.answer; const rTok = r.by === 'bigger' || r.missing.length ? 0 : rLLM ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : r.tokens;
     const rShown = r.by === 'bigger' ? cap(r.answer) : rLLM?.error ? `LLM error: ${rLLM.error}` : rAns ?? (r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.');
     rc.set(rShown, rLLM?.error ? null : grade(q, rAns), [ms(rMs), r.by === 'bigger' ? 'composed from facts' : r.missing.length ? 'does not know' : `${r.facts.length} facts retrieved`, r.by === 'bigger' || r.missing.length ? '0 LLM tokens' : tokLine(rLLM, r.tokens)], () => proof(r, rLLM), rAns == null);
+    lastTx = { question: q, answer: rAns ?? null, by: r.by, facts: r.facts.map((f) => ({ fact: f.s, source: f.source.kind === 'paragraph' ? `paragraph ${f.source.para}` : f.source.kind, because: f.source.because ?? f.because ?? null })) }; if ($('txon').checked) transformInto(rc.el, lastTx);
+    last = { q, plain: { answer: pAns }, guard: { answer: bAns, by: b.by }, brag: { answer: rAns, by: r.by, because: r.because ?? null, facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
     tally(score.rag, pLLM?.error ? null : grade(q, pAns), pTok, pClash, pMs); tally(score.big, bLLM?.error ? null : grade(q, bAns), bTok, 0, bMs); tally(score.ret, rLLM?.error ? null : grade(q, rAns), rTok, 0, rMs); renderScore();
   }
   const tokLine = (r, est) => r && !r.error ? (r.skipped ? '0 LLM tokens' : `${r.inTok ?? '?'} in + ${r.outTok ?? '?'} out tokens`) : `~${est} tokens an LLM would read`;
@@ -190,9 +195,71 @@
   if (store) { $('llmkind').value = store.kind ?? 'none'; $('wlmodel').value = store.wl ?? $('wlmodel').value; $('apibase').value = store.base ?? ''; $('apimodel').value = store.model ?? ''; $('remember').checked = !!store.remember; $('apikey').value = store.key ?? ''; }
   showLLM();
 
+  /* ---------- JSON data, To English, Transform (sandboxed user JS) ---------- */
+  let last = null, lastTx = null;
+  async function transformInto(cardEl, payload) {
+    const box = el('div'); box.append(el('div', 'txhead', 'Transformed'));
+    const out = el('div', 'txout', 'running…'); box.append(out); cardEl.append(box);
+    const r = await window.Sandbox.run($('txcode').value, payload);
+    out.className = `txout${r.ok ? '' : ' err'}`; out.textContent = r.ok ? (typeof r.r === 'string' ? r.r : JSON.stringify(r.r, null, 2)) : `Error: ${r.e}`;
+    return r;
+  }
+  function renderData() {
+    const sec = $('datasec'); if (!S.data) { sec.hidden = true; return; } sec.hidden = false;
+    let rows; try { rows = JSON.parse($('datajson').value); } catch (e) { $('datatable').textContent = `JSON error: ${e.message}`; return; }
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = el('table'); const h = el('tr'); for (const c of cols) h.append(el('th', null, c)); t.append(h);
+    for (const r of rows) { const tr = el('tr'); for (const c of cols) tr.append(el('td', null, r[c] == null ? '' : String(r[c]))); t.append(tr); }
+    $('datatable').replaceChildren(t);
+  }
+  const tab = (json) => { $('tabjson').classList.toggle('on', json); $('tabtable').classList.toggle('on', !json); $('datajson').hidden = !json; $('datatable').hidden = json; if (!json) renderData(); };
+  $('tabtable').onclick = () => tab(false); $('tabjson').onclick = () => tab(true); $('datajson').addEventListener('change', renderData);
+  async function toEnglish() {
+    let rows; try { rows = JSON.parse($('datajson').value); } catch (e) { $('tomsg').textContent = `JSON error: ${e.message}`; return { ok: false, e: e.message }; }
+    $('tomsg').textContent = 'running…'; const r = await window.Sandbox.run($('tocode').value, rows);
+    if (!r.ok || typeof r.r !== 'string') { $('tomsg').textContent = `Error: ${r.ok ? 'the function must return text' : r.e}`; return r; }
+    $('tomsg').textContent = `${rows.length} records → ${r.r.split(/\n\s*\n/).length} paragraphs in ${ms(r.ms).time}`; $('docs').value = r.r; chatLines = []; reset(); return r;
+  }
+  $('torun').onclick = toEnglish;
+  function pickSample(id) { S = window.SAMPLES[id] ?? window.SAMPLES.farm; $('samplepick').value = id;
+    if (S.data) { $('datajson').value = JSON.stringify(S.data, null, 2); $('tocode').value = S.toEnglish; renderData(); $('tomsg').textContent = ''; }
+    renderData(); $('docs').value = S.docs; chatLines = []; reset(); }
+  for (const [id, smp] of Object.entries(window.SAMPLES)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
+  $('samplepick').onchange = () => pickSample($('samplepick').value);
+  $('txcode').value = window.Sandbox.TRANSFORM;
+
   $('ask').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); $('q').value = ''; if (!q) return; if (/\?\s*$/.test(q)) ask(q); else queue = queue.then(() => tell(q)); });
   $('use').onclick = reset;
-  $('sample').onclick = () => { $('docs').value = S.docs; chatLines = []; reset(); };
+  $('sample').onclick = () => pickSample($('samplepick').value);
   $('toggle').onclick = () => { const a = $('app'); if (matchMedia('(max-width: 860px)').matches) a.classList.toggle('open'); else a.classList.toggle('closed'); };
-  $('docs').value = S.docs; reset();
+  pickSample('farm');
+
+  /* hooks for tools.js (browser agents such as Claude in Chrome): every section's action, with plain JSON results */
+  const facts = () => kb.report.map((r) => ({ line: r.line, from: r.from, paragraph: r.para ?? null, learned: !!r.kept, clash: r.clash ?? null, saysBack: r.saysBack ?? [], newWords: r.newWords ?? [], replacedBy: r.replacedBy ?? null }));
+  window.BRAGApp = {
+    samples: () => Object.entries(window.SAMPLES).map(([id, x]) => ({ id, title: x.title, hasData: !!x.data, questions: x.questions.map((y) => y.q) })),
+    pickSample: (id) => { pickSample(id); return { sample: $('samplepick').value, paragraphs: $('docs').value }; },
+    getParagraphs: () => $('docs').value,
+    setParagraphs: (text) => { $('docs').value = text; chatLines = []; reset(); return { passages: chunks.length, facts: facts().filter((f) => f.learned).length }; },
+    reread: () => { reset(); return { passages: chunks.length, facts: facts().filter((f) => f.learned).length }; },
+    facts,
+    ask: async (q) => { const before = last; await ask(q); return last === before ? null : last; },
+    tell: async (line) => { await (queue = queue.then(() => tell(line))); const t = line.trim().replace(/([^.!])$/, '$1.'); const r = facts().filter((f) => f.from === 'chat' && f.line === t).at(-1); const said = [...([...$('chat').querySelectorAll('.told')].at(-1)?.children ?? [])].slice(1).map((x) => x.textContent).join(' '); return { ...(r ?? { line: t, learned: false }), bigger: said }; },
+    chatFacts: () => [...chatLines],
+    deleteChatFact: (line) => { const n = chatLines.length; chatLines = chatLines.filter((c) => c !== line && c !== line.trim().replace(/([^.!])$/, '$1.')); if (chatLines.length === n) return { deleted: false }; relearn(`Deleted "${line}". Bigger re-read the paragraphs without it.`); return { deleted: true }; },
+    getData: () => { try { return JSON.parse($('datajson').value); } catch { return null; } },
+    setData: (rows) => { $('datasec').hidden = false; $('datajson').value = JSON.stringify(rows, null, 2); renderData(); return { records: rows.length }; },
+    showData: (as) => { tab(as === 'json'); return { showing: as === 'json' ? 'json' : 'table' }; },
+    getToEnglishCode: () => $('tocode').value,
+    setToEnglishCode: (code) => { $('tocode').value = code; return { ok: true }; },
+    runToEnglish: async () => { $('datasec').hidden = false; const r = await toEnglish(); return r.ok ? { ok: true, paragraphs: $('docs').value, message: $('tomsg').textContent } : { ok: false, error: r.e ?? $('tomsg').textContent }; },
+    getTransformCode: () => $('txcode').value,
+    setTransformCode: (code) => { $('txcode').value = code; return { ok: true }; },
+    setTransformOn: (on) => { $('txon').checked = !!on; return { on: $('txon').checked }; },
+    runTransform: async (payload) => (payload ?? lastTx) ? window.Sandbox.run($('txcode').value, payload ?? lastTx) : { ok: false, e: 'Ask a question first.' },
+    getLast: () => last,
+    getScore: () => score,
+    setAnswerWith: (o) => { if (o.kind) $('llmkind').value = o.kind; if (o.webllmModel) $('wlmodel').value = o.webllmModel; if (o.base != null) $('apibase').value = o.base; if (o.key != null) $('apikey').value = o.key; showLLM(); if (o.model) { $('apimodel').value = o.model; save(); } return { kind: $('llmkind').value, model: $('llmkind').value === 'webllm' ? $('wlmodel').value : $('apimodel').value }; },
+    loadWebLLM: async () => { await window.LLM.loadWebLLM($('wlmodel').value, onProgress); $('wltext').textContent = 'Model ready. Ask away.'; return { ready: true, model: $('wlmodel').value }; },
+  };
+  window.dispatchEvent(new Event('brag-ready'));
 })();

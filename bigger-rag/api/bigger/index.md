@@ -7,7 +7,7 @@ description: "Bigger's engine as the page loads it (bigger.js, bundled from the 
 
 # Bigger
 
-<SourceLink href="/bigger-rag/api/source/bigger-api-js/#L6" label="bigger-api.js:6" />
+<SourceLink href="/bigger-rag/api/source/docs-src/bigger-api-js/#L6" label="bigger-api.js:6" />
 
 Bigger's engine as the page loads it (bigger.js, bundled from the engine repo, unchanged). The demo uses it only through these calls. The same functions sit behind the command-line door kb.ts: ask, tell, query, helper, words, teach, takeback.
 
@@ -27,7 +27,7 @@ Bigger's engine as the page loads it (bigger.js, bundled from the engine repo, u
 ): Object"
 />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L36" sourceLabel="bigger-api.js:36" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L36" sourceLabel="bigger-api.js:36" />
 
 Runs every lesson through the engine, then the pack (the user's lines) on top, as one story.
 
@@ -55,7 +55,7 @@ Runs every lesson through the engine, then the pack (the user's lines) on top, a
 ): Object"
 />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L47" sourceLabel="bigger-api.js:47" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L47" sourceLabel="bigger-api.js:47" />
 
 Asks Bigger one question. A question that uses a word Bigger doesn't hold gets a question back, never a guess.
 
@@ -73,7 +73,7 @@ Asks Bigger one question. A question that uses a word Bigger doesn't hold gets a
 
 <MemberHeading id="knows" depth="3" name="knows" sig="knows(W: Object): Object" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L54" sourceLabel="bigger-api.js:54" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L54" sourceLabel="bigger-api.js:54" />
 
 Everything Bigger holds, as sentences: told (what lines said) and follows (what it works out by its chains, with because).
 
@@ -87,7 +87,7 @@ Everything Bigger holds, as sentences: told (what lines said) and follows (what 
 
 <MemberHeading id="allowedwords" depth="3" name="allowedWords" sig="allowedWords(world: Object, engineSource: string): Set.<string>" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L62" sourceLabel="bigger-api.js:62" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L62" sourceLabel="bigger-api.js:62" />
 
 The words a question may use: every word Bigger holds, with other names and forms.
 
@@ -111,7 +111,7 @@ The words a question may use: every word Bigger holds, with other names and form
 ): Object"
 />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L62" sourceLabel="bigger-api.js:62" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L62" sourceLabel="bigger-api.js:62" />
 
 Query helper: marks the words of a question Bigger doesn't hold and offers the closest words it does hold.
 
@@ -129,7 +129,7 @@ Query helper: marks the words of a question Bigger doesn't hold and offers the c
 
 <MemberHeading id="engine" depth="3" name="engine" sig="engine: Object" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L14" sourceLabel="bigger-api.js:14" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L14" sourceLabel="bigger-api.js:14" />
 
 The engine: reads one line of English against a world. A statement is learned; a question is answered.
 
@@ -140,12 +140,12 @@ The engine: reads one line of English against a world. A statement is learned; a
 
 <MemberHeading id="brain" depth="3" name="brain" sig="brain: Object" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L20" sourceLabel="bigger-api.js:20" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L20" sourceLabel="bigger-api.js:20" />
 
 The brain Bigger wakes with: letters, sounds, links and its built-in words.
 
 <MemberHeading id="baselessons" depth="3" name="baseLessons" sig="baseLessons: Array.<Object>" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/bigger-api-js/#L26" sourceLabel="bigger-api.js:26" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/docs-src/bigger-api-js/#L26" sourceLabel="bigger-api.js:26" />
 
 Bigger's school lessons (preschool units and subjects), each {line, source}. Read before any user text.

@@ -103,7 +103,7 @@
     for (const { line, from, para } of lines) {
       const k0 = told(pack); const now = told([...pack, entry(line, from)]);
       const added = now.filter((s) => !k0.includes(s)); const clash = clashOf(k0, now);
-      const unknown = [...new Set((line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !known(ok0, w)))];
+      const unknown = [...new Set((line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !known(ok0, w) && !pack.some((e) => e.line.toLowerCase().match(/[a-z]+/g)?.includes(w))))];
       const r = { line, from, para, kept: false, clash, saysBack: added, newWords: unknown, replaced: [] };
       if (from === 'chat' && added.length && clash) { /* the user's correction wins: take out the lines that said the old fact */
         for (const c of clash) for (const old of report) if (old.kept && old.saysBack.includes(c.was)) { old.kept = false; old.replacedBy = line; const i = pack.findIndex((e) => e.line === old.line); if (i >= 0) pack.splice(i, 1); r.replaced.push(c); }
