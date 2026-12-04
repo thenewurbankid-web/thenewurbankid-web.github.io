@@ -64,7 +64,7 @@ window.SAMPLES = { farm: Object.assign(window.SAMPLE, { title: 'Farm: old, wrong
   const docs = (0, eval)(toEnglish)(data); // our own code, the same text the page shows
   window.SAMPLES.pets = {
     title: 'Pet town: names that look alike (JSON data)',
-    blurb: 'Pet town is built from JSON records by a small JS converter. Names collide on purpose: "Bella Cat Cafe" is a cafe, not Bella; "Rover Dog Treats" is a treat, not Rover. Several look-alikes come before the real records, so reading order does not decide it.',
+    blurb: 'Pet town is built from JSON records by a small JS converter. Names collide on purpose: "Bella Cat Cafe" is a cafe, not Bella; "Rover Dog Treats" is a treat, not Rover. Several look-alikes come before the real records, so reading order does not decide it. Fair warning: 7 of the questions are yes/no, which the No-LLM sentence picker cannot answer at all, so pick an LLM to give plain RAG a real chance. The last question has no answer in the data.',
     data, toEnglish, docs,
     get docsWrongFirst() { return this.docs.split(/\n\s*\n/).reverse().join('\n\n'); },
     questions: [
@@ -78,6 +78,10 @@ window.SAMPLES = { farm: Object.assign(window.SAMPLE, { title: 'Farm: old, wrong
       { q: 'Where is the cafe?', right: ['park'], wrong: [] },
       { q: 'Is Max a bird?', right: ['no', 'not'], wrong: ['yes'] },
       { q: 'Where is Max?', right: ['park'], wrong: ['shop', 'seed'] },
+      /* added by the audit: yes-answers too (not only "no"), and a question the text can't answer (Kit has no place) */
+      { q: 'Is Rover a cat?', right: ['yes'], wrong: ['no', 'not'] },
+      { q: 'Is Max a dog?', right: ['yes'], wrong: ['no', 'not'] },
+      { q: 'Where is Kit?', right: [], unknownOk: true, wrong: ['bird', 'small', 'bed', 'shop', 'park', 'barn'] },
     ],
   };
 })();
