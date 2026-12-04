@@ -21,12 +21,17 @@
     return out; }
   const STOP = new Set(['a', 'an', 'the', 'to', 'of', 'or', 'and', 'in', 'on', 'by', 'for', 'with', 'as', 'that', 'which', 'something', 'someone', 'one', 'is', 'be']);
   /**
-   * Candidate meanings, best first: synonyms, then the short head of each definition ("To obtain in exchange for money" -> "obtain").
+   * Candidate meanings, best first: synonyms, then the head of each definition, as a pair and word by word ("Condensed water falling from a cloud" -> "condensed water", "condensed", "water", "falling"). A definition that uses the word itself is skipped.
    * @memberof Dict
    */
-  function candidates(entry) { const c = [];
+  function candidates(entry, word = '') { const c = []; const self = word.toLowerCase();
     for (const s of entry.synonyms) c.push(s.toLowerCase());
-    for (const d of entry.definitions) { const words = d.text.toLowerCase().replace(/\(.*?\)/g, '').match(/[a-z']+/g) ?? []; const content = words.filter((w) => !STOP.has(w)); if (content[0]) c.push(content[0]); if (content.length >= 2) c.push(content.slice(0, 2).join(' ')); }
+    for (const d of entry.definitions) { const words = d.text.toLowerCase().replace(/\(.*?\)/g, '').match(/[a-z']+/g) ?? [];
+      /* a definition that uses the word itself ("To have rain fall") says nothing new about it: skip it */
+      if (self && words.some((w) => w === self || w.startsWith(self) && w.length <= self.length + 2)) continue;
+      /* the head: the words before the first small word ("Condensed water falling | from a cloud") */
+      const head = []; for (const w of words) { if (STOP.has(w)) { if (head.length) break; continue; } head.push(w); }
+      if (head.length >= 2) c.push(head.slice(0, 2).join(' ')); c.push(...head); }
     return [...new Set(c)].filter((x) => /^[a-z' ]+$/.test(x) && x.split(' ').length <= 3); }
   /**
    * Look a word up and pick the first meaning made only of words Bigger knows.
@@ -39,7 +44,7 @@
   async function lookup(word, knows, get = fetch) { const w = word.toLowerCase(); const tried = [];
     for (const s of SOURCES) { const url = s.url(w); tried.push(s.name);
       try { const r = await get(url); if (!r.ok) continue; const entry = s.read(await r.json());
-        const means = candidates(entry).find((x) => x !== w && x.split(' ').every((p) => knows(p)));
+        const means = candidates(entry, w).find((x) => x !== w && x.split(' ').every((p) => knows(p)));
         if (means) return { word: w, means, line: `${w[0].toUpperCase()}${w.slice(1)} means ${means}.`, source: s.name, url, tried, definition: entry.definitions[0]?.text ?? null };
       } catch { /* blocked, offline or no entry: try the next source */ } }
     return { word: w, line: null, means: null, source: null, url: null, tried, definition: null }; }

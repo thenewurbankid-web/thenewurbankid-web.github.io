@@ -9,7 +9,6 @@ kind: guide
 - [cards.js](/bigger-rag/api/source/cards-js/)
 - [data.js](/bigger-rag/api/source/data-js/)
 - [dict.js](/bigger-rag/api/source/dict-js/)
-- [docs-src/bigger-api.js](/bigger-rag/api/source/docs-src/bigger-api-js/)
 - [emb.js](/bigger-rag/api/source/emb-js/)
 - [llm.js](/bigger-rag/api/source/llm-js/)
 - [rag.js](/bigger-rag/api/source/rag-js/)

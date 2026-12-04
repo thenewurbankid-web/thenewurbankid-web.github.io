@@ -19,7 +19,7 @@ The web dictionary: when a word is new to Bigger, look it up and turn the entry 
 
 <MemberMeta badges="static" sourceHref="/bigger-rag/api/source/dict-js/#L27" sourceLabel="dict.js:27" />
 
-Candidate meanings, best first: synonyms, then the short head of each definition ("To obtain in exchange for money" -> "obtain").
+Candidate meanings, best first: synonyms, then the head of each definition, as a pair and word by word ("Condensed water falling from a cloud" -> "condensed water", "condensed", "water", "falling"). A definition that uses the word itself is skipped.
 
 <MemberHeading
   id="lookup"
@@ -32,7 +32,7 @@ Candidate meanings, best first: synonyms, then the short head of each definition
 ): Promise.<{word: string, line: (string|null), means: (string|null), source: (string|null), url: (string|null), tried: Array.<string>, definition: (string|null)}>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/dict-js/#L39" sourceLabel="dict.js:39" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/dict-js/#L44" sourceLabel="dict.js:44" />
 
 Look a word up and pick the first meaning made only of words Bigger knows.
 
