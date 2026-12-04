@@ -300,6 +300,32 @@
     sp.onpointerdown = (e) => { sp.setPointerCapture(e.pointerId); sp.onpointermove = (m) => set(app.getBoundingClientRect().right - m.clientX); sp.onpointerup = () => { sp.onpointermove = null; }; };
     sp.onkeydown = (e) => { const cur = $('app').querySelector('main').clientWidth; if (e.key === 'ArrowLeft') set(cur + 30); if (e.key === 'ArrowRight') set(cur - 30); }; }
 
+  /* phone-style autocomplete (no LLM): next words from the taught lines (sentences, chat, school lessons), half-typed words
+     completed from the words Bigger knows plus the table's names and values; words Bigger can't read are named under the box */
+  let sug = null, caseOf = new Map(); const KEEP_LOWER = new Set(['a', 'an', 'the', 'is', 'in', 'of']);
+  function buildSuggester() {
+    const words = new Set(); for (const w of B.allowedWords(kb.world, B.engineSource)) words.add(w);
+    caseOf = new Map(); for (const m of `${$('docs').value} ${JSON.stringify(records() ?? [])}`.matchAll(/\b[A-Z][a-z']+\b/g)) if (!caseOf.has(m[0].toLowerCase())) caseOf.set(m[0].toLowerCase(), m[0]);
+    for (const r of records() ?? []) for (const v of Object.values(r)) for (const w of String(v ?? '').toLowerCase().match(/[a-z']+/g) ?? []) words.add(w);
+    const lines = [...$('docs').value.split(/\n+/), ...chatLines, ...B.baseLessons.map((l) => l.line)];
+    sug = window.Suggest.suggester({ lines, words: [...words] });
+  }
+  function wireSuggest(input, strip, unk) {
+    const before = () => input.value.slice(0, input.selectionStart ?? input.value.length);
+    const accept = (word) => { const b = before(); const m = /[A-Za-z']+$/.exec(b); const start = m ? b.length - m[0].length : b.length; const atStart = /(^|[.!?])\s*$/.test(b.slice(0, start)); const named = KEEP_LOWER.has(word) ? word : caseOf.get(word) ?? word; const cased = atStart ? named[0].toUpperCase() + named.slice(1) : named;
+      const pre = b.slice(0, start) + (start && !/\s$/.test(b.slice(0, start)) ? ' ' : ''); const after = input.value.slice(b.length);
+      input.value = pre + cased + ' ' + after; const at = (pre + cased + ' ').length; input.setSelectionRange(at, at); input.focus(); show(); };
+    function show() { if (!sug) return; const list = sug.next(before(), 5); strip.replaceChildren();
+      for (const x of list) { const btn = el('button', null, caseOf.get(x.word) ?? x.word); btn.type = 'button'; btn.title = x.why; btn.onmousedown = (e) => e.preventDefault(); btn.onclick = () => accept(x.word); strip.append(btn); }
+      if (list.length) strip.append(el('span', 'hint', 'Tab takes the first'));
+      const bad = [...new Set(sug.unknown(input.value).map((u) => u.word))]; unk.replaceChildren();
+      if (bad.length) { unk.append('Bigger does not know: '); for (const w of bad.slice(0, 12)) unk.append(el('u', null, w)); } }
+    input.addEventListener('input', show); input.addEventListener('click', show); input.addEventListener('focus', show); input.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) show(); });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey && strip.querySelector('button')) { e.preventDefault(); strip.querySelector('button').click(); } });
+    return show;
+  }
+  const showDocsSug = wireSuggest($('docs'), $('sugdocs'), $('unkdocs')); const showQSug = wireSuggest($('q'), $('sugq'), $('unkq'));
+  const apply0 = apply; apply = function () { apply0(); buildSuggester(); showDocsSug(); };
   pickSample('assets');
   if (S.examples) ask(S.examples[0].q).then(() => [...$('chat').querySelectorAll('.q')].at(-1)?.scrollIntoView({ block: 'start' })); // the page opens on a worked example
 

@@ -201,6 +201,12 @@ body:not(.adv) .adv-only, body:not(.adv) #p-code, body:not(.adv) #p-tx, body:not
 body:not(.adv) .work { grid-template-columns: 1fr; }
 @media (min-width: 1101px) { body:not(.adv) .app { --chatw: 52%; } }
 .advt { white-space: nowrap; }
+.sugg { display: flex; gap: 6px; flex-wrap: wrap; min-height: 26px; align-items: center; }
+.sugg button { background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 2px 10px; font: 12.5px var(--mono); }
+.sugg button:first-child { border-color: var(--accent); } .sugg button:hover { border-color: var(--accent); }
+.sugg .hint { font-size: 11px; color: var(--dim); }
+.unk { font-size: 12px; color: var(--warn); min-height: 0; } .unk u { text-decoration: wavy underline var(--bad); text-underline-offset: 3px; color: var(--text); margin-right: 6px; }
+.composer .sugg { margin-bottom: 6px; } .composer .unk { margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -268,7 +274,9 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
         <button class="btn ghost sm adv-only" id="sample" data-testid="load-sample">Reset example</button><button class="btn sm" id="use" data-testid="reread">Re-read</button><button class="min" aria-label="Collapse paragraphs" data-testid="collapse-paragraphs">–</button></div>
       <p class="cap">RAG searches these sentences. Bigger reads them into facts.</p>
       <div class="pb">
-        <textarea id="docs" aria-label="Paragraphs" data-testid="paragraphs" spellcheck="false"></textarea>
+        <div class="sugg" id="sugdocs" data-testid="suggest-paragraphs" aria-label="Suggested next words"></div>
+        <textarea id="docs" aria-label="Sentences" data-testid="paragraphs" spellcheck="false"></textarea>
+        <div class="unk" id="unkdocs" data-testid="unknown-words-paragraphs" aria-live="polite"></div>
         <div id="factsbox" hidden>
           <p class="help">Read-only. RAG searches the paragraphs as they are; Bigger reads them line by line, in order (first said wins; a later clash is flagged). A fact told in the chat replaces a clashing one and can be deleted. <span id="factcount" data-testid="facts-count"></span></p>
           <div class="legend"><span>✓ learned</span><span class="c">⚠ clash, not learned</span><span class="n">✗ could not read</span><span class="d">· already knew</span></div>
@@ -296,7 +304,9 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
     <div class="score" id="score" data-testid="score"></div>
     <div class="chat" id="chat" data-testid="chat" aria-live="polite"></div>
     <div class="composer">
+      <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
       <form id="ask"><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask (end with ?) or tell Bigger a fact" aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
+      <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
       <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
     </div>
   </main>
@@ -307,6 +317,7 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
 <script src="llm.js"></script>
 <script src="data.js"></script>
 <script src="table.js"></script>
+<script src="suggest.js"></script>
 <script src="app.js"></script>
 <script src="tools.js"></script>
 </body>
