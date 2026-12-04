@@ -388,7 +388,7 @@ header .extabs { display: none; } #s-data .advt { display: inline-flex; margin-t
 .lane .card.reply .ui { align-self: flex-start; max-width: 100%; background: var(--bubble2); border: 0; border-radius: 4px 16px 16px 16px; padding: 7px 10px; margin: 0; }
 .lane .card.reply .who { padding-left: 4px; } .lane .card.reply .live { padding-left: 4px; } .lane .card.reply .meta, .lane .card.reply .how { padding-left: 4px; }
 #s-more .intro { margin: 0; max-width: 900px; }
-.basics { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; min-height: 260px; } #basics { min-height: 260px; resize: vertical; }
+.basics { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-height: 260px; } #basics { min-height: 260px; resize: vertical; }
 .aiside { display: flex; flex-direction: column; gap: 8px; } .aiside form { display: flex; gap: 6px; } .aiside input { flex: 1; min-width: 0; }
 .sugbox { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); overflow: auto; max-height: 260px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
 .sugbox .sl { display: flex; gap: 8px; align-items: baseline; font-family: var(--mono); } .sugbox .sl.bad { color: var(--dim); } .sugbox .sl .ok { color: var(--good); } .sugbox .sl .no { color: var(--bad); }
@@ -424,6 +424,23 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 .webon { display: block; margin-top: 8px; font-size: 12.5px; color: var(--muted); } .webon input { margin-right: 6px; vertical-align: -1px; }
 .weblearned { margin: 10px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--panel); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .weblearned .wlh { color: var(--muted); } .wlr { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .wlr code { font-family: var(--mono); } .wlr .src { color: var(--warn); font-size: 12px; flex: 1; } .wlr.ok .src { color: var(--good); }
+.story { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; margin: 8px 0 40px; }
+.meter { position: sticky; top: 90px; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--panel); }
+.meter .mt { font-size: 13px; color: var(--muted); font-weight: 600; } .meter .mc b { display: block; font-size: 28px; font-weight: 700; letter-spacing: -.02em; } .meter .mc span { font-size: 12.5px; color: var(--muted); }
+.meter .mc b.tick { animation: tick .5s ease-out; } @keyframes tick { from { color: var(--bigger); transform: translateY(-4px); } to { transform: none; } }
+.beatsv { display: flex; flex-direction: column; gap: 32vh; padding: 4vh 0 20vh; }
+.sbeat { padding: 20px 24px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--panel); opacity: .45; transition: opacity .4s ease; }
+.sbeat.on { opacity: 1; } .sbeat .sk2 { font: 12px var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .06em; } .sbeat h3 { margin: 4px 0 6px; font-size: 20px; } .sbeat > p { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; }
+.schat { display: flex; flex-direction: column; gap: 8px; } .schat .sq { align-self: flex-end; width: fit-content; max-width: 80%; white-space: normal; background: var(--accent); color: #fff; border-radius: 16px; padding: 8px 14px; font-size: 14.5px; }
+.schat .so { background: var(--bg); border-radius: 12px; padding: 10px 14px; font-size: 14.5px; } .schat .so span { display: block; font: 11.5px var(--mono); color: var(--dim); text-transform: uppercase; margin-bottom: 2px; }
+.sbeat.good .so:last-child { box-shadow: inset 3px 0 0 var(--good); } .sbeat.bad .so:last-child { box-shadow: inset 3px 0 0 var(--bad); } .sbeat.warn .so:last-child { box-shadow: inset 3px 0 0 var(--warn); }
+.sbeat .teach { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; font-size: 13px; color: var(--muted); } .sbeat .teach code { font: 14px var(--mono); color: var(--text); background: var(--bg); padding: 4px 10px; border-radius: 8px; border: 1px dashed var(--bigger); }
+.sbeat .snote { margin: 10px 0 0; font-size: 13.5px; color: var(--muted); } .vsh { text-align: center; font-size: 18px; margin: 0 0 16px; }
+@media (max-width: 760px) { .story { grid-template-columns: 1fr; gap: 12px; } .meter { top: 56px; z-index: 4; flex-direction: row; flex-wrap: wrap; gap: 4px 16px; padding: 10px 12px; } .meter .mt { flex-basis: 100%; } .meter .mc b { font-size: 20px; } .beatsv { gap: 16vh; } }
+.sl2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .sl2 .pane { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .sl2 .pane.mine { grid-column: 1 / -1; }
+.sl2 .pt { font-weight: 600; font-size: 13.5px; } .sl2 .pt small { font-weight: 400; color: var(--muted); margin-left: 6px; } .sl2 textarea { min-height: 220px; width: 100%; box-sizing: border-box; } .sl2 .mine textarea { min-height: 90px; border-style: dashed; border-color: var(--bigger); }
+#subjbox #subj-s, #subjbox #subj-l { min-height: 260px; } .bpanes { min-width: 0; } @media (max-width: 760px) { .sl2 { grid-template-columns: 1fr; } }
+.diffbox .add.unr { color: var(--warn); }
 </style>
 </head>
 <body>
@@ -537,11 +554,16 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
       </div>
     </section>
     <section class="panel reveal" id="p-tx" data-testid="panel-answer">
-      <div class="ph"><h2>BRAG subject <small>how Bigger listens and answers</small></h2><span class="sp"></span><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
-      <p class="cap">One subject for every example: plain lines that say how Bigger answers. Bigger is taught, not trained. Edit a line and ask again.</p>
+      <div class="ph"><h2>How Bigger listens and answers <small>a subject and a lesson, used by every example</small></h2><span class="sp"></span><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
+      <p class="cap">This is how you set Bigger up. A <b>subject</b> holds what it knows (facts and ideas). A <b>lesson</b> holds what it does ("When …, I …"). Edit any line, or add your own; Bigger checks each one and shows what changes.</p>
       <div class="pb">
         <div id="subjbox" class="fill">
-          <textarea id="subj" aria-label="Answering subject: how Bigger words its answers" spellcheck="false" class="code" data-testid="subject-text"></textarea>
+          <textarea id="subj" hidden aria-label="Answering subject: how Bigger words its answers" spellcheck="false" class="code" data-testid="subject-text"></textarea>
+          <div class="sl2" data-testid="subj-panes">
+            <label class="pane"><span class="pt">Subject <small>what Bigger knows</small></span><textarea id="subj-s" spellcheck="false" class="code" data-testid="subj-subject" aria-label="How Bigger listens and answers: subject"></textarea></label>
+            <label class="pane"><span class="pt">Lesson <small>what Bigger does: "When …, I …"</small></span><textarea id="subj-l" spellcheck="false" class="code" data-testid="subj-lesson" aria-label="How Bigger listens and answers: lesson"></textarea></label>
+            <label class="pane mine"><span class="pt">Your lines <small>yours, kept apart; a "When" line is a lesson, any other line is a subject line</small></span><textarea id="subj-u" spellcheck="false" class="code" data-testid="subj-yours" placeholder="Add your own lines here, one per line." aria-label="How Bigger listens and answers: your lines"></textarea></label>
+          </div>
           <div class="pf"><label class="help adv-only">When unsure <select id="subjmode" data-testid="subject-mode" aria-label="When unsure"><option value="ask">ask me</option><option value="understand">just understand (keep all readings)</option></select></label><span class="help" id="subjmsg" data-testid="subject-status" aria-live="polite"></span></div>
           <div class="diffbox" id="subjdiff" data-testid="subject-feedback" aria-live="polite"></div>
         </div>
@@ -552,7 +574,11 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
       <p class="cap">Plain lines Bigger reads before every question: "Cant means can not.", "When asked tell me X, I hear X.", "When asked why X, I give my reasons." Edit them by hand, or ask your AI to suggest lines. Bigger checks every line and names any it can't read.</p>
       <div class="pb">
         <div class="basics">
-          <textarea id="basics" aria-label="Everyday basics subject" spellcheck="false" class="code" data-testid="basics-text"></textarea>
+          <div class="bpanes"><textarea id="basics" hidden aria-label="Everyday basics subject" spellcheck="false" class="code" data-testid="basics-text"></textarea><div class="sl2" data-testid="basics-panes">
+            <label class="pane"><span class="pt">Subject <small>what Bigger knows</small></span><textarea id="basics-s" spellcheck="false" class="code" data-testid="basics-subject" aria-label="Everyday basics: subject"></textarea></label>
+            <label class="pane"><span class="pt">Lesson <small>what Bigger does: "When …, I …"</small></span><textarea id="basics-l" spellcheck="false" class="code" data-testid="basics-lesson" aria-label="Everyday basics: lesson"></textarea></label>
+            <label class="pane mine"><span class="pt">Your lines <small>yours, kept apart; a "When" line is a lesson, any other line is a subject line</small></span><textarea id="basics-u" spellcheck="false" class="code" data-testid="basics-yours" placeholder="Add your own lines here, one per line." aria-label="Everyday basics: your lines"></textarea></label>
+          </div></div>
           <div class="aiside">
             <label class="help" for="basicsask">Teach with your AI (the model you picked with the Model chip)</label>
             <form id="basicsform"><input id="basicsask" data-testid="basics-ask" placeholder='e.g. "wont", "gimme", or "how come" asks why'><button class="btn sm" type="submit" id="basicsgo" data-testid="basics-suggest">Suggest lines</button></form>

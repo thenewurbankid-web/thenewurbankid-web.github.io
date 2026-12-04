@@ -67,9 +67,48 @@
     for (const x of document.querySelectorAll('.reveal')) io.observe(x);
     const links = [...document.querySelectorAll('#fmenu a')]; const spy = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) for (const a of links) a.classList.toggle('on', a.getAttribute('href') === `#${e.target.id}`); }, { rootMargin: '-45% 0px -50% 0px' });
     for (const a of links) { const t = document.querySelector(a.getAttribute('href')); if (t) spy.observe(t); } }
+  /* the scroll story (owner Dec 4): plain RAG, then each step Bigger adds, then a small vocabulary missing a word, one taught
+     line fixing it, and the web dictionary. Every answer below is computed now by the real code; the counters come from stats.js. */
+  function storyOf(T) { const H = window.SAMPLES.handbook; const hkb = D.teach(H.docs); const rows = H.data; const Q = 'Can Leo buy?', Q2 = 'Can Leo purchase?', LINE = 'Purchase means buy.';
+    const rag = D.plainRag(D.index(D.chunksOf(H.docs)), Q); const br = D.biggerRetrieve(hkb, Q); const rs = reasonsOf(br, rows); const bigAns = `${cap(br.answer)}. Because ${rs?.because ?? br.because}.`;
+    const subjText = (extra = '') => `${$('basics').value}\n${extra}\n${$('subj').value}`;
+    const before = withSubject(subjText(), () => { const h2 = hearLine(Q2, 'question'); return D.biggerRetrieve(hkb, h2.q); });
+    const after = withSubject(subjText(LINE), () => { const h2 = hearLine(Q2, 'question'); return { h: h2, r: D.biggerRetrieve(hkb, h2.q) }; });
+    const rAfter = reasonsOf(after.r, rows);
+    const said = (r) => (r.by === 'bigger' && r.answer ? `${cap(r.answer)}.` : r.missing?.length ? `I don't know. I was not taught ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.');
+    const ragCode = T.ragRetrievalLines + T.llmLines;
+    const beats = [
+      { k: 'Step 1', t: 'Plain RAG', p: 'Search finds sentences that look like the question, and an LLM writes an answer from them.', q: Q,
+        out: [['Search found', rag.found.slice(0, 3).map((x) => x.chunk.text).join(' ')], ['It answers', rag.answer ?? 'nothing']], m: { right: T.score.ragLlm, tokens: `~${T.ragTokensPerQuestion}`, code: ragCode }, tone: 'bad', note: 'The facts are there, but split across sentences. Search returns sentences that look similar and picks one; joining them is left to the LLM.' },
+      { k: 'Step 2', t: 'Bigger reads the facts', p: 'Bigger reads the same sentences line by line into facts, and follows the links between them.', q: Q,
+        out: [['Bigger finds', br.facts.slice(0, 3).map((f) => f.s).join(' ')]], m: { right: T.score.bragLlm, tokens: `~${T.ragTokensPerQuestion}`, code: T.bragGlueLines + T.llmLines }, note: 'The right facts now, with their sources. An LLM still writes the answer.' },
+      { k: 'Step 3', t: 'Bigger answers by logic', p: 'No LLM: Bigger works the answer out from what it was taught, and says why.', q: Q,
+        out: [['Bigger answers', bigAns]], m: { right: T.score.bragNoLlm, tokens: '0', code: T.bragGlueLines }, tone: 'good', note: 'Right, instant, and it shows its "because".' },
+      { k: 'Step 4', t: 'The LLM only rewords', p: 'Want friendlier wording? An LLM can reword Bigger\'s answer. It never adds facts, and the card is filled by code.', q: Q,
+        out: [['Optional', 'The same answer, worded by the model you pick. The facts stay Bigger\'s.']], m: { right: T.score.bragNoLlm, tokens: 'optional', code: T.bragGlueLines + T.llmLines } },
+      { k: 'Step 5', t: 'A word it was never taught', p: 'Its vocabulary is small on purpose. A new word is not guessed: Bigger says which word it does not know.', q: Q2,
+        out: [['Bigger answers', said(before)]], m: { right: T.score.bragNoLlm, tokens: '0', code: T.bragGlueLines }, tone: 'warn', note: 'Honest: it names the word instead of making something up.' },
+      { k: 'Step 6', t: 'Teach it one line', p: 'Type one plain line in Everyday basics. No retraining, no code.', q: Q2, teach: LINE,
+        out: [['Bigger answers', after.r.by === 'bigger' ? `${cap(after.r.answer)}. Because ${rAfter?.because ?? after.r.because}.` : said(after.r)]], m: { right: T.score.bragNoLlm, tokens: '0', code: T.bragGlueLines }, tone: 'good', note: 'Same question, now answered. Remove the line and it is exactly as before.' },
+      { k: 'Step 7', t: 'Or let it learn from the web', p: 'Turn on "Use the web" in the chat. A new word is looked up in a free dictionary and becomes one line, marked unconfirmed until you accept it.', q: Q2,
+        out: [['It learns', `${LINE} · unconfirmed · from dictionaryapi.dev`], ['You decide', 'Accept it, or remove it with one click. Nothing else changes.']], m: { right: T.score.bragNoLlm, tokens: '0', code: T.bragGlueLines } },
+    ];
+    const wrap = el('div', 'story'); const meter = el('div', 'meter'); meter.dataset.testid = 'story-meter'; const cells = {};
+    for (const [key, label] of [['right', 'Right answers'], ['tokens', 'LLM tokens per question'], ['code', 'Lines of code to write']]) { const c = el('div', 'mc'); const b = el('b', null, '–'); c.append(b, el('span', null, label)); cells[key] = b; meter.append(c); }
+    const meterTitle = el('div', 'mt', 'Step 1 · Plain RAG'); meter.prepend(meterTitle);
+    const list = el('div', 'beatsv'); const set = (i) => { const x = beats[i]; meterTitle.textContent = `${x.k} · ${x.t}`; for (const k in cells) { if (cells[k].textContent !== String(x.m[k])) { cells[k].textContent = String(x.m[k]); cells[k].classList.remove('tick'); void cells[k].offsetWidth; cells[k].classList.add('tick'); } } for (const [j, n] of [...list.children].entries()) n.classList.toggle('on', j === i); };
+    beats.forEach((x, i) => { const b = el('div', `sbeat${x.tone ? ' ' + x.tone : ''}`); b.dataset.testid = 'story-step'; b.append(el('div', 'sk2', x.k), el('h3', null, x.t), el('p', null, x.p));
+      if (x.teach) { const t = el('div', 'teach'); t.append(el('span', null, 'You type'), el('code', null, x.teach)); b.append(t); }
+      const chat = el('div', 'schat'); chat.append(el('div', 'sq', x.q)); for (const [l, v2] of x.out) { const o = el('div', 'so'); o.append(el('span', null, l), el('div', null, v2)); chat.append(o); } b.append(chat);
+      if (x.note) b.append(el('p', 'snote', x.note)); list.append(b); });
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) set([...list.children].indexOf(e.target)); }, { rootMargin: '-40% 0px -45% 0px' });
+    for (const n of list.children) io.observe(n); set(0);
+    wrap.append(meter, list); return wrap; }
   /* 02: RAG vs BRAG, step by step, with numbers counted from this repo (stats.js, made by docs-src/gen-stats.mjs) */
   function vsSection() { const T = window.BRAG_STATS; const v = $('s-vs'); if (!v || !T) return; v.replaceChildren();
-    const hd = el('div', 'shd'); hd.append(el('span', 'sk', 'BRAG · step 1 / RAG vs BRAG'), el('h2', null, 'Simpler, more accurate, less code'), el('p', null, `Counted from this demo's own files on ${T.counted}. Both read the same sentences; each step shows what changes.`)); v.append(hd);
+    const hd = el('div', 'shd'); hd.append(el('span', 'sk', 'BRAG · step 1 / RAG vs BRAG'), el('h2', null, 'From RAG to BRAG, one step at a time'), el('p', null, `Scroll. Each step is run live on the Company handbook; the counters are counted from this demo's own files on ${T.counted}.`)); v.append(hd);
+    v.append(storyOf(T));
+    v.append(el('h3', 'vsh', 'The numbers, side by side'));
     const box = el('div', 'vs'); const head = el('div', 'vhead'); head.append(el('span'), el('span', null, 'Traditional RAG'), el('span', null, 'BRAG')); box.append(head);
     const row = (k, title, rag, brag, gain) => { const r = el('div', 'vrow'); const h = el('div', 'vstep'); h.append(k, el('b', null, title)); const a = el('div', 'vc'); a.dataset.who = 'RAG'; const b = el('div', 'vc b'); b.dataset.who = 'BRAG';
       for (const [box2, [n, t]] of [[a, rag], [b, brag]]) { if (n) box2.append(el('span', 'n', n)); box2.append(t); } if (gain) b.append(el('span', 'gain', gain)); r.append(h, a, b); box.append(r); };
@@ -584,14 +623,42 @@
   /* the one BRAG subject holds both kinds of lines: how Bigger answers (answering) and how it listens (question, request,
      something to learn). Each reader takes its own lines; a line neither reads is named back. */
   /* the line readers, one place: which lines of a text Bigger (or the page) reads, and which it can not */
-  const linesRead = (text) => { const P = B.answering.readPolicies(text), H = B.listening.readListening(text), M = readMore(text);
-    const used = new Set([...M.used, ...P.rules.map((x) => x.line), ...H.rules.map((x) => x.line), H.otherwise?.line, ...Object.values(H.requests).map((x) => x.line)].filter(Boolean).map((l) => l.trim()));
+  /* kinds of words (owner Dec 4: teach the concept once): "What, who and where are question words." names a kind; a line that says
+     "a question word" is read with the kind's words in its place, and "to list or name X" as one line for each. The engine reads the
+     result unchanged; every expanded line remembers the line it came from, so the checker reports on your lines. */
+  const kindsIn = (text) => { const k = {}; for (const raw of String(text).split('\n')) { const m = /^(.+?) are ([a-z]+) words\.?$/i.exec(raw.trim()); if (m) k[m[2].toLowerCase()] = m[1].toLowerCase().split(/\s*,\s*|\s+(?:or|and)\s+/).map((w) => w.trim()).filter(Boolean); } return k; };
+  const allKinds = () => kindsIn(`${$('basics').value}\n${$('subj').value}`);
+  /* a line the page already reads as a concept stays as it is ("A polite word asks for what comes after it.") */
+  const readsAsIs = (t) => readMore(t).used.length > 0;
+  function expandKinds(text, kinds = allKinds()) { const origin = new Map(); const out = [];
+    const orList = (ws) => (ws.length > 1 ? `${ws.slice(0, -1).join(', ')} or ${ws.at(-1)}` : ws[0]);
+    for (const raw of String(text).split('\n')) { const t = raw.trim(); let lines = [t];
+      if (!/ are [a-z]+ words\.?$/i.test(t) && !readsAsIs(t)) { const re = /\b(an? ([a-z]+) word)((?: or an? [a-z]+ word)*)/i; const m = re.exec(t);
+        if (m) { const names = [m[2], ...[...m[3].matchAll(/an? ([a-z]+) word/gi)].map((x) => x[1])].map((x) => x.toLowerCase()); if (names.every((n) => kinds[n])) lines = [t.replace(m[0], orList(names.flatMap((n) => kinds[n])))]; }
+        const m2 = /^(when asked to) ([a-z]+(?: or [a-z]+)+) (x, .*)$/i.exec(lines[0]); if (m2) lines = m2[2].split(/ or /i).map((w) => `${m2[1]} ${w} ${m2[3]}`); }
+      for (const l of lines) { out.push(l); if (l !== t) origin.set(l, t); } }
+    return { text: out.join('\n'), origin }; }
+  const linesRead = (text0) => { const { text, origin } = expandKinds(text0); const P = B.answering.readPolicies(text), H = B.listening.readListening(text), M = readMore(text);
+    const used = new Set([...M.used, ...P.rules.map((x) => x.line), ...H.rules.map((x) => x.line), H.otherwise?.line, ...Object.values(H.requests).map((x) => x.line)].filter(Boolean).map((l) => l.trim()).flatMap((l) => [l, origin.get(l)].filter(Boolean)));
+    for (const raw of String(text0).split('\n')) if (/ are [a-z]+ words\.?$/i.test(raw.trim()) && !/polite words?\.?$/i.test(raw.trim())) used.add(raw.trim());
     return { used, unread: text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !used.has(l) && !/^when unsure, i /i.test(l)) }; };
+  /* each box is shown as Subject (what Bigger knows) | Lesson (what Bigger does: the "When ..." lines) | Your lines (owner Dec 4).
+     The three panes are composed into one text, the same text every reader gets; Bigger's checker marks each line it can't read. */
+  const isLesson = (l) => /^when /i.test(l.trim());
+  function splitParts(text) { const parts = { s: [], l: [], u: [] }; let mine = false, pend = [];
+    for (const raw of String(text).split('\n')) { const t = raw.trim(); if (/^# your lines/i.test(t)) { mine = true; pend = []; continue; } if (!t) continue;
+      if (t.startsWith('#')) { pend.push(t); continue; } const to = mine ? 'u' : isLesson(t) ? 'l' : 's'; parts[to].push(...pend, t); pend = []; }
+    return { s: parts.s.join('\n'), l: parts.l.join('\n'), u: parts.u.join('\n') }; }
+  const compose = (p) => [p.s, p.l, p.u.trim() ? `# Your lines\n${p.u}` : ''].filter((x) => x.trim()).join('\n');
+  let fromPane = false;
+  function syncDown() { if (fromPane) return; for (const id of ['basics', 'subj']) { const p = splitParts($(id).value); for (const k of ['s', 'l', 'u']) { const ta = $(`${id}-${k}`); if (ta && ta.value !== p[k]) ta.value = p[k]; } } }
+  for (const id of ['basics', 'subj']) for (const k of ['s', 'l', 'u']) { const ta = $(`${id}-${k}`); if (!ta) continue;
+    ta.addEventListener('focus', () => { base[id] = $(id).value; });
+    ta.addEventListener('input', () => { fromPane = true; try { $(id).value = compose({ s: $(`${id}-s`).value, l: $(`${id}-l`).value, u: $(`${id}-u`).value }); $(id).dispatchEvent(new Event('input')); } finally { fromPane = false; } }); }
   /* Everyday basics come first, then the BRAG subject: one text to every reader */
   function readSubject() { const bu = linesRead($('basics').value).unread; $('basicsmsg').textContent = `${$('basics').value.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length - bu.length} lines read.${bu.length ? ` Not read: ${bu.map((l) => `"${l}"`).join(', ')}` : ''}`;
-    const text = `${$('basics').value}\n${webText()}\n${$('subj').value}`; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
-    const used = new Set([...more.used, ...policies.rules.map((x) => x.line), ...hearing.rules.map((x) => x.line), hearing.otherwise?.line, ...Object.values(hearing.requests).map((x) => x.line)].filter(Boolean).map((l) => l.trim()));
-    const unread = $('subj').value.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !used.has(l) && !/^when unsure, i /i.test(l));
+    const text = expandKinds(`${$('basics').value}\n${webText()}\n${$('subj').value}`).text; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
+    const unread = linesRead(`${$('basics').value}\n${$('subj').value}`).unread.filter((l) => $('subj').value.split('\n').map((x) => x.trim()).includes(l)); syncDown();
     const nReq = Object.keys(hearing.requests).length;
     $('subjmsg').textContent = `${policies.rules.length} answering rule${policies.rules.length === 1 ? '' : 's'}, ${hearing.rules.length + (hearing.otherwise ? 1 : 0)} listening rules, ${nReq} request${nReq === 1 ? '' : 's'} read, ${more.used.length} read by the page, mode "${policies.mode}".${unread.length ? ` Not read: ${unread.map((l) => `"${l}"`).join(', ')}` : ''}`;
     return { rules: policies.rules.map((x) => x.line), page: more.used, listening: [...hearing.rules.map((x) => x.line), hearing.otherwise?.line, ...Object.values(hearing.requests).map((x) => x.line)].filter(Boolean), mode: policies.mode, feedback: unread }; }
@@ -614,16 +681,17 @@
     const w = worded(bq); const raw = w ? (w.said || w.asks?.[0] || null) : r.answer; if (raw == null) return "I don't know.";
     const rs = h.reasons ? reasonsOf(r, records() ?? []) : null; if (!rs) return cap(raw); return h.reasons === 'why' && rs.so ? `${rs.so} Because ${rs.because}.` : `${cap(raw).replace(/([^.!?])$/, '$1.')}${rs.so ? ` ${rs.so}` : ''} Because ${rs.because}.`; }
   /* run fn with another subject text read in, then put the current one back */
-  function withSubject(text, fn) { const keep = [policies, hearing, more]; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
+  function withSubject(text0, fn) { const text = expandKinds(text0, { ...allKinds(), ...kindsIn(text0) }).text; const keep = [policies, hearing, more]; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
     try { return fn(); } finally { [policies, hearing, more] = keep; } }
   const asked = new Set(); // every line asked this visit: they are checked again when a subject changes
   const base = { basics: null, subj: null };
   function feedback(which) { if (!kb) return; const box = $(which === 'basics' ? 'basicsdiff' : 'subjdiff'); const now = $(which).value; const was = base[which] ?? now;
     box.replaceChildren(); const lines = (t) => t.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
     const gone = lines(was).filter((l) => !lines(now).includes(l)), added = lines(now).filter((l) => !lines(was).includes(l));
-    const said = (l) => (which === 'basics' ? sayLine(l) : linesRead(l).used.has(l) ? `I follow: ${l}` : null) ?? `I can not read this line yet: "${l}"`;
+    const unknownIn = (l) => (sug ? [...new Set(sug.unknown(expandWords(l)).map((u) => u.word.toLowerCase()))] : []);
+    const said = (l) => (which === 'basics' ? sayLine(l) : null) ?? (linesRead(`${l}`).used.has(l) || linesRead(`${$('basics').value}\n${l}`).used.has(l) ? `I follow: ${l}` : null) ?? (() => { const u = unknownIn(l); return `I can not read this line yet: "${l}"${u.length ? `. Words I don't know: ${u.join(', ')}. Teach each one with a simpler line, made of words I know.` : '. Its words are known, but not this way of saying it.'}`; })();
     if (added.length || gone.length) { box.append(el('div', 'dh', 'What changed in what Bigger understands'));
-      for (const l of added) box.append(el('div', `add`, `+ ${said(l)}`)); for (const l of gone) box.append(el('div', 'del', `− no longer: ${said(l)}`)); }
+      for (const l of added) { const t = said(l); box.append(el('div', /^I can not read/.test(t) ? 'add unr' : 'add', `+ ${t}`)); } for (const l of gone) box.append(el('div', 'del', `− no longer: ${said(l)}`)); }
     const other = which === 'basics' ? $('subj').value : $('basics').value; const full = (t) => (which === 'basics' ? `${t}\n${other}` : `${other}\n${t}`);
     const probes = [...new Set([...(isSample() ? S.questions.map((x) => x.q) : []), ...asked])].slice(0, 60);
     if (added.length || gone.length) { const diff = []; for (const q of probes) { const a = withSubject(full(was), () => quickSay(q)), b2 = withSubject(full(now), () => quickSay(q)); if (a !== b2) diff.push([q, a, b2]); }

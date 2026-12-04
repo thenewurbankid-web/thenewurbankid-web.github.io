@@ -3,24 +3,22 @@
    Every answer key is COMPUTED from the table, never written by hand. */
 (() => {
   /* ---- one subject for every example: how Bigger answers. Visitors can edit it in the page. ---- */
-  window.BRAG_SUBJECT = `# The BRAG subject: how Bigger answers, the same for every example.
-# A table says all there is: what it does not say is not so.
+  window.BRAG_SUBJECT = `# What Bigger knows about lines and tables, the same for every example.
+A line that ends with a question mark is a question.
+A line that starts with a question word or an asking word is a question.
+A line that starts with a request word is a request.
+Any other line is something to learn.
+Someone I was told about is not real.
+# A table says all there is, so what it does not say is not so.
 When I was not told, I say no.
 When nobody told me what someone is, I ask.
 When two lines clash, I ask which is right.
-When I was told a reason, I say it with because.
 When a place changes, I ask which is right.
 When a name does not fit, I ask if it is another one.
-Someone I was told about is not real.
-# How Bigger listens: which lines are questions, requests, or something to learn.
-A line that ends with a question mark is a question.
-A line that starts with what, who, where, which, how, is, are, can, does, do, did or has is a question.
-A line that starts with show, find, list or name is a request.
-Any other line is something to learn.
+When I was told a reason, I say it with because.
 When asked to find X, I ask: Where is X?
 When asked to show X, I ask: What is X?
-When asked to list X, I name every X.
-When asked to name X, I name every X.`;
+When asked to list or name X, I name every X.`;
 
   /* ---- the Everyday basics subject: read first, before the BRAG subject, by every example. Visitors edit it too. ---- */
   window.BASICS_SUBJECT = `# Everyday basics: small lines, one idea each. Bigger reads them before every question.
@@ -40,6 +38,10 @@ Please, can you, could you, would you, tell me, show me, do you know and I want 
 Why asks for my reasons.
 Explain asks for my reasons.
 How come asks for my reasons.
+# Kinds of words
+What, who, where, which and how are question words.
+Is, are, can, does, do, did and has are asking words.
+Show, find, list and name are request words.
 # New words
 When a word is new to me, I answer without it and say so.`;
 
