@@ -470,6 +470,21 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 .unk a { margin-left: 8px; font-size: 12px; }
 .hhead { margin-top: 18px; font-size: clamp(22px, 4.4vw, 34px); font-weight: 650; letter-spacing: -.01em; }
 .hnote { margin: 8px auto 0; max-width: 560px; color: var(--dim); font-size: 15px; }
+.dsum { margin: 8px 0; font-size: 13px; color: var(--dim); }
+.dgroup { margin: 6px 0; } .dgroup summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.dgroup ul { list-style: none; padding: 0; margin: 6px 0; } .dgroup li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.dgroup .rt { flex: 1 1 260px; } .dgroup .rs { font-size: 12px; color: var(--dim); }
+.dgroup .rs.unconfirmed { color: #b26a00; }
+.dteach { display: flex; gap: 8px; margin-top: 12px; } .dteach input { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+.wgraph { margin: 10px 0 4px; padding-left: 10px; border-left: 2px solid var(--line); }
+.wgroot { display: inline-block; font-weight: 650; font-size: 17px; padding: 3px 12px; border-radius: 999px; background: #7b4fc9; color: #fff; margin-bottom: 8px; }
+.wgr { position: relative; margin: 0 0 12px 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.wgr::before { content: ''; position: absolute; left: -26px; top: 18px; width: 24px; border-top: 2px solid var(--line); }
+.wglabel { font-size: 13px; color: var(--dim); margin-bottom: 4px; }
+.wgchain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wgc { font: inherit; font-size: 14px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg); cursor: pointer; }
+.wgc:disabled { cursor: default; opacity: .85; } .wgarrow { color: var(--dim); }
+.wgsup { margin: 6px 0 0; padding-left: 16px; font-size: 13px; } .wgsup li { margin: 2px 0; } .wgsup small { color: var(--dim); }
 </style>
 </head>
 <body>

@@ -861,12 +861,62 @@
   function pickDict(w) { const e = dictEntries().get(w); $('dictq').value = w; $('dictopts').hidden = true; $('dictq').setAttribute('aria-expanded', 'false'); renderDict();
     for (const b of document.querySelectorAll('#dictlist .dw')) b.classList.toggle('on', b.dataset.w === w);
     const d = $('dentry'); d.replaceChildren(); d.hidden = !e; if (!e) return;
-    d.append(el('h3', null, w), el('div', 'src', `From: ${[...e.from].join(' · ')}`)); const ul = el('ul');
-    for (const x of e.means) ul.append(el('li', null, x));
-    for (const [rel, v] of (kb?.world.W.w.has(w) ? linksOf(w) : [])) ul.append(el('li', null, `${rel} ${v}`));
-    const web = webLines.find((x) => x.word === w); if (web?.definition) ul.append(el('li', null, `${web.source} says (unconfirmed): ${web.definition}`));
-    if (!ul.children.length) ul.append(el('li', null, 'A word Bigger can read. Nothing more is held about it yet.'));
-    d.append(ul); }
+    d.append(el('h3', null, w), el('div', 'src', `Every reading I hold for "${w}": each one a chain of concepts traced back to "thing", with the lines that support it. Correct a line, or teach one to fill a gap.`));
+    renderUnderstanding(d, w, e); }
+  /* ALL the readings Bigger holds for a word (owner: knowing a word means knowing something about it): what it says back,
+     the lines it read the word in, its meaning lines, its links, and web definitions (unconfirmed). Each can be corrected. */
+  function readingsOf(w) { const re = new RegExp(`(^|[^a-z'])${w.replace(/[^a-z']/g, '')}(e?s)?(?![a-z'])`, 'i'); const out = [];
+    const chatSaid = new Set(kb.report.filter((r) => r.from === 'chat' && r.kept).flatMap((r) => r.saysBack));
+    const exSaid = new Set(kb.report.filter((r) => r.from !== 'chat' && r.kept).flatMap((r) => r.saysBack));
+    for (const t of kb.told ?? []) if (re.test(t)) out.push({ group: 'What I understand (said back)', text: t, from: chatSaid.has(t) ? 'told in the chat' : exSaid.has(t) ? 'this example' : kb.school.has(t) ? 'school lessons' : 'worked out', status: 'taught', fix: t });
+    for (const [a, b] of more.means) if (a === w || b.split(' ').includes(w)) out.push({ group: 'Meaning lines', text: `${cap(a)} means ${b}.`, from: webLines.some((x) => x.word === a && x.line) ? 'the web' : 'Everyday basics', status: webLines.some((x) => x.word === a && x.line && !x.ok) ? 'unconfirmed' : 'taught', fix: `${cap(a)} means ${b}.` });
+    for (const [rel, v] of (kb.world.W.w.has(w) ? linksOf(w) : [])) out.push({ group: 'How it links', text: `${w} ${rel} ${v}`, from: 'worked out from the lines', status: 'worked out', fix: null });
+    const seen = new Set(); const used = (line, from) => { if (!line || seen.has(line) || !re.test(line) || line.trim().startsWith('#')) return; seen.add(line); out.push({ group: 'Lines I read it in', text: line.trim(), from, status: 'read', fix: null }); };
+    for (const r of kb.report) used(r.line, r.from === 'chat' ? 'told in the chat' : 'this example');
+    for (const l of B.baseLessons) used(l.line, `school: ${l.source.name}`);
+    for (const l of `${$('basics').value}\n${$('subj').value}`.split('\n')) used(l, 'Everyday basics / listen-and-answer lines');
+    for (const x of webLines.filter((y) => y.word === w && y.definition)) out.push({ group: 'From the web', text: `${x.definition}`, from: x.source, status: x.ok ? 'accepted' : 'unconfirmed', fix: null });
+    return out; }
+  /* a word's READINGS: each a pattern Bigger found, explained as a chain of concepts traced back to "thing", with the lines that support it */
+  const keysOf = (v) => (v instanceof Set ? [...v] : v instanceof Map ? [...v.keys()] : Array.isArray(v) ? v.map((x) => x?.n ?? x?.action ?? x) : v && typeof v === 'object' ? Object.keys(v) : []);
+  function chainTo(w) { const W = kb.world.W.w; const out = [w]; let x = W.get(w); for (let k = 0; x?.kind && k < 12 && !out.includes(x.kind); k++) { out.push(x.kind); x = W.get(x.kind); } if (out.at(-1) !== 'thing' && W.get(out.at(-1))?.kind == null && out.at(-1) !== w) out.push('thing'); return out; }
+  function wordReadings(w) { const W = kb.world.W.w, x = W.get(w); const all = [...W.values()].filter((y) => typeof y.n === 'string' && !y.archived && !y.n.includes('#'));
+    const lines = [...kb.report.map((r) => ({ line: r.line, from: r.from === 'chat' ? 'told in the chat' : 'this example' })), ...B.baseLessons.map((l) => ({ line: l.line, from: `school: ${l.source.name}` })), ...`${$('basics').value}\n${$('subj').value}`.split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((line) => ({ line, from: 'Everyday basics' }))];
+    const has = (t, v) => new RegExp(`(^|[^a-z'])${String(v).replace(/[^a-z' ]/g, '')}(e?s)?(?![a-z'])`, 'i').test(t);
+    const support = (...ws) => lines.filter((l) => ws.every((v) => has(l.line, v))).slice(0, 4);
+    const R = []; const add = (label, chain, sup, more) => R.push({ label, chain, sup, more });
+    if (x && x.kind) { const c = chainTo(w); add(`a kind of ${c[1]}`, c, support(w, c[1])); }
+    if (x?.formOf) add(`a form of "${x.formOf}"`, [w, ...chainTo(x.formOf)], support(w));
+    const kids = all.filter((y) => y.kind === w).map((y) => y.n); if (kids.length) add(`has kinds: ${kids.slice(0, 8).join(', ')}${kids.length > 8 ? ', …' : ''}`, chainTo(w), support(kids[0], w));
+    const doers = all.filter((y) => keysOf(y.can).includes(w) || keysOf(y.cannot).includes(w) || (y.did ?? []).some((d) => d.action === w)).map((y) => y.n);
+    if (doers.length) add(`a doing: ${doers.slice(0, 6).join(', ')} ${doers.length === 1 ? 'does it, or can not' : 'do it, or can not'}`, chainTo(doers[0]).concat([]), support(doers[0], w), `${w} is something ${chainTo(doers[0]).slice(-2, -1)[0] ?? 'a thing'} does`);
+    const describes = all.filter((y) => keysOf(y.desc).includes(w)).map((y) => y.n); if (describes.length) add(`says how something is: ${describes.slice(0, 6).join(', ')}`, chainTo(describes[0]), support(describes[0], w));
+    const here = all.filter((y) => y.at?.n === w).map((y) => y.n); if (here.length) add(`a place: ${here.slice(0, 6).join(', ')} ${here.length === 1 ? 'is' : 'are'} ${all.find((y) => y.at?.n === w).at.rel} it`, chainTo(here[0]), support(here[0], w));
+    if (x?.at) add(`is ${x.at.rel} ${x.at.n}`, [w, x.at.n, ...chainTo(x.at.n).slice(1)], support(w, x.at.n));
+    for (const h of x?.has ?? []) add(`has ${h.count != null ? `${h.count} ` : ''}${h.word ?? h.n}`, [w, ...chainTo(h.n)], support(w, h.n));
+    const owners = all.filter((y) => (y.has ?? []).some((h) => h.n === w)).map((y) => y.n); if (owners.length) add(`had by: ${owners.slice(0, 6).join(', ')}`, chainTo(owners[0]), support(owners[0], w));
+    if (!R.length) { const def = support(w).filter((l) => /\b(is|are) (a|the|an)? ?words?\b|\bmeans\b|\bsays\b/i.test(l.line)); add(def.length ? 'a little word, taught by what it says' : 'a word I read in these lines', [w, 'word', 'thing'], def.length ? def : support(w)); }
+    return R; }
+  function wordGraph(w) { const g = el('div', 'wgraph'); g.dataset.testid = 'word-graph'; const root = el('div', 'wgroot', w); g.append(root);
+    for (const r of wordReadings(w)) { const n = el('div', 'wgr'); n.dataset.testid = 'word-reading'; n.append(el('div', 'wglabel', r.label));
+      const ch = el('div', 'wgchain'); r.chain.forEach((c, i) => { if (i) ch.append(el('span', 'wgarrow', '→')); const b = el('button', 'wgc', c); b.type = 'button'; if (c !== w && dictEntries().has(c)) { b.onclick = () => pickDict(c); b.title = `See "${c}"`; } else b.disabled = true; ch.append(b); }); n.append(ch);
+      const sup = el('ul', 'wgsup'); for (const l of r.sup) { const li = el('li'); li.append(el('span', null, l.line.trim()), el('small', null, ` · ${l.from}`)); sup.append(li); }
+      if (!r.sup.length) sup.append(el('li', 'help', 'worked out from the links above')); n.append(sup); g.append(n); }
+    return g; }
+  function renderUnderstanding(d, w, e) { if (kb) d.append(wordGraph(w)); const all = readingsOf(w); const groups = new Map(); for (const r of all) { if (!groups.has(r.group)) groups.set(r.group, []); groups.get(r.group).push(r); }
+    const sum = el('div', 'dsum'); sum.textContent = `The uses behind these readings: ${[...groups].map(([g, rs]) => `${rs.length} in "${g}"`).join(' · ')}. Open one to correct a line.`; d.append(sum);
+    for (const [g, rs] of groups) { const sec = el('details', 'dgroup'); sec.open = false; sec.append(el('summary', null, `${g} (${rs.length})`)); const ul = el('ul');
+      for (const r of rs.slice(0, 40)) { const li = el('li'); li.dataset.testid = 'reading'; li.append(el('span', 'rt', r.text), el('span', `rs ${r.status.replace(/ /g, '')}`, `${r.status} · ${r.from}`));
+        if (r.fix) { const b = el('button', 'btn sm ghost', 'Correct'); b.type = 'button'; b.title = 'Put this line in the box below to change it, then Teach'; b.onclick = () => { inp.value = r.fix; inp.focus(); }; li.append(b); }
+        ul.append(li); }
+      if (rs.length > 40) ul.append(el('li', 'help', `and ${rs.length - 40} more`)); sec.append(ul); d.append(sec); }
+    if (!all.length) d.append(el('p', 'help', `"${w}" is in my word list, but no line tells me about it yet. Teach one below.`));
+    /* teach a line about the word, right here: Bigger reads it like a chat line, and the readings above update */
+    const f = el('form', 'dteach'); const inp = el('input'); inp.placeholder = `Teach a line about "${w}", in words I know`; inp.dataset.testid = 'dict-teach'; const go = el('button', 'btn', 'Teach'); go.type = 'submit';
+    const msg = el('div', 'help'); f.append(inp, go); d.append(f, msg);
+    f.onsubmit = (ev) => { ev.preventDefault(); const line = inp.value.trim(); if (!line) return; tell(line); const t = line.replace(/([^.!])$/, '$1.'); const r = kb.report.filter((x) => x.from === 'chat' && x.line === t).at(-1);
+      msg.textContent = r?.kept ? `Got it: ${r.saysBack.join(' ')}` : r?.already ? 'Nothing changed: I already hold that.' : `I couldn't read that line${r?.newWords?.length ? `: new words ${r.newWords.join(', ')}` : ''}.`;
+      inp.value = ''; const keep = msg.textContent; pickDict(w); $('dentry').querySelector('.dteach + .help').textContent = keep; }; }
   $('dictq').addEventListener('input', renderDict); $('dictq').addEventListener('focus', () => dictOptions($('dictq').value.trim().toLowerCase(), [...dictEntries().values()]));
   $('dictq').addEventListener('blur', () => { $('dictopts').hidden = true; $('dictq').setAttribute('aria-expanded', 'false'); });
   $('dictq').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); dictMove(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); dictMove(-1); }
