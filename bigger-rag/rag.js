@@ -95,13 +95,29 @@
    * @param {string[]} [chat=[]] fact lines the user typed in the chat
    * @returns {Knowledge}
    */
+  /* a deep copy of a world: Maps, Sets, arrays and objects copied (keeping their kind); functions and classes shared, as they never change */
+  function copyWorld(v, seen = new Map()) { if (v === null || typeof v !== 'object') return v; if (seen.has(v)) return seen.get(v);
+    if (v instanceof Map) { const m = new Map(); seen.set(v, m); for (const [k, x] of v) m.set(copyWorld(k, seen), copyWorld(x, seen)); return m; }
+    if (v instanceof Set) { const m = new Set(); seen.set(v, m); for (const x of v) m.add(copyWorld(x, seen)); return m; }
+    if (Array.isArray(v)) { const m = new Array(v.length); seen.set(v, m); for (let i = 0; i < v.length; i++) m[i] = copyWorld(v[i], seen); return m; }
+    if (v instanceof Date || v instanceof RegExp) return v;
+    const m = Object.create(Object.getPrototypeOf(v)); seen.set(v, m); for (const k of Reflect.ownKeys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); if ('value' in d) d.value = copyWorld(d.value, seen); Object.defineProperty(m, k, d); } return m; }
+  /* the school lines read once per engine (bigger.js), kept frozen: every teach starts from a copy */
+  let baseCache = null;
+  function baseWorld(b) { if (baseCache?.b !== b) { const world = b.buildWorld(b.engine, b.brain, b.baseLessons, []); baseCache = { b, W: world.W, world, told: b.knows(copyWorld(world.W)).told }; }
+    return { W: baseCache.W, told: baseCache.told, ...baseCache.world }; }
   function teach(paraText, chat = []) {
     const b = B(); const pack = []; const report = []; const lines = [...chunksOf(paraText).flatMap((c) => factsOf(c.text).map((line) => ({ line, from: 'paragraphs', para: c.id }))), ...chat.map((line) => ({ line, from: 'chat' }))];
-    const ok0 = b.allowedWords(b.buildWorld(b.engine, b.brain, b.baseLessons, []), b.engineSource);
-    const told = (pk) => b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, pk).W).told;
+    /* speed (same result): the school lines are read ONCE per engine and copied; each new line is read on a copy of the world
+       so far, the way buildWorld reads a pack (one story, in order), instead of rebuilding everything twice per line */
+    const base = baseWorld(b); const ok0 = b.allowedWords(base, b.engineSource);
+    const readOn = (W, e) => { const X = copyWorld(W); X.source = e.source.name; b.engine.execute(e.line, b.brain, X); X.source = null; return X; };
+    const replay = (pk) => pk.reduce(readOn, base.W);
     const entry = (line, from) => ({ line, source: { layer: 3, name: from === 'chat' ? 'chat' : 'paragraphs' } });
+    let Wrun = base.W, kRun = base.told;
     for (const { line, from, para } of lines) {
-      const k0 = told(pack); const now = told([...pack, entry(line, from)]);
+      const e = entry(line, from); const Wnext = readOn(Wrun, e);
+      const k0 = kRun; const now = b.knows(Wnext).told;
       const added = now.filter((s) => !k0.includes(s)); const clash = clashOf(k0, now);
       const unknown = [...new Set((line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !known(ok0, w) && !pack.some((e) => e.line.toLowerCase().match(/[a-z]+/g)?.includes(w))))];
       const r = { line, from, para, kept: false, clash, saysBack: added, newWords: unknown, replaced: [] };
@@ -112,10 +128,11 @@
       /* engine step 23: a clashing line is read too, so the engine holds both and NOTICES the clash; what to say then is
          the BRAG subject's ("When two lines clash, I ask which is right."). Order no longer decides the answer. */
       r.kept = added.length > 0 || !!r.clash; if (r.clash) r.bothHeld = true;
-      if (r.kept) pack.push(entry(line, from)); report.push(r);
+      if (r.kept) { pack.push(e); if (r.replaced.length) Wrun = replay(pack); else Wrun = Wnext; kRun = b.knows(Wrun).told; } else if (r.replaced.length) { Wrun = replay(pack); kRun = b.knows(Wrun).told; }
+      report.push(r);
     }
     const world = b.buildWorld(b.engine, b.brain, b.baseLessons, pack);
-    return { world, pack, report, told: b.knows(world.W).told, school: new Set(told([])) };
+    return { world, pack, report, told: b.knows(world.W).told, school: new Set(base.told), readAfter: (extra) => b.knows(extra.reduce(readOn, Wrun)).told };
   }
   /* a change is a CLASH when reading a line makes Bigger drop a fact it held (the cows move from the barn to the field), say the
      same fact with another number (3 pigs / 5 pigs) or flip can / can not. Not a clash: learning a closer kind ("a girl is a
@@ -157,7 +174,8 @@
    */
   function check(kb, chunk) { /* a passage, read on top of the facts: does any of it clash? */
     const b = B();
-    const now = b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, [...kb.pack, ...chunk.sents.map((line) => ({ line, source: { layer: 3, name: `passage ${chunk.id}` } }))]).W).told;
+    const extra = chunk.sents.map((line) => ({ line, source: { layer: 3, name: `passage ${chunk.id}` } }));
+    const now = kb.readAfter ? kb.readAfter(extra) : b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, [...kb.pack, ...extra]).W).told;
     const why = clashOf(kb.told, now); return { clash: !!why, why: why ?? [] };
   }
   /* Bigger's groups widen the search: for each word of the question, the kind it belongs to and the things of that kind */

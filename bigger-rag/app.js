@@ -129,8 +129,8 @@
     paint(); $('llmkind').addEventListener('change', paint);
     const dc = $('democards'); dc.replaceChildren(); for (const id of ['search', 'handbook', 'assets']) { const X = window.SAMPLES[id]; const c = el('button', 'choice'); c.type = 'button'; c.dataset.id = id; c.dataset.testid = `setup-demo-${id}`;
       c.append(el('b', null, X.title), el('span', null, X.blurb.split('. ')[0] + '.')); c.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); for (const x of dc.children) x.classList.toggle('on', x === c); $('s-ask').scrollIntoView({ behavior: 'smooth' }); }; dc.append(c); } }
-  function intro() {
-    if (!document.querySelector('.lane')) makeLanes();
+  let modelBuilt = false;
+  function buildModel() {
     /* 01: what Bigger is, in one simple picture; the example's blurb sits with the live demo */
     const sm = $('s-model'); sm.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
     const hd = el('div', 'shd'); hd.append(el('span', 'sk', '01 / What Bigger is'), el('h2', null, 'It knows what it was taught, and says why.'), el('p', null, 'Teach it plain lines. It works the answer out from them, with no LLM.')); sm.append(hd);
@@ -152,6 +152,11 @@
     const pts = el('div', 'pchips'); for (const t of ['Taught, not trained', 'Answers with reasons', 'No LLM needed', 'Runs in your browser']) pts.append(el('span', null, t));
     const right = el('div', 'mright'); right.append(nest, pts); model.append(left, right); sm.append(model);
     sm.append(box); vsSection();
+  }
+  function intro() {
+    if (!document.querySelector('.lane')) makeLanes();
+    /* 01 and the RAG vs BRAG story are the same for every example: built once, after the chat is on screen, so picking an example stays quick */
+    if (!modelBuilt) { modelBuilt = true; setTimeout(buildModel, 30); }
     if (isSample()) { const tr1 = $('tryrow'); tr1.dataset.blurb = `${S.title}: ${S.blurb}`; }
     const tr0 = $('tryrow'); tr0.replaceChildren(); const more = $('s-more'); more.replaceChildren(); const moreBox = el('div', 'intro'); more.append(el('div', 'shd'), moreBox); more.firstChild.append(el('span', 'sk', '04 / Docs'), el('h2', null, 'How it works, and what the score means'));
     if (isSample()) tr0.append(el('p', 'lead', `Example · ${S.title}. ${S.blurb}`));
@@ -870,8 +875,10 @@
   $('mapall').onclick = () => { mapRoots(); for (const nd of $('wordmap').querySelectorAll(':scope > .mn')) openBranch(nd, nd.dataset.w, 4); };
   $('mapnone').onclick = mapRoots;
   const apply0 = apply; apply = function () { apply0(); buildSuggester(); showDocsSug(); $('wordmap').replaceChildren(); renderWords(); feedback('basics'); feedback('subj'); };
-  pickSample('search');
-  if (S.examples) ask(S.examples[0].q); // the page opens on a worked example, without scrolling
+  /* paint the page first, then let Bigger read the first example (it takes a moment on a phone) */
+  requestAnimationFrame(() => setTimeout(() => { pickSample('search');
+    if (S.examples) ask(S.examples[0].q); // the page opens on a worked example, without scrolling
+  }, 0));
 
   /* hooks for tools.js (browser agents such as Claude in Chrome): every section's action, with plain JSON results */
   const facts = () => kb.report.map((r) => ({ line: r.line, from: r.from, paragraph: r.para ?? null, learned: !!r.kept, clash: r.clash ?? null, saysBack: r.saysBack ?? [], newWords: r.newWords ?? [], replacedBy: r.replacedBy ?? null }));
