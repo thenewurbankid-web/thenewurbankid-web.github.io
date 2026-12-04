@@ -303,7 +303,7 @@ sequenceDiagram
 <ul class="g">
   <li>By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can't read and shows them.</li>
   <li>A request is read by its first word (show, find, list, name), per the BRAG subject's listening lines. Other phrasings need a line added to the subject, or the Ask / Tell choice.</li>
-  <li>A place told twice is not a clash yet: the last place said is kept (flagged in the facts list).</li>
+  <li>A place told twice is noticed as a move (engine step 30). The BRAG subject asks which is right; "When a place changes, I keep the newest." keeps the newest instead.</li>
   <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no. Choose an LLM for a fair baseline.</li>
   <li>The three examples are small and written for the demo in the English Bigger reads. They are not a benchmark.</li>
 </ul>
@@ -311,7 +311,7 @@ sequenceDiagram
 <h2 id="open"><span class="n">11</span>Open questions</h2>
 <ol>
   <li>How should trust be ordered by source rather than by position, for example by date or by owner?</li>
-  <li>Should a place told twice be a clash too, unless an action explains the move ("The cows go to the field")?</li>
+  <li>Should an action that explains a move ("The cows go to the field.") settle it without asking?</li>
   <li>What is the right benchmark: an open question set within Bigger's vocabulary, against RAG with a strong retriever and the same LLM?</li>
   <li>Which facts told in the chat should become a pack, and who confirms that?</li>
 </ol>

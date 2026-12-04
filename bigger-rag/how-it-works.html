@@ -173,7 +173,7 @@ ol.steps b { font-weight: 600; }
   <div class="box con"><h3>What it costs</h3><ul>
     <li>By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can't read and shows them. Long or technical text is better served by plain RAG today.</li>
     <li>A request is read by its first word (show, find, list, name). "List the coats in the loft" names every coat there; other ways of asking for things are taken as questions or as something to learn, unless you pick Ask or Tell.</li>
-    <li>A place told twice ("The ball is in the box." then "The ball is in the bag.") is not a clash yet: the last place said is kept, and the facts list flags it.</li>
+    <li>A place told twice ("The ball is in the box." then "The ball is in the bag.") is noticed as a move. The BRAG subject decides: ask which is right (the demo's choice), or keep the newest.</li>
     <li>With the default subject, a yes/no question about something it was never told gets "no" ("When I was not told, I say no."). That "no" means "not told", which fits a table that says all there is.</li>
     <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no, so its score there understates real RAG. Choose an LLM for a fair baseline.</li>
   </ul></div>

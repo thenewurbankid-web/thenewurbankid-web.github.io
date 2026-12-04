@@ -8,6 +8,7 @@
 When I was not told, I say no.
 When nobody told me what someone is, I ask.
 When two lines clash, I ask which is right.
+When a place changes, I ask which is right.
 When a name does not fit, I ask if it is another one.
 Someone I was told about is not real.
 # How Bigger listens: which lines are questions, requests, or something to learn.

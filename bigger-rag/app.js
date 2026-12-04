@@ -63,7 +63,7 @@
     for (const s of ['Measured offline with Qwen2.5-1.5B (generate mode, same prompt both sides) on the 34 questions: BRAG direct 34/34 at 0 tokens, with reasons. RAG + 1.5B LLM 18/34; the full table in the prompt 21/34; BRAG facts + LLM 19/34. These examples are written in simple school English on purpose, to show a large vocabulary is not always needed.',
       'With no LLM, RAG answers with a simple sentence picker, which can\'t say yes or no. Pick an LLM (top right) for a fair baseline; both sides then get the same prompt.',
       'The examples and questions were written for this demo, in the simple English Bigger reads. The answer keys are computed from the tables. A "no" about places or rules also counts "I don\'t know" as right.',
-      'Two lines that clash are both held and flagged; asked about them, Bigger asks which is right. Order does not decide it. A place told twice is the exception for now: the last one is kept.',
+      'Two lines that clash are both held and flagged; asked about them, Bigger asks which is right. Order does not decide it. A place told twice is noticed too, and Bigger asks which is right.',
       'By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can\'t read and shows them.',
       'The BRAG subject decides the wording. It says "no" when it was not told, because a table says all there is.']) caveats.append(el('li', null, s));
     fine.append(caveats); box.append(fine);
@@ -153,7 +153,7 @@
     const cards = {}; const cardFor = (c, pick, offered, path, who, side) => { if (!rows.length || !pick) return; const f = C.fill(pick, rows, offered); cards[side] = { pick, filled: { card: f.card, items: f.items.map(({ id, name, fields }) => ({ id, name, fields })), errors: f.errors, notes: f.notes } }; c.ui(C.render(f, showRow, path), pick, f, who); };
     const knowsNot = r.by !== 'bigger' && /don't know/i.test(r.asked?.said ?? '');
     const listedSaid = listed && !/don't know/i.test(listed.said ?? '') ? listed.said.split(', ').map((n) => (records() ?? []).find((x) => String(x.name).toLowerCase() === n)?.name ?? n).join(', ') : null;
-    const asksBack = w?.asks.length && w.applied.some((l) => /clash/i.test(l)) ? w.asks[0] : null;
+    const asksBack = w?.asks.length && w.applied.some((l) => /clash|place changes/i.test(l)) ? w.asks[0] : null;
     const raw = listedSaid ?? asksBack ?? (r.missing.length || knowsNot ? null : w ? (w.said || (w.asks.length ? w.asks[0] : null)) : r.answer);
     const said = raw != null ? cap(raw) : listed ? `I don't know (${listed.why}).` : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
     const bFacts = rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source }));
