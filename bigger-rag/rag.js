@@ -221,7 +221,7 @@
    */
   function biggerRag(ix, kb, question) {
     const b = B(); const t0 = performance.now();
-    const asked = b.askKB(b.engine, b.brain, kb.world, question, b.engineSource);
+    const asked = askBigger(b, kb, question);
     if (asked.status === 'clear') return { by: 'bigger', asked, answer: asked.said, because: asked.because, sources: [...new Map(asked.sources.filter((s) => s.line).map((s) => [s.from + '|' + s.line, { from: s.from, line: s.line }])).values()], tokens: 0, ms: performance.now() - t0 };
     const extra = widen(kb, question);
     const q = [...terms(question).map((term) => ({ term, weight: 1 })), ...extra.map((e) => ({ term: e.term, weight: 0.5 }))];
@@ -265,7 +265,7 @@
    */
   function biggerRetrieve(kb, question, k = 6) {
     const b = B(); const t0 = performance.now();
-    const asked = b.askKB(b.engine, b.brain, kb.world, question, b.engineSource);
+    const asked = askBigger(b, kb, question);
     const kn = b.knows(kb.world.W); const extra = widen(kb, question);
     const q = [...terms(question).map((term) => ({ term, weight: 1 })), ...extra.map((e) => ({ term: e.term, weight: 0.5 }))];
     const all = [...kn.told.map((s) => ({ s, kind: 'told' })), ...kn.follows.map((f) => ({ s: f.s, kind: 'follows', because: f.because }))];
@@ -281,6 +281,13 @@
     return { by: 'facts', asked, facts, extra, lines, keptOut, missing, answer: best?.sentence ?? null, tokens: facts.length && !missing.length ? tokens(lines.join('\n') + '\n\nQuestion: ' + question) : 0, ms: performance.now() - t0 };
   }
 
+  /* the fixed words of every learned question shape ("Is X a kind of Y?" teaches kind, of) count as known, so the vocabulary
+     check lets the engine read the shape (engine thread, step 52); any other unknown word still gets a question back */
+  function shapeWords(W) { const out = new Set(); for (const sh of W.shapes ?? W.knowledge?.shapes ?? []) for (const w of sh.from ?? []) { const x = String(w).toLowerCase().replace(/[^a-z']/g, ''); if (x && !/^[xyz]('s)?$/.test(x)) out.add(x); } return out; }
+  function askBigger(b, kb, question) { const ok = b.allowedWords(kb.world, b.engineSource); const shape = shapeWords(kb.world.W);
+    const unknown = [...new Set((String(question).toLowerCase().match(/[a-z]+/g) ?? []))].filter((w) => !ok.has(w) && !ok.has(w.replace(/e?s$/, '')) && !ok.has(w.replace(/ies$/, 'y')));
+    const onlyShape = unknown.length > 0 && unknown.every((w) => shape.has(w));
+    return b.askKB(b.engine, b.brain, kb.world, question, onlyShape ? undefined : b.engineSource); }
   /* how each word was used (the engine thread's understanding/words API): read on its own copy of the world, only when the
      word search first asks, so teaching and answering stay exactly as they were. Cached per knowledge. */
   let usesBase = null;
