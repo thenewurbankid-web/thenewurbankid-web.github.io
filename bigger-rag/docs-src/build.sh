@@ -7,3 +7,4 @@ rm -rf ../api
 npx jsdoc -c conf.json -d ../api bigger-api.js ../rag.js ../llm.js ../data.js ../table.js ../tools.js ../cards.js ../emb.js
 node check-api.mjs
 node gen-stats.mjs > /dev/null
+node gen-spec-examples.mjs > /dev/null

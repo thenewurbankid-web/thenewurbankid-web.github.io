@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BRAG: Bigger RAG</title>
+<title>b1663r: Bigger</title>
 <meta name="description" content="Ask the same question to plain RAG and to RAG with Bigger, a taught-only knowledge engine, side by side. Runs in your browser.">
 <script>/* theme before paint: saved choice, else the system, else day */ (() => { let t = null; try { t = localStorage.getItem("brag-theme"); } catch {} if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; document.documentElement.dataset.theme = t; })();</script>
 <style>
@@ -45,6 +45,10 @@ textarea:focus { border-color: var(--accent); outline: none; }
 .report li:last-child { border: 0; }
 .report .says { color: var(--dim); font-size: 12px; }
 main { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+.runbar { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 12px; }
+.runbar .btn.big { font-size: 15px; padding: 10px 22px; border-radius: 999px; background: var(--accent); color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+.runbar .btn.big:disabled { opacity: .7; cursor: default; }
+.runbar .rp { font-size: 13px; color: var(--muted); }
 .score { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
 .score .side { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; }
 .score .side h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
@@ -72,13 +76,13 @@ main { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
 .meta { font-size: 12px; color: var(--dim); display: flex; gap: 12px; flex-wrap: wrap; }
 .meta .warn { color: var(--warn); }
 .meta .time { color: var(--text); font-family: var(--mono); font-size: 11.5px; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
-details.how { font-size: 12.5px; color: var(--muted); }
-details.how summary { cursor: pointer; color: var(--accent); }
-details.how .pass { border-left: 2px solid var(--line); padding: 4px 8px; margin: 6px 0; background: var(--bg); border-radius: 0 6px 6px 0; }
-details.how .pass.drop { border-left-color: var(--bad); }
-details.how .pass .t { color: var(--text); }
-details.how .tag { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
-details.how code { font-family: var(--mono); font-size: 12px; color: var(--text); }
+.how { font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 6px 8px; margin-top: -4px; background: var(--bg); max-height: 320px; overflow: auto; }
+.how summary { cursor: pointer; color: var(--accent); }
+.how .pass { border-left: 2px solid var(--line); padding: 4px 8px; margin: 6px 0; background: var(--bg); border-radius: 0 6px 6px 0; }
+.how .pass.drop { border-left-color: var(--bad); }
+.how .pass .t { color: var(--text); }
+.how .tag { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+.how code { font-family: var(--mono); font-size: 12px; color: var(--text); }
 .composer { padding: 12px 20px 16px; border-top: 1px solid var(--line); background: var(--panel); }
 .composer form { display: flex; gap: 8px; max-width: 980px; margin: 0 auto; }
 .composer input { flex: 1; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 10px 12px; font: inherit; }
@@ -220,7 +224,7 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
 .steps .st.ok .sti { color: var(--good); } .steps .st.run .sti { color: var(--warn); }
 @keyframes rise { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .card.reply .ans:empty { display: none; }
-.card.reply details.how { margin-top: 2px; } .card.reply .notes { color: var(--muted); font-size: 12px; margin: 6px 0; display: flex; flex-direction: column; gap: 2px; }
+.card.reply .how { margin-top: 2px; } .card.reply .notes { color: var(--muted); font-size: 12px; margin: 6px 0; display: flex; flex-direction: column; gap: 2px; }
 .card.reply .cfacts { margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .steps .st { animation: none; } }
 /* answer cards: picked by ID, filled from the table by code */
@@ -284,7 +288,7 @@ body:not(.adv) #p-code { display: none !important; }
 .lane .card.reply .ans { font-size: 14.5px; line-height: 1.45; font-style: normal; }
 .lane .card.reply .live { font-size: 11px; color: var(--dim); gap: 6px; }
 .lane .card.reply .meta { font-size: 11px; opacity: .7; } .lane .card.reply .meta .time { border: 0; padding: 0; background: none; }
-.lane .card.reply details.how summary { font-size: 11.5px; color: var(--dim); }
+.lane .card.reply .how summary { font-size: 11.5px; color: var(--dim); }
 .lane .card.reply .ui { border: 0; background: rgba(255,255,255,.04); border-radius: 10px; padding: 6px 8px; margin-top: 4px; }
 .lane .told { align-self: flex-start; max-width: 88%; background: var(--bubble-b); border: 0; border-radius: 16px 16px 16px 4px; padding: 9px 13px; }
 .lane .q { border-radius: 16px 16px 4px 16px; }
@@ -325,10 +329,18 @@ body:not(.adv) #p-code { display: none !important; }
 .hcue { margin-top: 26px; color: var(--dim); font-size: 13px; text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; } .hcue:hover { color: var(--text); }
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; } .reveal.in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .htag { transition: none; } }
-.model { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; margin-top: 8px; }
-.layers { display: flex; flex-direction: column; gap: 10px; } .layer { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--panel); }
-.layer b { display: block; font-size: 14px; margin-bottom: 2px; } .layer span { color: var(--muted); font-size: 13px; } .layer.l2 { border-color: var(--bline); } .layer.l3 { border-color: var(--aline); }
-.model .points { display: flex; flex-direction: column; gap: 14px; font-size: 14.5px; color: var(--muted); } .model .points b { color: var(--text); font-weight: 600; }
+.model { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; margin-top: 8px; }
+.mleft, .mright { display: flex; flex-direction: column; } .mright .nest { flex: 1; display: flex; } .mright .nest > .nb { flex: 1; display: flex; flex-direction: column; } .mright .nest > .nb > .nb { flex: 1; display: flex; flex-direction: column; } .mleft .beats { flex: 1; justify-content: space-between; } .mleft .btn { align-self: center; }
+.beats { display: flex; flex-direction: column; gap: 12px; } .mleft .btn { margin-top: 10px; }
+.beat { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: baseline; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--panel); opacity: 0; transform: translateY(8px); }
+.beats.play .beat { animation: beatin .5s ease-out forwards; animation-delay: var(--d); }
+@keyframes beatin { to { opacity: 1; transform: none; } } @media (prefers-reduced-motion: reduce) { .beat { opacity: 1; transform: none; } .beats.play .beat { animation: none; } }
+.beat .bl { font: 12px var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .04em; } .beat .line { font-size: 15px; } .beat .line.wq { color: var(--muted); } .beat .line.wa { color: var(--text); font-weight: 600; margin-top: 4px; }
+.graph { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .graph .gn { border: 1px solid var(--bline); border-radius: 999px; padding: 3px 12px; font-size: 14px; } .graph .gn.end { border-color: var(--aline); } .graph .ga { color: var(--dim); }
+.nest .nb { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; background: var(--panel); } .nest .nb .nb { margin-top: 10px; background: var(--bg); } .nest .nb.l2 { border-color: var(--bline); } .nest .nb.l3 { border-color: var(--aline); background: var(--panel); }
+.nest b { font-size: 13.5px; margin-right: 6px; } .nest span { color: var(--muted); font-size: 12.5px; }
+.pchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: center; } .pchips span { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) { .model { grid-template-columns: 1fr; gap: 20px; } .beat { grid-template-columns: 1fr; gap: 4px; } }
 @media (max-width: 1000px) { .model { grid-template-columns: 1fr; } }
 .setup { margin-top: 44px; } .setup h3 { font-size: 18px; margin: 0 0 12px; font-weight: 600; }
 .scols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; } .scol { border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; background: var(--panel); }
@@ -373,7 +385,7 @@ header .extabs { display: none; } #s-data .advt { display: inline-flex; margin-t
 .lane .card.reply .ans { align-self: flex-start; background: var(--bubble); border-radius: 16px 16px 16px 4px; padding: 9px 13px; }
 .lane .card.reply.bg .ans { background: var(--bubble-b); }
 .lane .card.reply .ui { align-self: flex-start; max-width: 100%; background: var(--bubble2); border: 0; border-radius: 4px 16px 16px 16px; padding: 7px 10px; margin: 0; }
-.lane .card.reply .who { padding-left: 4px; } .lane .card.reply .live { padding-left: 4px; } .lane .card.reply .meta, .lane .card.reply details.how { padding-left: 4px; }
+.lane .card.reply .who { padding-left: 4px; } .lane .card.reply .live { padding-left: 4px; } .lane .card.reply .meta, .lane .card.reply .how { padding-left: 4px; }
 #s-more .intro { margin: 0; max-width: 900px; }
 .basics { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; min-height: 260px; } #basics { min-height: 260px; resize: vertical; }
 .aiside { display: flex; flex-direction: column; gap: 8px; } .aiside form { display: flex; gap: 6px; } .aiside input { flex: 1; min-width: 0; }
@@ -390,11 +402,29 @@ header .extabs { display: none; } #s-data .advt { display: inline-flex; margin-t
 :root[data-theme="dark"] { color-scheme: dark; }
 .thm { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 3px 10px; cursor: pointer; font: inherit; font-size: 13px; }
 .shd { text-align: center; } .shd p { margin-left: auto !important; margin-right: auto !important; } .try, .tryh { text-align: left; } #tryrow > .lead { text-align: center; max-width: 820px; margin: 0 auto 10px; }
+/* ---- polish pass (owner Dec 4: calm, aligned, symmetric): one spacing scale 4/8/12/16/24/32, one radius 12, quiet borders ---- */
+:root { --r: 12px; --line-soft: color-mix(in srgb, var(--line) 60%, transparent); }
+header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
+.beat, .vc, .choice, .score .side, .try .ex, .composer, .nest .nb { border-radius: var(--r); }
+.beat, .vc, .try .ex, .score .side { border-color: var(--line-soft); }
+.vc.b { border-color: color-mix(in srgb, var(--bline) 70%, transparent); }
+.choices { align-items: stretch; } .choice { display: flex; flex-direction: column; justify-content: flex-start; }
+.score { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.score .side { padding: 12px 16px; }
+.composer { border: 1px solid var(--line-soft); border-radius: var(--r); padding: 12px; }
+.runbar { margin: 8px 0 16px; }
+#composer form { grid-template-columns: auto minmax(0, 1fr) auto; } #composer form button[type=submit] { padding: 0 24px; }
+@media (max-width: 1000px) { #composer form { grid-template-columns: 1fr auto; } }
+#tryrow { display: block; } #tryrow .try { max-width: none; margin: 0 0 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 1000px) { #tryrow .try { grid-template-columns: 1fr 1fr; } } @media (max-width: 520px) { #tryrow .try { grid-template-columns: 1fr; } }
+.ucs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .uc { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line-soft); border-radius: var(--r); padding: 16px; background: var(--panel); color: var(--muted); font-size: 13.5px; text-decoration: none; } .uc b { color: var(--text); font-size: 15px; } .uc.on { border-color: var(--bigger); } .uc.soon { opacity: .75; } @media (max-width: 760px) { .ucs { grid-template-columns: 1fr; } }
+.pchips { display: grid; grid-template-columns: 1fr 1fr; } .pchips span { text-align: center; }
+.mright .nest .nb .nb .nb { flex: 1; }
+@media (max-width: 760px) { .score { grid-auto-flow: row; } .runbar .btn.big { width: 100%; } .runbar .rp { text-align: center; } }
 </style>
 </head>
 <body>
 <header>
-  <h1><span class="b">BRAG</span> <span class="vs">Bigger RAG</span></h1>
+  <h1><span class="b">b1663r</span><span class="vs">Bigger</span></h1>
   <div class="extabs" id="extabs" role="tablist" aria-label="Example" data-testid="examples"></div>
   <label class="check help advt"><input type="checkbox" id="advanced" data-testid="show-code"> Show the code</label>
   <div id="llmpop" hidden><span id="llmsum" hidden>No LLM</span>
@@ -443,38 +473,16 @@ header .extabs { display: none; } #s-data .advt { display: inline-flex; margin-t
 <div class="page" id="app">
   <section class="sec hero" id="hero" data-testid="intro">
     <div class="hcenter">
-      <div class="hname">BRAG</div>
-      <div class="hsub">Bigger RAG · a taught layer on top of your RAG</div>
+      <div class="hname">b1663r</div>
+      <div class="hsub">Bigger · an engine you teach in plain English</div>
       <div class="htag" id="htag" aria-live="polite">Only knows what it's taught.</div>
       <a class="hcue" href="#s-model">See how it works ↓</a>
     </div>
   </section>
   <section class="sec reveal" id="s-model" data-testid="model"></section>
-  <section class="sec reveal" id="s-vs" data-testid="rag-vs-brag"></section>
-  <section class="sec reveal" id="s-setup" data-testid="setup">
-    <div class="shd"><span class="sk">03 / Set up</span><h2>Two choices, then ask</h2><p>Both can be changed later.</p></div>
-    <div class="steps2">
-      <div class="stp"><div class="stn">1</div><div class="stb"><b>Pick an LLM, or skip it</b><p class="help">BRAG answers without one. An LLM only words the answer in the RAG + LLM and BRAG + LLM windows.</p>
-        <div class="choices" id="llmchoices"></div><div id="setupslot"></div></div></div>
-      <div class="stp"><div class="stn">2</div><div class="stb"><b>Pick a demo</b><p class="help">Each is one small table, read the same way by RAG and BRAG.</p><div class="choices demos" id="democards"></div></div></div>
-    </div>
-  </section>
-  <section class="sec reveal" id="s-ask">
-    <div class="shd"><span class="sk">04 / Try it</span><h2>Same question, three chat windows</h2>
-      <p>Each window is its own chat. RAG searches for similar sentences; BRAG lets Bigger find facts by logic; an LLM, when you pick one, only words the answer and picks a card. <span class="key"><i class="k-big"></i>Bigger</span> <span class="key"><i class="k-llm"></i>LLM</span> <span class="key"><i class="k-srch"></i>Search</span> <span class="key"><i class="k-code"></i>Code</span></p></div>
-    <div class="try" id="tryrow"></div>
-    <div class="score" id="score" data-testid="score"></div>
-    <div class="composer" id="composer">
-      <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
-      <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><select id="pace" aria-label="Thinking line speed" data-testid="think-pace" title="How fast the thinking line replays Bigger's steps. Display only: the real time is shown when done."><option value="750">Think: reading speed</option><option value="250">Think: fast</option><option value="0">Think: instant</option></select><textarea id="q" rows="3" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact. Enter sends; Shift+Enter is a new line." aria-label="Question"></textarea><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
-      <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
-      <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
-    </div>
-    <div class="lanes" id="chat" data-testid="chat" aria-live="polite"></div>
-  </section>
   <section class="sec reveal" id="s-data">
-    <div class="shd"><span class="sk">05 / Data, subjects and words</span><h2>One table, read two ways, taught in plain lines</h2>
-      <p>The table becomes short sentences. RAG searches the sentences; Bigger reads them into facts. One BRAG subject says how Bigger listens and answers.</p></div>
+    <div class="shd"><span class="sk">02 / Teach it</span><h2>Plain lines in, facts out</h2>
+      <p>Bigger learns from subjects: plain lines you can read and edit. Here: a small table turned into sentences, Everyday basics, and the subject that says how it listens and answers. See every word it knows, and how they link.</p></div>
     <div class="work" id="work">
     <section class="panel" id="p-table" data-testid="panel-table">
       <div class="ph"><h2><span class="num">1</span>Table <small id="tname">inventory</small></h2><span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Grid</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span>
@@ -552,8 +560,37 @@ header .extabs { display: none; } #s-data .advt { display: inline-flex; margin-t
     </section>
     </div>
   </section>
+  <section class="sec reveal" id="s-uses" data-testid="use-cases">
+    <div class="shd"><span class="sk">03 / Use cases</span><h2>What you can build with Bigger</h2><p>Bigger is the engine. A use case is what you put it to work on.</p></div>
+    <div class="ucs"><a class="uc on" href="#s-vs"><b>BRAG: Bigger on top of RAG</b><span>Bigger reads the same sentences your RAG searches, and answers by logic. Try it below.</span></a>
+      <div class="uc soon"><b>LLM bridge chat</b><span>An LLM maps your words to Bigger's and proposes lines to teach. Next.</span></div>
+      <div class="uc soon"><b>Web research</b><span>Bigger reads a few sources and keeps where each fact came from. Next.</span></div></div>
+  </section>
+  <section class="sec reveal" id="s-vs" data-testid="rag-vs-brag"></section>
+  <section class="sec reveal" id="s-setup" data-testid="setup">
+    <div class="shd"><span class="sk">BRAG · step 2 / Set up</span><h2>Two choices, then ask</h2><p>Both can be changed later.</p></div>
+    <div class="steps2">
+      <div class="stp"><div class="stn">1</div><div class="stb"><b>Pick an LLM, or skip it</b><p class="help">BRAG answers without one. An LLM only words the answer in the RAG + LLM and BRAG + LLM windows.</p>
+        <div class="choices" id="llmchoices"></div><div id="setupslot"></div></div></div>
+      <div class="stp"><div class="stn">2</div><div class="stb"><b>Pick a demo</b><p class="help">Each is one small table, read the same way by RAG and BRAG.</p><div class="choices demos" id="democards"></div></div></div>
+    </div>
+  </section>
+  <section class="sec reveal" id="s-ask">
+    <div class="shd"><span class="sk">BRAG · step 3 / Try it</span><h2>Same question, three chat windows</h2>
+      <p>Each window is its own chat. RAG searches for similar sentences; BRAG lets Bigger find facts by logic; an LLM, when you pick one, only words the answer and picks a card. <span class="key"><i class="k-big"></i>Bigger</span> <span class="key"><i class="k-llm"></i>LLM</span> <span class="key"><i class="k-srch"></i>Search</span> <span class="key"><i class="k-code"></i>Code</span></p></div>
+    <div class="try" id="tryrow"></div>
+    <div class="runbar" id="runbar"></div>
+    <div class="score" id="score" data-testid="score"></div>
+    <div class="composer" id="composer">
+      <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
+      <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><select id="pace" hidden aria-label="Thinking line speed" data-testid="think-pace" title="How fast the thinking line replays Bigger's steps. Display only: the real time is shown when done."><option value="750">Think: reading speed</option><option value="250">Think: fast</option><option value="0">Think: instant</option></select><textarea id="q" rows="3" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact. Enter sends; Shift+Enter is a new line." aria-label="Question"></textarea><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
+      <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
+      <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
+    </div>
+    <div class="lanes" id="chat" data-testid="chat" aria-live="polite"></div>
+  </section>
   <section class="sec reveal" id="s-more" data-testid="more"></section>
-  <nav class="fmenu" id="fmenu" aria-label="Sections" data-testid="section-menu"><a href="#hero">Top</a><a href="#s-model">What</a><a href="#s-vs">vs RAG</a><a href="#s-setup">Set up</a><a href="#s-ask">Try</a><a href="#s-data">Data</a><a href="#s-more">Docs</a></nav>
+  <nav class="fmenu" id="fmenu" aria-label="Sections" data-testid="section-menu"><a href="#hero">Top</a><a href="#s-model">What</a><a href="#s-data">Teach</a><a href="#s-uses">Use cases</a><a href="#s-vs">BRAG</a><a href="#s-ask">Try</a><a href="#s-more">Docs</a></nav>
 </div>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>

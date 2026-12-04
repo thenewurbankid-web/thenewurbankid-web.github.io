@@ -61,7 +61,7 @@
   { const paintT = () => { const dark = document.documentElement.dataset.theme === 'dark'; $('thm').textContent = dark ? '☾ Night' : '☀ Day'; $('thm').title = `Switch to ${dark ? 'day' : 'night'}`; };
     $('thm').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('brag-theme', t); } catch {} paintT(); }; paintT(); }
   /* the hero: the name and one line at a time about Bigger; sections fade in as they scroll into view */
-  { const TAGS = ['Only knows what it\'s taught.', 'Answers with reasons, not guesses.', 'Zero tokens, instant.', 'Teach it in plain English.', 'Sits on top of your RAG.', 'Change a line, change the answer.'];
+  { const TAGS = ['Only knows what it\'s taught.', 'Answers with reasons, not guesses.', 'Zero tokens, instant.', 'Teach it in plain English.', 'Runs in your browser.', 'Change a line, change the answer.'];
     let ti = 0; const tag = $('htag'); if (tag && !matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { tag.classList.add('out'); setTimeout(() => { ti = (ti + 1) % TAGS.length; tag.textContent = TAGS[ti]; tag.classList.remove('out'); }, 450); }, 2600);
     const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }, { threshold: 0.08 });
     for (const x of document.querySelectorAll('.reveal')) io.observe(x);
@@ -69,7 +69,7 @@
     for (const a of links) { const t = document.querySelector(a.getAttribute('href')); if (t) spy.observe(t); } }
   /* 02: RAG vs BRAG, step by step, with numbers counted from this repo (stats.js, made by docs-src/gen-stats.mjs) */
   function vsSection() { const T = window.BRAG_STATS; const v = $('s-vs'); if (!v || !T) return; v.replaceChildren();
-    const hd = el('div', 'shd'); hd.append(el('span', 'sk', '02 / RAG vs BRAG, step by step'), el('h2', null, 'Simpler, more accurate, less code'), el('p', null, `Counted from this demo's own files on ${T.counted}. Both read the same sentences; each step shows what changes.`)); v.append(hd);
+    const hd = el('div', 'shd'); hd.append(el('span', 'sk', 'BRAG · step 1 / RAG vs BRAG'), el('h2', null, 'Simpler, more accurate, less code'), el('p', null, `Counted from this demo's own files on ${T.counted}. Both read the same sentences; each step shows what changes.`)); v.append(hd);
     const box = el('div', 'vs'); const head = el('div', 'vhead'); head.append(el('span'), el('span', null, 'Traditional RAG'), el('span', null, 'BRAG')); box.append(head);
     const row = (k, title, rag, brag, gain) => { const r = el('div', 'vrow'); const h = el('div', 'vstep'); h.append(k, el('b', null, title)); const a = el('div', 'vc'); a.dataset.who = 'RAG'; const b = el('div', 'vc b'); b.dataset.who = 'BRAG';
       for (const [box2, [n, t]] of [[a, rag], [b, brag]]) { if (n) box2.append(el('span', 'n', n)); box2.append(t); } if (gain) b.append(el('span', 'gain', gain)); r.append(h, a, b); box.append(r); };
@@ -94,27 +94,42 @@
     if (!document.querySelector('.lane')) makeLanes();
     /* 01: what Bigger is, in one simple picture; the example's blurb sits with the live demo */
     const sm = $('s-model'); sm.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
-    const hd = el('div', 'shd'); hd.append(el('span', 'sk', '01 / What Bigger is'), el('h2', null, 'Right facts, not similar sentences.'), el('p', null, 'Plain RAG searches for sentences that look like your question. BRAG has Bigger read the same sentences into facts, in plain English, and work the answer out by logic. It only knows what it was taught, and it shows why.')); sm.append(hd);
-    const model = el('div', 'model'); const layers = el('div', 'layers');
-    const layer = (cls, b, t) => { const d = el('div', `layer ${cls}`); d.append(el('b', null, b), el('span', null, t)); return d; };
-    layers.append(layer('l1', 'Code', 'The engine: reads simple English, never changes.'), el('div', 'fa', '↓'), layer('l2', 'Subjects', 'Plain lines you teach and edit: Everyday basics, the BRAG subject, your table as sentences.'), el('div', 'fa', '↓'), layer('l3', 'Understanding', 'What Bigger works out from the subjects. Every fact has its source; nothing else is known.'));
-    const pts = el('div', 'points'); for (const [b, t] of [['Taught, not trained.', 'Change a line and the answer changes, with no retraining.'], ['Answers with reasons.', 'Each answer comes with the facts it used and its "because".'], ['No LLM needed.', 'Zero tokens and instant. An LLM can still word the answer.'], ['On top of your RAG.', 'Same sentences, read as facts. Runs in your browser; nothing is uploaded.']]) { const p0 = el('div'); p0.append(el('b', null, b), ` ${t}`); pts.append(p0); }
-    model.append(layers, pts); sm.append(model);
+    const hd = el('div', 'shd'); hd.append(el('span', 'sk', '01 / What Bigger is'), el('h2', null, 'It knows what it was taught, and says why.'), el('p', null, 'Teach it plain lines. It works the answer out from them, with no LLM.')); sm.append(hd);
+    /* a worked example in three beats, run live by the real engine on two taught lines: nothing here is canned */
+    const TAUGHT = ['Leo is an intern.', 'An intern can not buy.'], ASK = 'Can Leo buy?';
+    const wkb = D.teach(TAUGHT.join(' ')); const wr = D.biggerRetrieve(wkb, ASK); const wrs = reasonsOf(wr, [{ name: 'Leo' }]);
+    const chainTxt = String(wr.because ?? '').replace(/\bleo\b/g, 'Leo'); const [path0, tail] = chainTxt.split(':'); const nodes = [...path0.split('->').map((x) => x.trim()).filter((x) => x && x !== 'thing'), ...(tail ? [tail.trim()] : [])];
+    const model = el('div', 'model'); const beats = el('div', 'beats');
+    const beat = (n, label, body) => { const b = el('div', 'beat'); b.style.setProperty('--d', `${n * 0.9}s`); b.append(el('div', 'bl', label), body); beats.append(b); return b; };
+    const t1 = el('div', 'bt'); for (const l of TAUGHT) t1.append(el('div', 'line', l)); beat(0, 'You teach', t1);
+    const g = el('div', 'graph'); nodes.forEach((x, k) => { if (k) g.append(el('span', 'ga', '→')); g.append(el('span', `gn${k === nodes.length - 1 && tail ? ' end' : ''}`, x)); }); beat(1, 'Bigger knows', g);
+    const t3 = el('div', 'bt'); t3.append(el('div', 'line wq', ASK), el('div', 'line wa', wr.by === 'bigger' ? `${cap(wr.answer)}. Because ${wrs?.because ?? chainTxt}.` : 'I don\'t know.')); beat(2, 'You ask', t3);
+    const replay = el('button', 'btn sm ghost', '↻ Play again'); replay.onclick = () => { beats.classList.remove('play'); void beats.offsetWidth; beats.classList.add('play'); };
+    new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { beats.classList.add('play'); o.disconnect(); } }, { threshold: 0.4 }).observe(beats);
+    const left = el('div', 'mleft'); left.append(beats, replay);
+    /* the three layers, nested: understanding is worked out from subjects, which the code reads */
+    const nest = el('div', 'nest'); const box3 = (cls, b, t, inner) => { const d = el('div', `nb ${cls}`); d.append(el('b', null, b), el('span', null, t)); if (inner) d.append(inner); return d; };
+    nest.append(box3('l1', 'Code', 'the engine; changes only by approved steps', box3('l2', 'Subjects', 'plain lines you teach and edit', box3('l3', 'Understanding', 'what it works out, each fact with its source'))));
+    const pts = el('div', 'pchips'); for (const t of ['Taught, not trained', 'Answers with reasons', 'No LLM needed', 'Runs in your browser']) pts.append(el('span', null, t));
+    const right = el('div', 'mright'); right.append(nest, pts); model.append(left, right); sm.append(model);
     sm.append(box); vsSection();
-    const strip = el('div', 'strip'); for (const t of ['Browser only', 'No backend', 'No LLM needed', 'Answer keys from the data']) strip.append(el('span', null, t)); box.append(strip);
     if (isSample()) { const tr1 = $('tryrow'); tr1.dataset.blurb = `${S.title}: ${S.blurb}`; }
     const tr0 = $('tryrow'); tr0.replaceChildren(); const more = $('s-more'); more.replaceChildren(); const moreBox = el('div', 'intro'); more.append(el('div', 'shd'), moreBox); more.firstChild.append(el('span', 'sk', '04 / Docs'), el('h2', null, 'How it works, and what the score means'));
     if (isSample()) tr0.append(el('p', 'lead', `Example · ${S.title}. ${S.blurb}`));
+    { const rb = $('runbar'); rb.replaceChildren(); if (isSample()) { const N = S.questions.length; const run = el('button', 'btn big', `▶ Run all ${N} test questions`); run.dataset.testid = 'run-all'; const rp = el('span', 'rp', 'The score fills in as each answer is checked against the table.');
+      run.onclick = () => { if (run.disabled) return; run.disabled = true; let done = 0; fast++; $('score').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        for (const x of S.questions) { ask(x.q); queue = queue.then(() => { done++; run.textContent = `Running… ${done} / ${N}`; }); }
+        queue = queue.then(() => { fast--; run.disabled = false; run.textContent = `▶ Run all ${N} again`; rp.textContent = `Done: ${N} questions asked in every window.`; }); };
+      rb.append(run, rp); } }
     if (isSample() && S.examples) { const tr = el('div', 'try'); tr.append(el('div', 'tryh', 'Try one:'));
       for (const x of S.examples) { const b = el('button', 'ex'); b.dataset.testid = 'example'; b.append(el('b', null, x.q), el('span', null, x.shows)); b.onclick = () => ask(x.q); tr.append(b); }
-      box.append(tr); }
+      tr0.append(tr); }
     const how = el('details', 'fine'); how.append(el('summary', null, 'How it works'));
     how.append(el('p', null, 'RAG and BRAG first find FACTS in the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template: the LLM writes the answer from facts, or rewords the answer) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by the BRAG subject.'));
     how.append(el('p', null, 'Cards: an answerer never writes values. It returns {answer, card, ids, fields}; code fills the values from the table by ID, and an ID or field that is not in the table shows as an error. BRAG with no LLM picks by code from Bigger\'s reasoning chain; with an LLM, both sides get the same pick prompt with their facts, each fact tagged with the row IDs it names.'));
     how.append(el('p', null, 'Two subjects are used for every example, both plain lines you can edit: Everyday basics (short words like "cant", polite wrappers like "tell me", and "why" or "explain", which ask for Bigger\'s reasons) and the BRAG subject (how Bigger listens and answers). Your AI can suggest basics lines; Bigger reads each one and you accept the ones it can read.'));
     how.append(el('p', null, 'Each window is its own chat. While it works, one line shows the current step; click it to open every step, tagged Bigger, LLM, Search or Code. Bigger\'s steps are its own English: the facts it holds, its "because", and its answer.')); moreBox.append(how);
     if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
-      const run = el('button', 'btn sm', `Run all ${S.questions.length}`); run.onclick = () => { fast++; for (const x of S.questions) ask(x.q); queue = queue.then(() => { fast--; }); }; chips.append(run);
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); moreBox.append(all); }
     const fine = el('details', 'fine'); fine.append(el('summary', null, 'What the score does and does not mean'));
     const caveats = el('ul');
@@ -182,7 +197,7 @@
   const ragFacts = (p) => p.found.map((r) => r.chunk.text);
   const bragFacts = (r) => (r.missing.length ? [] : r.lines);
   /* one question, up to three replies in parallel: RAG (+ LLM), BRAG + LLM, and BRAG direct (no LLM, worded by the subject).
-     Each reply shows up as soon as it is ready; its reasoning sits in a closed "Reasoning" section. */
+     Each reply shows up as soon as it is ready; its steps and details open from its thinking line. */
   const pause = (msv) => new Promise((ok) => setTimeout(ok, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : msv));
   /* types a short answer in, a few characters at a time (answers made without an LLM are ready at once; this is only display) */
   /* display pace of the thinking line, ms per step (0 = instant); runs of many questions are always instant */
@@ -290,21 +305,25 @@
     const chainOf = (because) => String(because ?? '').split(':')[0].replace(/\s*->\s*thing\b/, '').replace(/->/g, '→');
     /* the thinking line is a replay at reading speed (display only; the real time is shown when done). One line per
        understanding step; the detail (each fact) goes straight into the opened chain without a pause. */
-    const bragSteps = async (c) => { const say = async (text, who = 'bigger') => { c.step(text, who); await pause(pace()); }; const note = (text) => c.step(text, 'bigger', true);
-      if (h.heard) await say(`I heard: ${h.heard}`);
-      if (heard) await say(`A request (${heard.because}).${heard.asked ? ` I ask: ${heard.asked}` : ''}`);
-      await say(`I look for what I hold about: ${D.terms(bqUsed).join(', ') || '(no words)'}.`);
-      for (const f of r.facts) note(`I hold: ${f.s}`); for (const x of r.keptOut) note(`I keep out: ${x.line}`);
-      await say(`I hold ${r.facts.length} fact${r.facts.length === 1 ? '' : 's'} about it${r.keptOut.length ? `, and keep ${r.keptOut.length} out` : ''}.`);
-      if (skipped.length) await say(`I was not taught ${skipped.map((x) => `"${x}"`).join(', ')}, so I read the question without it.`);
-      if (r.missing.length) await say(`I hold nothing about ${r.missing.map((x) => `"${x}"`).join(', ')}, so I do not guess.`);
-      if (r.by === 'bigger') { await say(`Because ${rs?.because ?? r.because}.`); await say(`So: ${rs?.so ?? r.answer}`); }
-      else if (!r.missing.length) await say(knowsNot ? 'Nobody told me that.' : 'I can not work it out; the closest fact I hold is the answer.');
-      if (w) await say(`My subject says: ${w.applied.join(' ')}`); };
+    /* words of a line as a visitor would write them: names from the table keep their capitals; "leo, buy" -> "Leo and buy" */
+    const andList = (ws) => (ws.length > 1 ? `${ws.slice(0, -1).join(', ')} and ${ws.at(-1)}` : ws[0] ?? '');
+    const wordsOf = (text) => andList(D.terms(text).map((x) => (records() ?? []).find((y) => String(y.name).toLowerCase() === x)?.name ?? x)) || 'the question';
+    /* the thinking line, high level (owner Dec 4): 3 or 4 plain sentences of what Bigger is doing, built from this turn's data.
+       Every detail (each fact, the chain, the subject lines) goes quietly into the chain that opens on click. */
+    const bragSteps = async (c) => { const say = async (text, who = 'bigger') => { c.step(text, who); await pause(pace()); }; const note = (text, who = 'bigger') => c.step(text, who, true);
+      await say('Understanding the question.');
+      if (h.heard) note(`I heard: ${h.heard}`); if (heard) note(`A request (${heard.because}).${heard.asked ? ` I ask: ${heard.asked}` : ''}`);
+      if (skipped.length) note(`I was not taught ${skipped.map((x) => `"${x}"`).join(', ')}, so I read the question without it.`);
+      await say(`Finding what I know about ${wordsOf(bqUsed)}.`);
+      for (const f of r.facts) note(`I know: ${f.s}`); for (const x of r.keptOut) note(`I keep out: ${x.line}`);
+      if (r.missing.length) await say(`I know nothing about ${r.missing.map((x) => `"${x}"`).join(', ')}, so I won't guess.`);
+      else if (r.by === 'bigger') { await say('Working it out.'); note(`Because ${rs?.because ?? r.because}.`); note(`So: ${rs?.so ?? r.answer}`); }
+      else await say(knowsNot ? 'Nobody told me that.' : 'I can not work it out, so I give the closest fact I know.');
+      if (w) { await say('Putting it in words.'); for (const l of w.applied) note(`My subject says: ${l}`); } };
 
     /* BRAG direct: no LLM, 0 tokens */
     const dg = asksBack ? 'asks' : grade(line, raw);
-    const runDirect = async () => { await bragSteps(dc); dc.step('Filling the card from the table by ID', 'code'); await typeIn(dc, said); dc.stop(rFind);
+    const runDirect = async () => { await bragSteps(dc); dc.step('Filling the card from the table by ID', 'code', true); await typeIn(dc, said); dc.stop(rFind);
       dc.set(said, dg, [ms(rFind), '0 LLM tokens', r.by === 'bigger' ? `because ${r.because}` : r.missing.length ? 'does not know' : `${r.facts.length} facts`, ...(w?.asks ?? []).map((x) => ({ warn: `Bigger asks: ${x}` })), ...(w?.guesses ?? []).map((x) => `reading: ${x}`), w ? `worded by: ${w.applied.join(' ')}` : null, cfg ? null : skipNote], () => proof(r, null, w), raw == null, bFacts);
       const dPick = listedSaid ? { answer: said, card: 'list', ids: C.idsIn(listedSaid, rows), fields: C.pickByCode(r, null, q, rows).fields } : C.pickByCode(r, raw ?? null, q, rows); cardFor(dc, dPick, null, r.by === 'bigger' ? chainOf(r.because).split(' → ').map((x) => x.replace(/^in /, '').trim()).filter((x) => x && !/\s(can|has)\s/.test(x)).map((x) => rows.find((y) => [String(y.name).toLowerCase(), String(y.name).toLowerCase().replace(/s$/, '')].includes(x))?.name ?? x) : [], 'code (no LLM)', 'direct');
       done(dc); lastTx = { question: q, answer: raw ?? null, by: r.by, facts: r.facts.map((f) => ({ fact: f.s, source: f.source.kind === 'paragraph' ? `paragraph ${f.source.para}` : f.source.kind, because: f.source.because ?? f.because ?? null })) }; if ($('txon').checked) transformInto(dc.el, lastTx); };
@@ -312,24 +331,23 @@
     /* the answer step for each side, streamed; both sides in parallel (the browser model takes one at a time) */
     let pLLM = null, rLLM = null, pAns = p.answer, rAns = raw, pMs = pFind, rMs = rFind;
     const ask1 = async (c, facts, draft) => { if (!cfg || !facts.length || c.skip) return null; c.tok.up = Math.ceil((window.LLM.MODES[mode].length + facts.join(' ').length + line.length) / 4);
-      c.step(`${mode === 'rephrase' ? 'Rewording the answer' : 'Writing the answer'} from ${facts.length} ${c === pc ? 'passages' : 'facts'} with ${cfg.model || cfg.kind}`, 'llm');
+      c.step(`${mode === 'rephrase' ? 'Rewording the answer' : 'Writing the answer'} with ${(cfg.model || cfg.kind).split('-Instruct')[0]}.`, 'llm'); c.step(`It reads ${facts.length} ${c === pc ? 'sentences' : 'facts'} and nothing else.`, 'llm', true);
       const x = await side(cfg, C.tag(facts, rows), line, draft, (text) => { c.stream(text); c.tok.down = Math.ceil(text.length / 4); }, rules);
-      if (x && !x.error) { if (x.inTok != null) c.tok.up = x.inTok; if (x.outTok != null) c.tok.down = x.outTok; c.step(x.pick ? `Picked card "${x.pick.card}", IDs ${x.pick.ids.join(', ') || 'none'}, fields ${x.pick.fields.join(', ') || 'none'}` : `Wrote: ${x.raw}`, 'llm'); } else if (x?.error) c.step(`Failed: ${x.error}`, 'llm'); return x; };
-    const runRag = async () => { const t1 = performance.now(); pc.step(`Searching the sentences · ${p.how}`, 'search'); await pause(pace());
-      for (const x of p.found) pc.step(`Found (score ${x.score.toFixed(2)}): ${x.chunk.text}`, 'search', true);
-      pc.step(`Found ${p.found.length} similar passage${p.found.length === 1 ? '' : 's'}`, 'search'); await pause(pace());
+      if (x && !x.error) { if (x.inTok != null) c.tok.up = x.inTok; if (x.outTok != null) c.tok.down = x.outTok; c.step(x.pick ? `Picked card "${x.pick.card}", IDs ${x.pick.ids.join(', ') || 'none'}, fields ${x.pick.fields.join(', ') || 'none'}` : `Wrote: ${x.raw}`, 'llm', true); } else if (x?.error) c.step(`The LLM failed: ${x.error}`, 'llm'); return x; };
+    const runRag = async () => { const t1 = performance.now(); pc.step(`Searching the sentences for ${andList(D.terms(q).map((x) => `"${x}"`)) || 'the question'}.`, 'search'); pc.step(`How: ${p.how}`, 'search', true); await pause(pace());
+      pc.step(p.found.length ? `Found ${p.found.length} similar sentence${p.found.length === 1 ? '' : 's'}.` : 'No sentence shares a word with the question.', 'search'); for (const x of p.found) pc.step(`Found (score ${x.score.toFixed(2)}): ${x.chunk.text}`, 'search', true); await pause(pace());
       pLLM = await ask1(pc, pF, p.answer); pMs = pFind + (pLLM?.ms ?? 0);
       const ok = pLLM && !pLLM.error; pAns = ok ? pLLM.text : p.answer; const shown = pAns ?? (ok ? 'I don\'t know.' : null);
-      if (!ok) { pc.step(p.answer ? `Picked the closest sentence: ${p.answer}` : 'No sentence fits', 'search'); await pause(pace()); if (shown) await typeIn(pc, shown); }
+      if (!ok) { if (p.found.length) pc.step('Picking the closest sentence.', 'search'); pc.step(p.answer ? `Closest: ${p.answer}` : 'No sentence fits.', 'search', true); await pause(pace()); if (shown) await typeIn(pc, shown); }
       pc.stop(ok ? pMs : pFind);
       pc.set(shown, grade(line, pAns), [ms(ok ? pMs : pFind), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, pLLM?.perr ? { warn: `LLM card JSON: ${pLLM.perr}` } : null, ok ? `before the LLM: "${p.answer ?? 'none'}"` : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
-      if (ok) { pc.step('Filling the card from the table by ID', 'code'); cardFor(pc, pLLM.pick, idsOf(pF), [], 'the LLM, from passages', 'rag'); } done(pc); };
+      if (ok) { pc.step('Filling the card from the table by ID', 'code', true); cardFor(pc, pLLM.pick, idsOf(pF), [], 'the LLM, from passages', 'rag'); } done(pc); };
     const runBrag = async () => { if (!rc) return; const t1 = performance.now(); await bragSteps(rc);
       rLLM = await ask1(rc, rF, raw); rMs = rFind + (rLLM?.ms ?? 0);
       const ok = rLLM && !rLLM.error; rAns = ok ? rLLM.text : raw; const shown = ok ? rLLM.text ?? 'I don\'t know.' : said; if (!ok) await typeIn(rc, shown);
       rc.stop(rMs);
       rc.set(shown, !ok && asksBack ? 'asks' : grade(line, rAns), [ms(rMs), tokLine(rLLM, Math.ceil(rF.join(' ').length / 4)), `${rF.length} facts`, rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, rLLM?.perr ? { warn: `LLM card JSON: ${rLLM.perr}` } : null, ok ? `before the LLM: "${raw ?? 'I don\'t know'}"` : null], () => proof(r, rLLM, w), rAns == null, bFacts);
-      rc.step('Filling the card from the table by ID', 'code'); if (ok) cardFor(rc, rLLM.pick, idsOf(rF), [], 'the LLM, from Bigger\'s facts', 'brag'); else cardFor(rc, C.pickByCode(r, raw ?? null, q, rows), null, [], 'code (no LLM)', 'brag'); done(rc); };
+      rc.step('Filling the card from the table by ID', 'code', true); if (ok) cardFor(rc, rLLM.pick, idsOf(rF), [], 'the LLM, from Bigger\'s facts', 'brag'); else cardFor(rc, C.pickByCode(r, raw ?? null, q, rows), null, [], 'code (no LLM)', 'brag'); done(rc); };
     if (cfg?.kind === 'webllm') { await Promise.all([runDirect(), runRag().then(runBrag)]); } else await Promise.all([runDirect(), runRag(), runBrag()]);
 
     const llmOut = (x) => x ? (x.error ? { error: x.error, prompt: x.sent } : { text: x.raw, prompt: x.sent, tokens: (x.inTok ?? 0) + (x.outTok ?? 0) }) : null;
@@ -344,24 +362,24 @@
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   function tally(s, g, tokens, clashes, took) { s.ms += took; s.asked++; s.tokens += tokens; s.clashes += clashes; if (g) { s.graded++; s[g === 'asks' ? 'missed' : g]++; } }
 
-  /* one chat reply: who, the answer, time and tokens; everything else (facts, notes, proof) under a closed "Reasoning" */
+  /* one chat reply: who, the answer, time and tokens; everything else (facts, notes, proof) opens with the steps from the thinking line */
   function card(name, big) {
     const c = el('div', `card reply pending${big ? ' bg' : ''}`); const who = el('div', 'who'); who.append(el('span', 'name', name)); c.append(who);
     const live = el('div', 'live'); const spin = el('span', 'spin', '✻'); const verb = el('span', 'verb', 'Starting…'); const tick = el('span', 'tick'); live.append(spin, verb, tick);
     const steps = el('div', 'steps'); live.title = 'Show every step'; live.setAttribute('role', 'button'); live.tabIndex = 0; live.dataset.testid = 'thinking-line';
-    const flip = () => { steps.classList.toggle('open'); live.classList.toggle('open'); }; live.onclick = flip; live.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
-    const ans = el('div', 'ans none', ''); const m = el('div', 'meta'); c.append(live, steps, ans, m);
+    const flip = () => { steps.classList.toggle('open'); live.classList.toggle('open'); d.hidden = !steps.classList.contains('open'); if (!d.hidden && !inner.dataset.filled) { inner.dataset.filled = '1'; how().forEach((n) => inner.append(n)); } }; live.onclick = flip; live.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
+    /* the details (facts used, card JSON, passages, prompt) open with the steps from the thinking line: no separate dropdown */
+    const d = el('div', 'how'); d.hidden = true; d.append(el('div', 'tag', 'Details')); let how = () => []; const inner = el('div', 'inner'); d.append(inner);
+    const ans = el('div', 'ans none', ''); const m = el('div', 'meta'); c.append(live, steps, d, ans, m);
     /* Claude Code-style live line: a turning glyph, a verb, and a ticker (elapsed · ↑ tokens in · ↓ tokens out) */
     const GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢']; let g = 0; const t0 = performance.now(); const tok = { up: 0, down: 0 };
     const fmt = (msv) => (msv < 1000 ? `${Math.round(msv)}ms` : `${(msv / 1000).toFixed(1)}s`); const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
     const paint = (msv) => { tick.textContent = `(${fmt(msv)}${tok.up || tok.down ? ` · ↑ ${k(tok.up)} · ↓ ${k(tok.down)} tokens` : ''})`; };
     const timer = setInterval(() => { g = (g + 1) % GLYPHS.length; spin.textContent = GLYPHS[g]; paint(performance.now() - t0); }, 110);
     let cur = null; const doneStep = () => { if (cur) { cur.className = 'st ok'; cur.firstChild.textContent = '✓'; } };
-    const d = el('details', 'how'); d.append(el('summary', null, 'Reasoning')); c.append(d); let how = () => []; const inner = el('div', 'inner'); d.append(inner);
-    d.addEventListener('toggle', () => { if (d.open && !inner.dataset.filled) { inner.dataset.filled = '1'; how().forEach((n) => inner.append(n)); } });
     return { el: c, tok,
       say(v) { verb.textContent = v; },
-      /* the answer card, and its pick as JSON under Reasoning */
+      /* the answer card, and its pick as JSON in the details */
       ui(node, pick, filled, who) { ans.after(node); const b = el('div', 'pickbox'); b.append(el('div', 'tag', `Card picked by ${who}: card, IDs and fields only. Values were filled by code from the table, by ID.`), el('pre', null, JSON.stringify(pick, null, 1)));
         if (filled.errors.length) b.append(el('div', 'warn', `${filled.errors.length} error${filled.errors.length > 1 ? 's' : ''}: ${filled.errors.join('; ')}`)); else b.append(el('div', 'fs', 'Every ID and field exists in the table.'));
         d.insertBefore(b, inner); },

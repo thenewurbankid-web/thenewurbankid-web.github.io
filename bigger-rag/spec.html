@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BRAG specification</title>
+<title>b1663r: Bigger specification</title>
 <meta name="description" content="BRAG (Bigger RAG) specification: Bigger, a taught-only knowledge engine, as the retriever of a RAG pipeline.">
 <style>
 :root { --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --line: #3c3c3c; --text: #d4d4d4; --muted: #a0a0a0; --dim: #808080; --accent: #3794ff; --good: #4ec9b0; --warn: #d7ba7d; --bigger: #c586c0; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
@@ -36,71 +36,33 @@ pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8p
 .ok { color: var(--good); } .warn { color: var(--warn); }
 ul.g li { margin: 6px 0; }
 @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } nav.toc { position: static; max-height: none; border-bottom: 1px solid var(--line); } .two { grid-template-columns: 1fr; } }
+.partbar { margin: 56px 0 6px; padding: 18px 20px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--bigger); }
+.partbar span { font-size: 22px; font-weight: 700; } .partbar p { margin: 4px 0 0; color: var(--muted); }
+nav.toc a.part { display: block; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; margin: 14px 0 6px; font-weight: 600; }
+.qs .key { color: var(--muted, #8a8f98); font-size: 13px; margin-left: 6px; } .qs .key::before { content: "→ "; }
+.qs { columns: 2; font-size: 14px; } .qs li { break-inside: avoid; margin: 3px 0; } @media (max-width: 900px) { .qs { columns: 1; } }
 </style>
 </head>
 <body>
-<header><h1><span class="b">BRAG</span> specification</h1><a href="./">Demo</a><a href="api/">API reference</a><a href="bigger.html">What is Bigger</a></header>
+<header><h1><span class="b">b1663r</span> Bigger specification</h1><a href="./">Demo</a><a href="api/">API reference</a><a href="bigger.html">What is Bigger</a></header>
 <div class="wrap">
-<nav class="toc" aria-label="Contents"><b>Contents</b><ol>
-  <li><a href="#overview">Overview</a></li><li><a href="#goals">Goals and non-goals</a></li><li><a href="#terms">Concepts and terms</a></li>
-  <li><a href="#architecture">Architecture</a></li><li><a href="#data">Data model</a></li><li><a href="#curriculum">Subjects, lessons, curriculum</a></li>
-  <li><a href="#api">API</a></li><li><a href="#flows">Flows</a></li><li><a href="#trust">Accuracy and trust</a></li>
-  <li><a href="#limits">Limitations</a></li><li><a href="#open">Open questions</a></li></ol></nav>
+<nav class="toc" aria-label="Contents"><b>Contents</b>
+<a class="part" href="#part-a">A. Bigger</a><ol>
+  <li><a href="#a1">What Bigger is</a></li><li><a href="#a2">Layers</a></li><li><a href="#a3">Terms</a></li><li><a href="#a4">Data model</a></li>
+  <li><a href="#a5">Subjects, lessons, curriculum</a></li><li><a href="#a8">Signals and engine steps</a></li><li><a href="#a9">Command door</a></li><li><a href="#a10">Question sources</a></li><li><a href="#a11">Teaching a line</a></li><li><a href="#a12">Open questions</a></li></ol>
+<a class="part" href="#part-b">B. Use case: BRAG</a><ol>
+  <li><a href="#b1">What BRAG is</a></li><li><a href="#b2">Goals and non-goals</a></li><li><a href="#b3">Terms</a></li><li><a href="#b4">Architecture</a></li>
+  <li><a href="#b5">A question, step by step</a></li><li><a href="#b6">API and tools</a></li><li><a href="#b7">Accuracy and trust</a></li><li><a href="#b8">Limitations</a></li></ol>
+<a class="part" href="#part-c">C. The BRAG examples</a><ol>
+  <li><a href="#c0">The shared subjects</a></li><li><a href="#c-search">Product search</a></li><li><a href="#c-handbook">Company handbook</a></li><li><a href="#c-assets">IT inventory</a></li></ol>
+</nav>
 <main>
-<div class="meta"><span><b>Version</b> 0.1</span><span><b>Date</b> 4 December 2026</span><span><b>Status</b> Draft</span><span><b>Scope</b> Bigger, and BRAG (Bigger RAG)</span></div>
+<div class="meta"><span><b>Version</b> 0.1</span><span><b>Date</b> 4 December 2026</span><span><b>Status</b> Draft</span><span><b>Scope</b> Bigger, and its first use case, BRAG (Bigger RAG)</span></div>
 
-<h2 id="overview"><span class="n">1</span>Overview</h2>
-<p><b>Bigger</b> is a small engine that knows only what it is taught, in plain English. It keeps everything it knows as sentences a person can read and correct, and it answers in three ways: CLEAR, GUESS or QUESTION, each with the chain it followed.</p>
-<p><b>BRAG</b> (Bigger RAG) uses Bigger as the retriever. The demo compares two sides on the same sentences:</p>
-<ul class="g">
-  <li><b>RAG</b> searches for sentences that look like the question: keyword search (BM25, the default) or embeddings (all-MiniLM-L6-v2 in the browser).</li>
-  <li><b>BRAG</b> has Bigger read the sentences line by line into facts. Two lines that clash are both held and flagged, and Bigger asks which is right. Bigger then finds the facts for a question by logic, with their sources.</li>
-  <li>Each question gets three replies in parallel: RAG (+ LLM when one is chosen), BRAG + LLM (only when an LLM is chosen), and BRAG direct (no LLM, 0 tokens, worded by the BRAG subject). Each is its own chat window, side by side, with its own input; the question box above asks all three. The LLM settings open from the Model chip in each LLM window. A thinking line shows the current step, and clicking it opens every step, tagged Bigger, LLM, Search or Code.</li>
-  <li>The Everyday basics subject is read before the BRAG subject, by every example: "Cant means can not.", "n't means not.", "A polite word asks for what comes after it.", "Why asks for my reasons.", "When a word is new to me, I answer without it and say so." So "tell me why leo cant buy?" gets "Leo can not buy. Because Leo is a kind of intern, and an intern can not buy." Visitors edit it by hand or have their AI suggest lines; Bigger reads each suggested line, and only lines it can read can be accepted.</li>
-  <li>No answerer writes values. Each one picks a card and row IDs, and code fills the values from the table.</li>
-</ul>
-
-<h2 id="goals"><span class="n">2</span>Goals and non-goals</h2>
-<div class="two">
-  <div class="box"><h3 class="ok">Goals</h3><ul>
-    <li>Answers that can be checked by eye: every fact has a source line, and every derived fact has a because.</li>
-    <li>No made-up answers. Unknown words and missing facts become a question.</li>
-    <li>Fewer LLM calls. The LLM is used only when Bigger can't compose the answer.</li>
-    <li>Knowledge changes only by teaching in plain English, never by training.</li>
-    <li>Runs on small hardware. The demo runs entirely in a browser.</li>
-  </ul></div>
-  <div class="box"><h3 class="warn">Non-goals</h3><ul>
-    <li>Open-ended English. The target is the English of a non-native speaker in grade 10.</li>
-    <li>Replacing the LLM for writing, inventing or summarising.</li>
-    <li>Replacing search over large or technical text. Bigger falls back to RAG there.</li>
-    <li>Learning silently from use. Nothing is learned from questions or from the LLM.</li>
-  </ul></div>
-</div>
-
-<h2 id="terms"><span class="n">3</span>Concepts and terms</h2>
-<table>
-<tr><th>Term</th><th>Meaning</th></tr>
-<tr><td>Line</td><td>One plain-English sentence, the unit of teaching. "Summit has 6 sizes."</td></tr>
-<tr><td>Fact (told)</td><td>What a line told Bigger, said back as a sentence: <code>Summit has 6 sizes.</code></td></tr>
-<tr><td>Fact (follows)</td><td>What Bigger works out from told facts by its chains, with a because: <code>Summit is a coat (because Summit is a parka, and a parka is a kind of coat)</code>.</td></tr>
-<tr><td>Code</td><td>The reader: grammar and built-in words. Frozen behind a hash guard.</td></tr>
-<tr><td>Subject</td><td>A body of material with its words, names and question sources. Never edited at run time.</td></tr>
-<tr><td>Lesson</td><td>Plain-text lines that teach one concept. A lesson that passes becomes something a user can call on.</td></tr>
-<tr><td>Pack</td><td>A user's own knowledge, kept as its own layer on top of the school lessons.</td></tr>
-<tr><td>Understanding</td><td>What Bigger forms from what it read: groups found by Formal Concept Analysis, nested, self-tested, used only after a person confirms.</td></tr>
-<tr><td>Session</td><td>A scratch layer for one conversation. In the demo, the facts told in the chat with Tell.</td></tr>
-<tr><td>Page story</td><td>The page builds up as it scrolls: the name with a rotating one-liner; 01 what Bigger is (Code, Subjects, Understanding); 02 RAG vs BRAG step by step, with numbers counted from this folder by <code>docs-src/gen-stats.mjs</code> into <code>stats.js</code> (lines of code, tokens per question as prompt characters ÷ 4, the audit scores); 03 set up (pick an LLM or none, pick a demo); 04 try it; 05 data, subjects and words; 06 docs. A floating menu jumps between sections. Mobile first: on phones the three chat windows swipe, with tabs above. Day/night follows the system, else day, and is remembered.</td></tr>
-<tr><td>Everyday basics</td><td>A subject of small lines, one idea each, read before the BRAG subject by every example. It teaches concepts, not lists: "n't means not." (after any word Bigger knows), "An apostrophe can be left out.", "A polite word asks for what comes after it.", "Why asks for my reasons.", "When a word is new to me, I answer without it and say so." Editing a line shows live feedback: what Bigger now understands, said back, and which answers change (the example's questions and every line asked this visit are checked). The engine reads "because" itself (step 31): "Why is Ana a nurse?" gets the told reason.</td></tr>
-<tr><td>Words Bigger knows</td><td>A collapsed section that lists every word Bigger holds, searchable and grouped by where it came from (this example's sentences, the chat, base lessons, school lessons, Everyday basics), with a word map: the top words first, click a word to open its links (a kind of, kinds, is in, can, can not, has, said as), ⊞ opens a branch, Expand all opens the map.</td></tr>
-<tr><td>BRAG subject</td><td>Plain lines that word Bigger's direct answer, one for every example: "When I was not told, I say no." Editable on the page. It shows that Bigger is taught, not trained.</td></tr>
-<tr><td>Card</td><td>How an answer is shown: <code>entity</code>, <code>list</code> or <code>count</code>. An answerer picks the card, row IDs and fields; code fills the values from the table.</td></tr>
-<tr><td>Clash</td><td>A line that would drop a held fact, change its number, or flip can / can not.</td></tr>
-<tr><td>CLEAR / GUESS / QUESTION</td><td>The three reply kinds: follows from what was taught / rests on something not yet confirmed / can't answer, and says what is missing.</td></tr>
-<tr><td>Question source</td><td>Where Bigger asks when it meets something it doesn't know: its own facts, the user's API, a dictionary, a small model, and the user, in order.</td></tr>
-</table>
-
-<h2 id="architecture"><span class="n">4</span>Architecture</h2>
-<h3>4.1 Bigger</h3>
+<div class="partbar" id="part-a"><span>A. Bigger</span><p>What Bigger is and how it works inside: its layers, understanding, subjects and lessons, signals and engine steps. Every use case builds on this.</p></div>
+<h2 id="a1"><span class="n">A.1</span>What Bigger is</h2>
+<p><b>Bigger</b> is a small engine that knows only what it is taught, in plain English. It keeps everything it knows as sentences a person can read and correct, and it answers in three ways: CLEAR, GUESS or QUESTION, each with the chain it followed. It is a model of understanding, not a chat: it acts only when spoken to.</p>
+<h2 id="a2"><span class="n">A.2</span>Layers</h2>
 <div class="diagram"><pre class="mermaid">
 flowchart TB
   subgraph CODE["Code (frozen): reader, grammar, built-in words"]
@@ -118,24 +80,19 @@ flowchart TB
   R --> QQ["QUESTION"]
 </pre></div>
 <p class="cap">Each layer reads through the ones below it and never changes them. See it drawn live from real facts on <a href="bigger.html#brain">What is Bigger</a>.</p>
-<h3>4.2 BRAG: RAG vs BRAG, with cards picked by ID</h3>
-<div class="diagram"><pre class="mermaid">
-flowchart LR
-  T[["Table"]] --> E["To English code"] --> P[["Sentences"]]
-  P --> S["RAG search: BM25, or embeddings<br/>(all-MiniLM-L6-v2, cosine, top 3)"]
-  P --> BR["Bigger reads line by line<br/>(every line read, clashes noticed)"]
-  BR --> F[("Facts with sources")]
-  SUBJ[["One BRAG subject"]] --> D
-  S --> L1["LLM: pick card, IDs, fields"]
-  F --> D["BRAG direct: answer + pick by code"]
-  F --> L2["LLM: pick card, IDs, fields"]
-  L1 --> FILL["Code fills values from the table by ID<br/>(unknown ID or field = error)"]
-  L2 --> FILL
-  D --> FILL
-</pre></div>
-<p class="cap">Three replies per question, run in parallel: RAG (+ LLM when chosen), BRAG + LLM, and BRAG direct (no LLM). An answerer never writes values: it returns <code>{answer, card, ids, fields}</code>, and <code>Cards.fill</code> reads the values from the table. Facts on both sides are tagged with the row IDs they name, by the same code. Three examples share one editable BRAG subject: product search, a company handbook, and an IT inventory; each answer key is computed from its table.</p>
-
-<h2 id="data"><span class="n">5</span>Data model</h2>
+<h2 id="a3"><span class="n">A.3</span>Terms</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Code</td><td>The reader: grammar and built-in words. Frozen behind a hash guard.</td></tr>
+<tr><td>Subject</td><td>A body of material with its words, names and question sources. Never edited at run time.</td></tr>
+<tr><td>Lesson</td><td>Plain-text lines that teach one concept. A lesson that passes becomes something a user can call on.</td></tr>
+<tr><td>Pack</td><td>A user's own knowledge, kept as its own layer on top of the school lessons.</td></tr>
+<tr><td>Understanding</td><td>What Bigger forms from what it read: groups found by Formal Concept Analysis, nested, self-tested, used only after a person confirms.</td></tr>
+<tr><td>Session</td><td>A scratch layer for one conversation. In the demo, the facts told in the chat with Tell.</td></tr>
+<tr><td>CLEAR / GUESS / QUESTION</td><td>The three reply kinds: follows from what was taught / rests on something not yet confirmed / can't answer, and says what is missing.</td></tr>
+<tr><td>Question source</td><td>Where Bigger asks when it meets something it doesn't know: its own facts, the user's API, a dictionary, a small model, and the user, in order.</td></tr>
+</table>
+<h2 id="a4"><span class="n">A.4</span>Data model</h2>
 <table>
 <tr><th>Record</th><th>Shape</th><th>Where</th></tr>
 <tr><td>Lesson line</td><td><code>{ line, source: { layer, name, by?, at?, id? } }</code></td><td>Subjects, packs, the demo's pack</td></tr>
@@ -147,17 +104,17 @@ flowchart LR
 <tr><td>Subject files</td><td><code>lesson.txt</code> (lines), <code>subject.txt</code> (plain-text setup), <code>prompt.txt</code>, <code>sources.json</code></td><td>One folder per subject</td></tr>
 </table>
 
-<h2 id="curriculum"><span class="n">6</span>Subjects, lessons and curriculum</h2>
-<h3>6.1 Subjects</h3>
+<h2 id="a5"><span class="n">A.5–7</span>Subjects, lessons and curriculum</h2>
+<h3>A.5 Subjects</h3>
 <p>A subject holds material and the setup to use it: the words it adds, the names the user gives to things, the allowed words for questions, and its question sources. A subject is read, never edited. A wrong reading is fixed by teaching a new line, not by changing the subject.</p>
-<h3>6.2 Lessons</h3>
+<h3>A.6 Lessons</h3>
 <p>A lesson is plain text: school English, one fact per line, with comments for where each line came from. Bigger reads each line, says back what it understood, and is checked. A lesson that passes becomes a capability the user can call on, such as reciting a learned text.</p>
 <pre># WORD FORMS: one line per form, with where it was read
 Wings are more than one wing.
 # BABY FACTS
 An animal can eat.
 An animal can move.</pre>
-<h3>6.3 Curriculum</h3>
+<h3>A.7 Curriculum</h3>
 <p>Lessons are ordered like school, each level resting on the ones before:</p>
 <div class="diagram"><pre class="mermaid">
 flowchart LR
@@ -165,10 +122,21 @@ flowchart LR
 </pre></div>
 <p>Sources are school and children's material only (open curricula such as CKLA, children's dictionaries), never machine data sets. Levels are frozen as they pass, and frozen levels are extended, never edited. Paid subjects and lessons for Cockpit also exist and are not covered here.</p>
 
-<h2 id="api"><span class="n">7</span>API</h2>
-<h3>7.1 Page API (generated)</h3>
-<p>The demo's functions, documented in the code with JSDoc and generated into the <a href="api/">API reference</a>: <code>Bigger</code> (engine calls), <code>RagDemo</code> (search, reading, clash check, the two sides) and <code>LLM</code> (the answer step), <code>Sandbox</code> (runs user JS) and <code>BRAG</code> (the browser tools in 7.4).</p>
-<h3>7.2 Bigger's command door</h3>
+<h2 id="a8"><span class="n">A.8</span>Signals and engine steps</h2>
+<p>The engine reads the question and returns an answer with its chain, plus signals that the subjects turn into words. The engine is never patched: each change is a numbered step, approved by the owner, and bundled unchanged into the demo (<code>bigger.js</code>, built from <code>knowledge/one-test</code>, with the baby facts subject added to the base lessons).</p>
+<table>
+<tr><th>Ability or signal</th><th>What it does</th></tr>
+<tr><td>Kind chains</td><td>"Summit is a parka", "A parka is a kind of coat": Summit is a coat, with the chain as its because.</td></tr>
+<tr><td>Can / can not, nearest rule</td><td>Rules are inherited down kind chains; the nearest rule wins ("An intern can not buy" over "An employee can buy").</td></tr>
+<tr><td>Places inside places</td><td>"Leo is in Paris", "Paris is in France": Leo is in France.</td></tr>
+<tr><td>Most, fewest, how many</td><td>Over named holders ("Mia has 9 holidays").</td></tr>
+<tr><td>Clash signal (step 23)</td><td>Two lines that disagree about a number or can / can not are both held; the answering line "When two lines clash, I ask which is right." words it.</td></tr>
+<tr><td>Moved signal (step 30)</td><td>A place told twice: "When a place changes, I ask which is right." or "…I keep the newest."</td></tr>
+<tr><td>Reason (step 31)</td><td>"X because Y" and "Y so X" keep the reason as a link; "Why …?" answers with the told reason, worded by "When I was told a reason, I say it with because."</td></tr>
+<tr><td>Listening</td><td>The listening lines say what is a question, a request ("find X" asks "Where is X?", "list X" names every X) or something to learn. A request is never taught.</td></tr>
+</table>
+<p>The page reads a few more line shapes in Everyday basics, without changing the engine: endings ("n't means not."), whole words ("Can't means can not."), "An apostrophe can be left out.", polite words, "<i>word</i> asks for my reasons.", and "When a word is new to me, I answer without it and say so." Each line is said back; a line no reader takes is named.</p>
+<h2 id="a9"><span class="n">A.9</span>Command door</h2>
 <p>The same engine behind a command line, for people and agents:</p>
 <table>
 <tr><th>Command</th><th>Does</th></tr>
@@ -181,7 +149,7 @@ flowchart LR
 <tr><td><code>beliefs</code> / <code>review</code></td><td>Everything Bigger believes now, as sentences, and the changes still to check.</td></tr>
 <tr><td><code>vocab</code> / <code>check-lesson &lt;file&gt;</code></td><td>Every word Bigger knows, and which words of a draft lesson it doesn't know yet.</td></tr>
 </table>
-<h3>7.3 Question sources</h3>
+<h2 id="a10"><span class="n">A.10</span>Question sources</h2>
 <p>Each subject names its sources in plain text. Bigger reads the text into <code>sources.json</code>, checks it, and says back any word it doesn't know.</p>
 <div class="two">
 <pre>Subject: word meanings.
@@ -200,7 +168,125 @@ Then ask me.</pre>
 }</pre></div>
 <p>Source kinds are <code>module</code> (code), <code>static</code>, <code>http</code> (the user's API) and <code>user</code>. They are asked in order. Every answer is a GUESS until the user confirms it, and only fact lines come back.</p>
 
-<h3>7.4 Browser and agent tools</h3>
+<h2 id="a11"><span class="n">A.11</span>Teaching a line</h2>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant B as Bigger
+  participant S as Question sources
+  participant UL as Understanding
+  U->>B: "A dog can walk."
+  B->>B: grammar reads the line
+  opt a new word
+    B->>S: meaning of "walk"?
+    S-->>B: meanings, one picked (GUESS)
+    B->>U: confirm the meaning?
+    U-->>B: right
+  end
+  B-->>U: says back: "A dog can walk." + what follows
+  B->>UL: lay out against qualities, form groups
+  UL->>UL: self-test, narrow on failure
+  UL->>U: new group "to check"
+  U-->>UL: Right, so it is used from now on
+</pre></div>
+
+<h2 id="a12"><span class="n">A.12</span>Open questions</h2>
+<ol>
+  <li>How should trust be ordered by source rather than by position, for example by date or by owner?</li>
+  <li>Should an action that explains a move ("The cows go to the field.") settle it without asking?</li>
+  <li>What is the right benchmark: an open question set within Bigger's vocabulary, against RAG with a strong retriever and the same LLM?</li>
+  <li>Which facts told in the chat should become a pack, and who confirms that?</li>
+</ol>
+
+<div class="partbar" id="part-b"><span>B. Use case: BRAG</span><p>Bigger on top of RAG: what it is, the flow, and the API to use it. Self-contained: no need to read Part A first.</p></div>
+<h2 id="b1"><span class="n">B.1</span>What BRAG is</h2>
+<p><b>BRAG</b> (Bigger RAG) is a taught layer on top of RAG. The same sentences go to two retrievers: RAG searches for sentences that look like the question; Bigger reads the sentences line by line into facts and finds the ones that answer it by logic, each with its source. An LLM is optional: it only words the answer and picks a card.</p>
+<ul class="g">
+  <li><b>RAG</b>: keyword search (BM25, the default) or embeddings (all-MiniLM-L6-v2 in the browser, cosine, top 3).</li>
+  <li><b>BRAG</b>: two lines that clash are both held and flagged, and Bigger asks which is right. Answers come with their facts and their "because".</li>
+  <li><b>Three replies per question</b>, in three chat windows: RAG + LLM, BRAG + LLM, and BRAG with no LLM (0 tokens, worded by the BRAG subject). The question box above asks all three; each window also has its own input. The LLM settings open from the Model chip in each LLM window. A thinking line replays the steps at reading speed (the real time is shown); clicking it opens every step, tagged Bigger, LLM, Search or Code.</li>
+  <li><b>Cards picked by ID.</b> No answerer writes values: it picks a card, row IDs and fields, and code fills the values from the table.</li>
+  <li><b>Two plain-English subjects</b> are used by every example: Everyday basics and the BRAG subject (Part C lists both). Editing a line shows what Bigger now understands and which answers change.</li>
+</ul>
+<h2 id="b2"><span class="n">B.2</span>Goals and non-goals</h2>
+<div class="two">
+  <div class="box"><h3 class="ok">Goals</h3><ul>
+    <li>Answers that can be checked by eye: every fact has a source line, and every derived fact has a because.</li>
+    <li>No made-up answers. Unknown words and missing facts become a question.</li>
+    <li>Fewer LLM calls. The LLM is used only when Bigger can't compose the answer.</li>
+    <li>Knowledge changes only by teaching in plain English, never by training.</li>
+    <li>Runs on small hardware. The demo runs entirely in a browser.</li>
+  </ul></div>
+  <div class="box"><h3 class="warn">Non-goals</h3><ul>
+    <li>Open-ended English. The target is the English of a non-native speaker in grade 10.</li>
+    <li>Replacing the LLM for writing, inventing or summarising.</li>
+    <li>Replacing search over large or technical text. Bigger falls back to RAG there.</li>
+    <li>Learning silently from use. Nothing is learned from questions or from the LLM.</li>
+  </ul></div>
+</div>
+
+<h2 id="b3"><span class="n">B.3</span>Terms</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Line</td><td>One plain-English sentence, the unit of teaching. "Summit has 6 sizes."</td></tr>
+<tr><td>Fact (told)</td><td>What a line told Bigger, said back as a sentence: <code>Summit has 6 sizes.</code></td></tr>
+<tr><td>Fact (follows)</td><td>What Bigger works out from told facts by its chains, with a because: <code>Summit is a coat (because Summit is a parka, and a parka is a kind of coat)</code>.</td></tr>
+<tr><td>Card</td><td>How an answer is shown: <code>entity</code>, <code>list</code> or <code>count</code>. An answerer picks the card, row IDs and fields; code fills the values from the table.</td></tr>
+<tr><td>Clash</td><td>A line that would drop a held fact, change its number, or flip can / can not.</td></tr>
+<tr><td>BRAG subject</td><td>Plain lines that word Bigger's direct answer, one for every example: "When I was not told, I say no." Editable on the page. It shows that Bigger is taught, not trained.</td></tr>
+<tr><td>Everyday basics</td><td>A subject of small lines, one idea each, read before the BRAG subject by every example. It teaches concepts, not lists: "n't means not." (after any word Bigger knows), "An apostrophe can be left out.", "A polite word asks for what comes after it.", "Why asks for my reasons.", "When a word is new to me, I answer without it and say so." Editing a line shows live feedback: what Bigger now understands, said back, and which answers change (the example's questions and every line asked this visit are checked). The engine reads "because" itself (step 31): "Why is Ana a nurse?" gets the told reason.</td></tr>
+<tr><td>Words Bigger knows</td><td>A collapsed section that lists every word Bigger holds, searchable and grouped by where it came from (this example's sentences, the chat, base lessons, school lessons, Everyday basics), with a word map: the top words first, click a word to open its links (a kind of, kinds, is in, can, can not, has, said as), ⊞ opens a branch, Expand all opens the map.</td></tr>
+<tr><td>Page story</td><td>The page builds up as it scrolls: the name with a rotating one-liner; 01 what Bigger is (Code, Subjects, Understanding); 02 RAG vs BRAG step by step, with numbers counted from this folder by <code>docs-src/gen-stats.mjs</code> into <code>stats.js</code> (lines of code, tokens per question as prompt characters ÷ 4, the audit scores); 03 set up (pick an LLM or none, pick a demo); 04 try it; 05 data, subjects and words; 06 docs. A floating menu jumps between sections. Mobile first: on phones the three chat windows swipe, with tabs above. Day/night follows the system, else day, and is remembered.</td></tr>
+</table>
+<h2 id="b4"><span class="n">B.4</span>Architecture</h2>
+<div class="diagram"><pre class="mermaid">
+flowchart LR
+  T[["Table"]] --> E["To English code"] --> P[["Sentences"]]
+  P --> S["RAG search: BM25, or embeddings<br/>(all-MiniLM-L6-v2, cosine, top 3)"]
+  P --> BR["Bigger reads line by line<br/>(every line read, clashes noticed)"]
+  BR --> F[("Facts with sources")]
+  SUBJ[["One BRAG subject"]] --> D
+  S --> L1["LLM: pick card, IDs, fields"]
+  F --> D["BRAG direct: answer + pick by code"]
+  F --> L2["LLM: pick card, IDs, fields"]
+  L1 --> FILL["Code fills values from the table by ID<br/>(unknown ID or field = error)"]
+  L2 --> FILL
+  D --> FILL
+</pre></div>
+<p class="cap">Three replies per question, run in parallel: RAG (+ LLM when chosen), BRAG + LLM, and BRAG direct (no LLM). An answerer never writes values: it returns <code>{answer, card, ids, fields}</code>, and <code>Cards.fill</code> reads the values from the table. Facts on both sides are tagged with the row IDs they name, by the same code. Three examples share one editable BRAG subject: product search, a company handbook, and an IT inventory; each answer key is computed from its table.</p>
+
+<h2 id="b5"><span class="n">B.5</span>A question, step by step</h2>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant R as RAG search
+  participant B as Bigger
+  participant L as LLM (optional)
+  participant C as Cards.fill
+  participant T as Table
+  U->>R: question (Ask)
+  U->>B: same question (Ask)
+  par RAG
+    R-->>R: BM25 or embeddings, top passages
+    R->>L: passages + question
+    L-->>C: pick: answer, card, ids, fields
+  and BRAG + LLM
+    B-->>B: facts by logic, each with source
+    B->>L: facts + question (same prompt template)
+    L-->>C: pick: answer, card, ids, fields
+  and BRAG direct
+    B-->>B: reasoning chain, worded by the BRAG subject
+    B->>C: pick by code (fields related to the answer)
+  end
+  C->>T: read values by row ID
+  T-->>C: values, or an error for an unknown ID or field
+  C-->>U: three replies with cards, scored right / wrong / missed
+</pre></div>
+<p class="cap">With no LLM chosen, the RAG side uses a sentence picker and BRAG + LLM does not run. Facts on both sides are tagged with the row IDs they name, by the same code. Clicking a field on a card highlights that cell in the table and its sentence.</p>
+<h2 id="b6"><span class="n">B.6</span>API and tools</h2>
+<h3>Page API (generated)</h3>
+<p>The demo's functions, documented in the code with JSDoc and generated into the <a href="api/">API reference</a>: <code>Bigger</code> (engine calls), <code>RagDemo</code> (search, reading, clash check, the two sides) and <code>LLM</code> (the answer step), <code>Sandbox</code> (runs user JS) and <code>BRAG</code> (the browser tools in 7.4).</p>
+<h3>Browser and agent tools</h3>
 <p><b>Tables in.</b> A visitor can upload an Excel (.xlsx, .xls, .ods) or CSV file. It is read in the browser (<code>Table</code>: a small CSV reader, and SheetJS for Excel, loaded from cdn.sheetjs.com the first time), first sheet, first row as header, up to 200 rows, into the JSON table. The To English function then comes from one of three places: written by hand, a starter written by code, or written by the LLM chosen under "Answer with" (WebLLM in the browser or the visitor's own API). LLM-written code is only shown in the editable box; it runs in the sandbox when the visitor presses Run.</p>
 <p>Every section of the demo can be driven by an agent in the browser, such as Claude in Chrome. <code>tools.js</code> holds one table of 32 tools and offers it three ways: registered with WebMCP (<code>navigator.modelContext</code>) when the browser has it, as async functions on <code>window.BRAG</code> (for example <code>await BRAG.ask({ question: "Where is Drizzle?" })</code>), and through the page itself, where every input has a label and a <code>data-testid</code>. Each tool takes one JSON object and returns plain JSON. User JS (To English, Transform) always runs in a sandboxed Worker with a 2 second limit. An API key set with <code>set_answer_with</code> stays in the page.</p>
 <table>
@@ -241,58 +327,7 @@ Then ask me.</pre>
 <p><b>Page addresses</b> (<code>data-testid</code>): <code>show-code</code>, <code>answer-step-toggle</code>, <code>answer-with</code>, <code>llm-mode</code>, <code>webllm-model</code>, <code>webllm-load</code>, <code>webllm-status</code>, <code>api-base-url</code>, <code>api-model</code>, <code>api-key</code>, <code>api-remember</code>, <code>panel-table</code>, <code>data-tab-table</code>, <code>data-tab-json</code>, <code>download-excel</code>, <code>upload-table</code>, <code>collapse-table</code>, <code>data-table</code>, <code>data-json</code>, <code>upload-status</code>, <code>panel-to-english</code>, <code>to-english-starter</code>, <code>to-english-write-llm</code>, <code>to-english-run</code>, <code>collapse-to-english</code>, <code>to-english-code</code>, <code>to-english-status</code>, <code>panel-paragraphs</code>, <code>tab-paragraphs</code>, <code>tab-facts</code>, <code>load-sample</code>, <code>reread</code>, <code>collapse-paragraphs</code>, <code>paragraphs</code>, <code>facts-count</code>, <code>facts-list</code>, <code>panel-answer</code>, <code>tab-subject</code>, <code>tab-transform</code>, <code>transform-on</code>, <code>collapse-answer</code>, <code>subject-text</code>, <code>subject-mode</code>, <code>subject-status</code>, <code>transform-code</code>, <code>splitter</code>, <code>score</code>, <code>chat</code>, <code>chat-input</code>, <code>chat-send</code>, <code>sample-pick</code>.</p>
 <p>Example prompts for Claude in Chrome: "Load the IT inventory example, run all its questions, and tell me which side got the most right." · "Add an asset named Pip, a phone in the office, to the table, turn it into English, then ask: Where is Pip?" · "Tell Bigger that Leo is in London, ask Is Leo in France?, then delete that fact again."</p>
 
-<h2 id="flows"><span class="n">8</span>Flows</h2>
-<h3>8.1 A question in BRAG</h3>
-<div class="diagram"><pre class="mermaid">
-sequenceDiagram
-  actor U as User
-  participant R as RAG search
-  participant B as Bigger
-  participant L as LLM (optional)
-  participant C as Cards.fill
-  participant T as Table
-  U->>R: question (Ask)
-  U->>B: same question (Ask)
-  par RAG
-    R-->>R: BM25 or embeddings, top passages
-    R->>L: passages + question
-    L-->>C: pick: answer, card, ids, fields
-  and BRAG + LLM
-    B-->>B: facts by logic, each with source
-    B->>L: facts + question (same prompt template)
-    L-->>C: pick: answer, card, ids, fields
-  and BRAG direct
-    B-->>B: reasoning chain, worded by the BRAG subject
-    B->>C: pick by code (fields related to the answer)
-  end
-  C->>T: read values by row ID
-  T-->>C: values, or an error for an unknown ID or field
-  C-->>U: three replies with cards, scored right / wrong / missed
-</pre></div>
-<p class="cap">With no LLM chosen, the RAG side uses a sentence picker and BRAG + LLM does not run. Facts on both sides are tagged with the row IDs they name, by the same code. Clicking a field on a card highlights that cell in the table and its sentence.</p>
-<h3>8.2 Teaching a line</h3>
-<div class="diagram"><pre class="mermaid">
-sequenceDiagram
-  actor U as User
-  participant B as Bigger
-  participant S as Question sources
-  participant UL as Understanding
-  U->>B: "A dog can walk."
-  B->>B: grammar reads the line
-  opt a new word
-    B->>S: meaning of "walk"?
-    S-->>B: meanings, one picked (GUESS)
-    B->>U: confirm the meaning?
-    U-->>B: right
-  end
-  B-->>U: says back: "A dog can walk." + what follows
-  B->>UL: lay out against qualities, form groups
-  UL->>UL: self-test, narrow on failure
-  UL->>U: new group "to check"
-  U-->>UL: Right, so it is used from now on
-</pre></div>
-
-<h2 id="trust"><span class="n">9</span>Accuracy and trust</h2>
+<h2 id="b7"><span class="n">B.7</span>Accuracy and trust</h2>
 <ul class="g">
   <li><b>Source on every fact.</b> A told fact points to the line that said it (paragraph number or chat). A derived fact carries its because.</li>
   <li><b>A clash is noticed, the user has the last word.</b> Two lines that disagree about a number or can / can not are both held and flagged; asked about it, Bigger asks which is right (BRAG subject). Order does not decide it. A chat correction replaces the clashing line, visibly, and can be deleted.</li>
@@ -305,7 +340,7 @@ sequenceDiagram
   <li><b>Taught, not trained.</b> One BRAG subject of plain lines words every direct answer. Change a line and the next answer changes.</li>
 </ul>
 
-<h2 id="limits"><span class="n">10</span>Limitations</h2>
+<h2 id="b8"><span class="n">B.8</span>Limitations</h2>
 <ul class="g">
   <li>By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can't read and shows them.</li>
   <li>A request is read by its first word (show, find, list, name), per the BRAG subject's listening lines. Other phrasings need a line added to the subject, or the Ask / Tell choice.</li>
@@ -314,13 +349,72 @@ sequenceDiagram
   <li>The three examples are small and written for the demo in the English Bigger reads. They are not a benchmark.</li>
 </ul>
 
-<h2 id="open"><span class="n">11</span>Open questions</h2>
-<ol>
-  <li>How should trust be ordered by source rather than by position, for example by date or by owner?</li>
-  <li>Should an action that explains a move ("The cows go to the field.") settle it without asking?</li>
-  <li>What is the right benchmark: an open question set within Bigger's vocabulary, against RAG with a strong retriever and the same LLM?</li>
-  <li>Which facts told in the chat should become a pack, and who confirms that?</li>
-</ol>
+
+<div class="partbar" id="part-c"><span>C. The BRAG examples</span><p>Three small tables, each read the same way by RAG and BRAG. Generated from examples.js by docs-src/gen-spec-examples.mjs, so it always matches the page.</p></div>
+<!--examples:start-->
+<h2 id="c0"><span class="n">C.0</span>The shared subjects</h2>
+<p>Every example uses the same two subjects. Only the table and its To English code change.</p>
+<h3>Everyday basics</h3>
+<pre># Everyday basics: small lines, one idea each. Bigger reads them before every question.
+# Short words
+n't means not.
+nt after is, are, was, were, do, does, did, has, have, could, would or should means not.
+Can't means can not.
+Won't means will not.
+'m means am.
+'re means are.
+'s after that, who, what, where or how means is.
+An apostrophe can be left out.
+# Polite asks
+A polite word asks for what comes after it.
+Please, can you, could you, would you, tell me, show me, do you know and I want to know are polite words.
+# Reasons
+Why asks for my reasons.
+Explain asks for my reasons.
+How come asks for my reasons.
+# New words
+When a word is new to me, I answer without it and say so.</pre>
+<h3>The BRAG subject</h3>
+<pre># The BRAG subject: how Bigger answers, the same for every example.
+# A table says all there is: what it does not say is not so.
+When I was not told, I say no.
+When nobody told me what someone is, I ask.
+When two lines clash, I ask which is right.
+When I was told a reason, I say it with because.
+When a place changes, I ask which is right.
+When a name does not fit, I ask if it is another one.
+Someone I was told about is not real.
+# How Bigger listens: which lines are questions, requests, or something to learn.
+A line that ends with a question mark is a question.
+A line that starts with what, who, where, which, how, is, are, can, does, do, did or has is a question.
+A line that starts with show, find, list or name is a request.
+Any other line is something to learn.
+When asked to find X, I ask: Where is X?
+When asked to show X, I ask: What is X?
+When asked to list X, I name every X.
+When asked to name X, I name every X.</pre>
+<h2 id="c-search"><span class="n">C.1</span>Product search</h2>
+<p>A shop catalog. kind_id links a product to its kind (Summit is a parka, a parka is a kind of coat); aisles sit in stores. Search finds rows with the same words; BRAG follows the links. "Drizzle Boot" is a look-alike for "Drizzle".</p>
+<table><tr><th>Table</th><td><code>catalog</code>, 12 rows</td></tr><tr><th>Columns</th><td><code>product_id</code>, <code>name</code>, <code>kind_id</code>, <code>aisle</code>, <code>store</code>, <code>sizes</code>, <code>pockets</code>, <code>price_usd</code></td></tr><tr><th>To English</th><td>22 lines of code turn the rows into sentences</td></tr></table>
+<h3>Try one</h3>
+<ul><li><b>Which coat has the most sizes?</b> Search over a kind: only coats count (Summit is a parka, a parka is a coat). Trail and Drizzle Boot have more sizes but are not coats.</li><li><b>What is in the loft?</b> A list of results, each one a card picked by ID.</li><li><b>Is Breeze in Mall?</b> Places inside places: Breeze is in the porch, the porch is in Outlet.</li><li><b>Where is Drizzle?</b> Look-alike names: "Drizzle Boot" is in the cellar, Drizzle is in the loft.</li></ul>
+<h3>Test questions (10), key computed from the table</h3>
+<ul class="qs"><li>Which coat has the most sizes? <span class="key">summit</span></li><li>What is in the loft? <span class="key">drizzle, summit</span></li><li>Is Breeze in Mall? <span class="key">no or not</span></li><li>Where is Drizzle? <span class="key">loft</span></li><li>Is Summit a coat? <span class="key">yes</span></li><li>Is Puddle a coat? <span class="key">no or not</span></li><li>Which jacket has the fewest sizes? <span class="key">breeze</span></li><li>Is Summit in Mall? <span class="key">yes</span></li><li>How many pockets are there? <span class="key">7</span></li><li>Where is Puddle? <span class="key">cellar</span></li></ul>
+<h2 id="c-handbook"><span class="n">C.2</span>Company handbook</h2>
+<p>A small company handbook as one table: roles (a manager is a kind of employee), offices, and people. The rules are written once, for a role; answers about a person need the role chain. The intern rule overrides the employee rule: the nearest one wins.</p>
+<table><tr><th>Table</th><td><code>handbook</code>, 11 rows</td></tr><tr><th>Columns</th><td><code>id</code>, <code>name</code>, <code>kind_id</code>, <code>can_buy</code>, <code>can_ride</code>, <code>office</code>, <code>holidays</code></td></tr><tr><th>To English</th><td>25 lines of code turn the rows into sentences</td></tr></table>
+<h3>Try one</h3>
+<ul><li><b>Can Leo buy?</b> The trap: "An employee can buy" looks like the answer, but Leo is an intern and "An intern can not buy." The nearest rule wins.</li><li><b>Can Mia buy?</b> Inherited through two roles: Mia is a manager, a manager is an employee, an employee can buy.</li><li><b>Is Leo in France?</b> Places inside places: Leo is in Paris, Paris is in France.</li><li><b>Who has the most holidays?</b> Compares a number across rows; one card with the field that decides it.</li></ul>
+<h3>Test questions (12), key computed from the table</h3>
+<ul class="qs"><li>Can Leo buy? <span class="key">no or not</span></li><li>Can Mia buy? <span class="key">yes</span></li><li>Is Leo in France? <span class="key">yes</span></li><li>Who has the most holidays? <span class="key">mia</span></li><li>Can Ada buy? <span class="key">no or not</span></li><li>Can Mia ride? <span class="key">yes</span></li><li>Is Mia a worker? <span class="key">yes</span></li><li>Is Ada an employee? <span class="key">no or not</span></li><li>Is Sam in France? <span class="key">no or not</span></li><li>How many holidays does Ada have? <span class="key">6</span></li><li>Who has the fewest holidays? <span class="key">leo</span></li><li>Can Sam ride? <span class="key">no or not</span></li></ul>
+<h2 id="c-assets"><span class="n">C.3</span>IT inventory</h2>
+<p>An IT inventory: categories, models and assets in one table; parent_id links each row to the row above it. Answers need deducing across rows (Orion -&gt; laptop -&gt; computer -&gt; machine), inheriting what a type can or can not do, and rooms inside buildings. "Atlas Backup" is a look-alike for "Atlas".</p>
+<table><tr><th>Table</th><td><code>inventory</code>, 13 rows</td></tr><tr><th>Columns</th><td><code>item_id</code>, <code>name</code>, <code>level</code>, <code>parent_id</code>, <code>room</code>, <code>building</code>, <code>can_move</code>, <code>status</code>, <code>ports</code></td></tr><tr><th>To English</th><td>23 lines of code turn the rows into sentences</td></tr></table>
+<h3>Try one</h3>
+<ul><li><b>Is Orion a machine?</b> Three joins through parent_id: Orion -&gt; laptop -&gt; computer -&gt; machine.</li><li><b>Can Atlas move?</b> "Can not" is inherited: servers can not move, so Atlas can not.</li><li><b>Is Atlas in Tower?</b> Rooms inside buildings, and a look-alike: Atlas Backup is in the Annex.</li><li><b>Which computer has the most ports?</b> Compares only computers: Vega has more ports but is a router.</li></ul>
+<h3>Test questions (12), key computed from the table</h3>
+<ul class="qs"><li>Is Orion a machine? <span class="key">yes</span></li><li>Can Atlas move? <span class="key">no or not</span></li><li>Is Atlas in Tower? <span class="key">yes</span></li><li>Which computer has the most ports? <span class="key">atlas</span></li><li>Can Orion move? <span class="key">yes</span></li><li>Is Nova a machine? <span class="key">no or not</span></li><li>Where is Atlas? <span class="key">lab</span></li><li>Is Nova in Tower? <span class="key">no or not</span></li><li>Is Vega a computer? <span class="key">no or not</span></li><li>Where is Lynx? <span class="key"><i>no</i></span></li><li>Can Nova move? <span class="key">yes</span></li><li>Which machine has the most ports? <span class="key">vega</span></li></ul>
+<!--examples:end-->
 </main>
 </div>
 <script src="vendor/mermaid.min.js"></script>
