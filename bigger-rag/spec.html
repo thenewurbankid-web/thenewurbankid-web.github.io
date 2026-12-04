@@ -353,7 +353,7 @@ sequenceDiagram
   <li>A place told twice is noticed as a move (engine step 30). The listen-and-answer lines ask which is right; "When a place changes, I keep the newest." keeps the newest instead.</li>
   <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no. Choose an LLM for a fair baseline.</li>
   <li>The three examples are small and written for the demo in the English Bigger reads. They are not a benchmark.</li>
-  <li><b>Known limits (engine steps 32 to 34 in this copy, Dec 4 2026).</b> "not" is read ("Zed is not at the park."). A line whose words Bigger can not all keep is left out and named instead of stored wrong: "no", every, some, most, a few, past tense, hearsay and belief ("Tom says ..."), numbers over 10. Still misread: definition lines ("X is when Y") and possessives ("Zed's cat is red."). Steps 37 to 40 (knowledge vs current thought, conditions, "or", definitions, "is to not", indirect questions) are approved in the engine and come with the next update. The demo's 34 of 34 is on data that does not use these shapes.</li>
+  <li><b>Known limits (engine steps 32 to 40 in this copy, Dec 4 2026).</b> "not" and "no" are read, and so are indirect questions ("Do you know where Leo is?"). A line whose words Bigger can not all keep is left out and named instead of stored wrong: definitions with unknown words ("To be unsure is to not be sure."), every, some, most, a few, past tense, hearsay and belief ("Tom says ..."), "or" lines, numbers over 10. Still misread: possessives ("Zed's cat is red." is kept as "Zed has cat#zed."). Loading an example takes about 15 seconds in the browser with this engine (about 8 with steps 32 to 34). The demo's 34 of 34 is on data that does not use these shapes.</li>
 </ul>
 
 
