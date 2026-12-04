@@ -259,9 +259,27 @@
     const told = r.facts.find((f) => f.source?.line && f.s.toLowerCase().replace(/\.$/, '') === String(r.because).toLowerCase());
     if (told) return { so: told.source.line, because: `I was told "${told.source.line}"${told.source.para ? ` (sentence ${told.source.para})` : ''}` };
     return { so: null, because: names(r.because) }; }
+  /* the web dictionary (off by default): a word new to Bigger is looked up, and the entry becomes ONE line, "<word> means <words it knows>.",
+     kept apart from the basics and marked unconfirmed until the visitor accepts it. Remove it and Bigger is exactly as before. */
+  let webLines = (() => { try { return JSON.parse(localStorage.getItem('bigger-web-words') ?? '[]'); } catch { return []; } })();
+  const saveWeb = () => { try { localStorage.setItem('bigger-web-words', JSON.stringify(webLines)); } catch { /* private mode */ } };
+  const webText = () => webLines.map((x) => x.line).join('\n');
+  async function learnFromWeb(line) { if (!sug || !window.Dict) return []; const notes = [];
+    const fresh = [...new Set(sug.unknown(line).map((u) => u.word.toLowerCase()))].filter((w) => !caseOf.has(w) && !webLines.some((x) => x.word === w)).slice(0, 3);
+    for (const w of fresh) { const r = await window.Dict.lookup(w, (x) => knownWords.has(x)); notes.push(r);
+      if (r.line) webLines.push({ word: r.word, line: r.line, source: r.source, url: r.url, definition: r.definition, ok: false, at: new Date().toISOString().slice(0, 10) }); }
+    if (notes.some((n) => n.line)) { saveWeb(); readSubject(); buildSuggester(); renderWeb(); }
+    return notes; }
+  function renderWeb() { const box = $('weblearned'); if (!box) return; box.replaceChildren(); if (!webLines.length) { box.hidden = true; return; } box.hidden = false;
+    box.append(el('div', 'wlh', `Learned from the web (${webLines.length}). Unconfirmed lines are used, and marked, until you accept them.`));
+    for (const x of webLines) { const row = el('div', `wlr${x.ok ? ' ok' : ''}`); row.dataset.testid = 'web-word'; row.append(el('code', null, x.line), el('span', 'src', `${x.ok ? 'accepted' : 'unconfirmed'} · from ${x.source}`));
+      if (x.definition) row.title = `${x.source}: ${x.definition}`;
+      if (!x.ok) { const a = el('button', 'btn sm', 'Accept'); a.dataset.testid = 'web-accept'; a.onclick = () => { x.ok = true; saveWeb(); renderWeb(); }; row.append(a); }
+      const rm = el('button', 'btn sm ghost', 'Remove'); rm.dataset.testid = 'web-remove'; rm.onclick = () => { webLines = webLines.filter((y) => y !== x); saveWeb(); readSubject(); buildSuggester(); renderWeb(); }; row.append(rm); box.append(row); } }
   async function turn(line, mood = 'question', sides = ['rag', 'brag', 'dir']) {
     line = line.trim(); if (!line || !kb) return; asked.add(line); const c0 = usableCfg(); const cfg = c0?.skip ? null : c0;
     /* how the line was heard, by the subject's listening lines: one question per line, "explain it" asks for the reasons */
+    const webNotes = $('webon')?.checked ? await learnFromWeb(line) : [];
     const h = hearLine(line, mood); let q = h.q; mood = h.mood; lastAsked = q;
     const on = (id) => sides.includes(id) && laneBody(id);
     const scrollLane = (id) => { const b = laneBody(id); if (b) b.scrollTop = b.scrollHeight; };
@@ -311,6 +329,7 @@
     /* the thinking line, high level (owner Dec 4): 3 or 4 plain sentences of what Bigger is doing, built from this turn's data.
        Every detail (each fact, the chain, the subject lines) goes quietly into the chain that opens on click. */
     const bragSteps = async (c) => { const say = async (text, who = 'bigger') => { c.step(text, who); await pause(pace()); }; const note = (text, who = 'bigger') => c.step(text, who, true);
+      for (const n of webNotes) { await say(`Looking up "${n.word}" on the web.`, 'search'); note(n.line ? `Learned from ${n.source}: ${n.line} Unconfirmed until you accept it.` : `No meaning made of words I know (tried ${n.tried.join(', ')}).`, 'search'); }
       await say('Understanding the question.');
       if (h.heard) note(`I heard: ${h.heard}`); if (heard) note(`A request (${heard.because}).${heard.asked ? ` I ask: ${heard.asked}` : ''}`);
       if (skipped.length) note(`I was not taught ${skipped.map((x) => `"${x}"`).join(', ')}, so I read the question without it.`);
@@ -358,7 +377,7 @@
   /* the exact prompt one side sent, for the proof */
   const promptBox = (llm) => { const d = el('div', 'sent'); d.append(el('div', 'tag', `Exact prompt sent, mode "${llm.mode}" (the same template for RAG and BRAG)`)); d.append(el('pre', null, `SYSTEM: ${llm.sent.system}\n\nUSER: ${llm.sent.user}`)); return d; };
   const tokLine = (r, est) => r && !r.error ? `${r.inTok ?? '?'} in + ${r.outTok ?? '?'} out tokens` : est ? `~${est} tokens an LLM would read` : '0 LLM tokens';
-  const ms = (v) => ({ time: v < 1 ? `${v.toFixed(2)} ms` : v < 1000 ? `${v.toFixed(1)} ms` : `${(v / 1000).toFixed(2)} s` });
+  const ms = (v) => ({ time: v < 0.1 ? 'under 0.1 ms' : v < 1 ? `${v.toFixed(2)} ms` : v < 1000 ? `${v.toFixed(1)} ms` : `${(v / 1000).toFixed(2)} s` });
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   function tally(s, g, tokens, clashes, took) { s.ms += took; s.asked++; s.tokens += tokens; s.clashes += clashes; if (g) { s.graded++; s[g === 'asks' ? 'missed' : g]++; } }
 
@@ -496,9 +515,9 @@
     const thead = el('thead'); thead.append(h); t.append(thead); const tb = el('tbody');
     for (const { r, i } of view) { const tr = el('tr'); tr.append(el('td', 'rn', String(i + 1)));
       cols.forEach((c, k) => { const v = r[c]; const ty = types[k];
-        if (v == null || v === '') { tr.append(el('td', 'null', 'null')); return; }
+        if (v == null || v === '') { tr.append(el('td', ty === 'number' ? 'null ncell' : 'null', 'null')); return; }
         if (ty === 'enum') { const td = el('td'); td.append(el('span', 'pill', String(v))); tr.append(td); return; }
-        tr.append(el('td', ty === 'pk' ? 'id' : ty === 'fk' ? 'fk' : ty === 'number' ? 'num' : ty === 'date' ? 'date' : null, ty === 'number' ? Number(v).toLocaleString('en-US') : String(v))); });
+        tr.append(el('td', ty === 'pk' ? 'id' : ty === 'fk' ? 'fk' : ty === 'number' ? 'ncell' : ty === 'date' ? 'date' : null, ty === 'number' ? Number(v).toLocaleString('en-US') : String(v))); });
       tr.dataset.row = String(i); [...tr.children].slice(1).forEach((td, k) => { td.dataset.col = cols[k]; }); tb.append(tr); }
     t.append(tb); $('datatable').replaceChildren(t); $('datafoot').textContent = `${rows.length} rows · ${cols.length} columns`;
   }
@@ -570,7 +589,7 @@
     return { used, unread: text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !used.has(l) && !/^when unsure, i /i.test(l)) }; };
   /* Everyday basics come first, then the BRAG subject: one text to every reader */
   function readSubject() { const bu = linesRead($('basics').value).unread; $('basicsmsg').textContent = `${$('basics').value.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length - bu.length} lines read.${bu.length ? ` Not read: ${bu.map((l) => `"${l}"`).join(', ')}` : ''}`;
-    const text = `${$('basics').value}\n${$('subj').value}`; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
+    const text = `${$('basics').value}\n${webText()}\n${$('subj').value}`; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
     const used = new Set([...more.used, ...policies.rules.map((x) => x.line), ...hearing.rules.map((x) => x.line), hearing.otherwise?.line, ...Object.values(hearing.requests).map((x) => x.line)].filter(Boolean).map((l) => l.trim()));
     const unread = $('subj').value.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !used.has(l) && !/^when unsure, i /i.test(l));
     const nReq = Object.keys(hearing.requests).length;
@@ -617,6 +636,7 @@
     return a.applied?.length ? { said: a.said ?? '', asks: a.asks ?? [], guesses: a.guesses ?? [], applied: [...new Set(a.applied)] } : null; }
   $('basics').value = window.BASICS_SUBJECT ?? ''; $('basics').addEventListener('input', () => { readSubject(); if (kb) { buildSuggester(); renderWords(); } });
   $('basicsreset').onclick = () => { $('basics').value = window.BASICS_SUBJECT ?? ''; readSubject(); if (kb) buildSuggester(); };
+  renderWeb();
   /* teach the basics with your AI: it only writes lines; Bigger reads each one; you accept the ones it can read */
   const BASICS_AI = 'You write lines for a small reader called Bigger. Reply with lines only, one per line, no numbering, no other text. Teach the idea, not examples: one short line per idea. Use only these shapes:\n<word> means <words>.\n<ending like n\'t or \'s> means <words>.\n<words>, <words> and <words> are polite words.\n<word> asks for my reasons.\nWrite at most 4 lines, in simple English.';
   $('basicsform').onsubmit = async (e) => { e.preventDefault(); const want = $('basicsask').value.trim(); const box = $('basicssug'); if (!want) return; const cfg = llmCfg();
@@ -635,10 +655,11 @@
   $('subjmode').onchange = () => { const line = $('subjmode').value === 'ask' ? 'When unsure, I ask.' : 'When unsure, I just understand.'; const t = $('subj').value.split('\n').filter((l) => !/^\s*when unsure, i /i.test(l)); $('subj').value = [...t, line].join('\n'); readSubject(); };
 
   $('ragsearch').onchange = () => setRagSearch($('ragsearch').value);
-  $('advanced').onchange = () => document.body.classList.toggle('adv', $('advanced').checked);
+  document.body.classList.add('adv'); // the code is always shown (owner Dec 4)
   /* panels: tabs and collapse */
   const tabs2 = (a, b, boxA, boxB, after) => { const go = (second) => { $(a).classList.toggle('on', !second); $(b).classList.toggle('on', second); $(boxA).hidden = second; $(boxB).hidden = !second; after?.(second); }; $(a).onclick = () => go(false); $(b).onclick = () => go(true); return go; };
-  const showFacts = tabs2('tabpara', 'tabfacts', 'docs', 'factsbox'); const showTx = tabs2('tabsubj', 'tabtx', 'subjbox', 'txbox', (tx) => { $('txonrow').hidden = !tx; });
+  /* data section: one column, every panel always shown (owner Dec 4): table, its code, sentences, facts, output code */
+  const showFacts = (f) => $(f ? 'p-facts' : 'p-para').scrollIntoView({ behavior: 'smooth', block: 'start' });
   for (const p of document.querySelectorAll('.panel')) { const b = p.querySelector('.min'); if (!b) continue; b.onclick = () => { p.classList.toggle('min'); b.textContent = p.classList.contains('min') ? '+' : '–'; b.setAttribute('aria-expanded', String(!p.classList.contains('min'))); }; }
 
   /* phone-style autocomplete (no LLM): next words from the taught lines (sentences, chat, school lessons), half-typed words

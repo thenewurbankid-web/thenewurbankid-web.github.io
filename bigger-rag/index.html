@@ -183,7 +183,7 @@ main { min-width: 0; border-left: 1px solid var(--line); }
 .dgrid td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .dgrid tr:nth-child(even) td { background: var(--rowalt); } .dgrid tr:hover td { background: var(--rowhov); }
 .dgrid td.rn, .dgrid th.rn { color: var(--dim); text-align: right; width: 1%; font-family: var(--mono); }
-.dgrid td.num { text-align: right; font-family: var(--mono); } .dgrid td.id { font-family: var(--mono); color: var(--warn); } .dgrid td.fk { font-family: var(--mono); color: var(--accent); }
+.dgrid td.ncell { text-align: right; font-family: var(--mono); } .dgrid td.id { font-family: var(--mono); color: var(--warn); } .dgrid td.fk { font-family: var(--mono); color: var(--accent); }
 .dgrid td.date { font-family: var(--mono); color: var(--muted); } .dgrid td.null { color: var(--dim); font-style: italic; }
 .dgrid .pill { border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 11px; color: var(--muted); }
 .cfacts { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; max-height: 150px; overflow: auto; }
@@ -270,6 +270,7 @@ header { position: sticky; top: 0; z-index: 10; }
 .hero .flow { align-items: flex-start; } .hero .strip { max-width: 860px; }
 .work { display: flex !important; flex-direction: column; gap: 18px; padding: 0 !important; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+#work .panel { height: auto; } #p-para #docs { min-height: 260px; } #factsbox .facts { max-height: 380px; overflow: auto; } #txbox #txcode, #p-code #tocode { min-height: 200px; } #subjbox #subj { min-height: 240px; }
 .panel { height: auto !important; } #p-table .pb { overflow: visible; } #p-table .dgrid { max-height: 420px; }
 #p-para .pb, #p-tx .pb { min-height: 380px; } #docs, #subj, #tocode { min-height: 320px; } #p-code { min-height: 420px; }
 body:not(.adv) #p-code { display: none !important; }
@@ -404,7 +405,7 @@ header .extabs { display: none; } #s-data .advt { display: inline-flex; margin-t
 .shd { text-align: center; } .shd p { margin-left: auto !important; margin-right: auto !important; } .try, .tryh { text-align: left; } #tryrow > .lead { text-align: center; max-width: 820px; margin: 0 auto 10px; }
 /* ---- polish pass (owner Dec 4: calm, aligned, symmetric): one spacing scale 4/8/12/16/24/32, one radius 12, quiet borders ---- */
 :root { --r: 12px; --line-soft: color-mix(in srgb, var(--line) 60%, transparent); }
-header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
+header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0 0 8px; color: var(--dim); font-weight: 400; }
 .beat, .vc, .choice, .score .side, .try .ex, .composer, .nest .nb { border-radius: var(--r); }
 .beat, .vc, .try .ex, .score .side { border-color: var(--line-soft); }
 .vc.b { border-color: color-mix(in srgb, var(--bline) 70%, transparent); }
@@ -420,13 +421,15 @@ header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
 .pchips { display: grid; grid-template-columns: 1fr 1fr; } .pchips span { text-align: center; }
 .mright .nest .nb .nb .nb { flex: 1; }
 @media (max-width: 760px) { .score { grid-auto-flow: row; } .runbar .btn.big { width: 100%; } .runbar .rp { text-align: center; } }
+.webon { display: block; margin-top: 8px; font-size: 12.5px; color: var(--muted); } .webon input { margin-right: 6px; vertical-align: -1px; }
+.weblearned { margin: 10px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--r); background: var(--panel); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.weblearned .wlh { color: var(--muted); } .wlr { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .wlr code { font-family: var(--mono); } .wlr .src { color: var(--warn); font-size: 12px; flex: 1; } .wlr.ok .src { color: var(--good); }
 </style>
 </head>
 <body>
 <header>
-  <h1><span class="b">b1663r</span><span class="vs">Bigger</span></h1>
+  <h1><span class="b">b1663r</span><span class="hsubname">Bigger</span></h1>
   <div class="extabs" id="extabs" role="tablist" aria-label="Example" data-testid="examples"></div>
-  <label class="check help advt"><input type="checkbox" id="advanced" data-testid="show-code"> Show the code</label>
   <div id="llmpop" hidden><span id="llmsum" hidden>No LLM</span>
     <div class="popbody" id="llmbody" data-testid="llm-settings">
       <div class="cfgh"><b>LLM settings</b><span class="help">Both LLM windows use the same model and mode, so the comparison is fair.</span><button class="btn sm" id="llmclose" type="button" data-testid="llm-settings-close">Close</button></div>
@@ -484,34 +487,57 @@ header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
     <div class="shd"><span class="sk">02 / Teach it</span><h2>Plain lines in, facts out</h2>
       <p>Bigger learns from subjects: plain lines you can read and edit. Here: a small table turned into sentences, Everyday basics, and the subject that says how it listens and answers. See every word it knows, and how they link.</p></div>
     <div class="work" id="work">
-    <section class="panel" id="p-table" data-testid="panel-table">
-      <div class="ph"><h2><span class="num">1</span>Table <small id="tname">inventory</small></h2><span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Grid</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span>
+    <section class="panel reveal" id="p-table" data-testid="panel-table">
+      <div class="ph"><h2><span class="num">1</span>Your table <small id="tname">inventory</small></h2><span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Grid</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span>
         <button class="btn ghost sm" id="download" data-testid="download-excel">Download .xlsx</button><label class="btn ghost sm" for="upload">Upload Excel or CSV</label><input type="file" id="upload" class="vh" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" aria-label="Upload an Excel or CSV file" data-testid="upload-table"><button class="min" aria-label="Collapse table" data-testid="collapse-table">–</button></div>
-      <p class="cap">Your data. Download it as Excel, change it, upload it back.</p>
+      <p class="cap">Where it starts: your own rows. Download it as Excel, change it, upload it back; every step below follows.</p>
       <div class="pb">
         <div id="datatable" data-testid="data-table" class="dgrid"></div>
         <textarea id="datajson" aria-label="Data as JSON" spellcheck="false" hidden data-testid="data-json" class="code"></textarea>
         <div class="pf"><span id="datafoot"></span><span class="help" id="upmsg" data-testid="upload-status" aria-live="polite">Files are read in your browser. Nothing is uploaded.</span></div>
       </div>
     </section>
-      <div class="row2">
-    <section class="panel" id="p-para" data-testid="panel-paragraphs">
-      <div class="ph"><span class="tabs"><span class="num">3</span><button class="tab on" id="tabpara" data-testid="tab-paragraphs">Sentences <small id="doccount"></small></button><button class="tab" id="tabfacts" data-testid="tab-facts">Bigger's facts <small id="factn"></small></button></span><span class="sp"></span>
+    <section class="panel reveal" id="p-code" data-testid="panel-to-english">
+      <div class="ph"><h2><span class="num">2</span>Turn rows into sentences <small>JS</small></h2><button class="btn ghost sm adv-only" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm adv-only" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>
+      <p class="cap">A few lines of plain code write each row as short English sentences. Both RAG and Bigger read the same sentences, so the comparison is fair.</p>
+      <div class="pb">
+        <textarea id="tocode" aria-label="Table to English JavaScript function" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
+        <div class="pf"><span class="help" id="tomsg" data-testid="to-english-status" aria-live="polite">Static code does the labour: it turns rows into the paragraphs. Write it, start from code, or let the LLM write it. It runs sandboxed when you press Run.</span></div>
+      </div>
+    </section>
+    <section class="panel reveal" id="p-para" data-testid="panel-paragraphs">
+      <div class="ph"><h2><span class="num">3</span>The sentences <small id="doccount"></small></h2><span class="sp"></span>
         <button class="btn ghost sm adv-only" id="sample" data-testid="load-sample">Reset example</button><button class="btn sm" id="use" data-testid="reread">Re-read</button><button class="min" aria-label="Collapse paragraphs" data-testid="collapse-paragraphs">–</button></div>
-      <p class="cap">RAG searches these sentences. Bigger reads them into facts.</p>
+      <p class="cap">The text both read. RAG searches it for sentences that look like the question; Bigger reads it line by line. You can edit it here.</p>
       <div class="pb">
         <div class="sugg" id="sugdocs" data-testid="suggest-paragraphs" aria-label="Suggested next words"></div>
         <textarea id="docs" aria-label="Sentences" data-testid="paragraphs" spellcheck="false"></textarea>
         <div class="unk" id="unkdocs" data-testid="unknown-words-paragraphs" aria-live="polite"></div>
-        <div id="factsbox" hidden>
+      </div>
+    </section>
+    <section class="panel reveal" id="p-facts" data-testid="panel-facts">
+      <div class="ph"><h2><span class="num">4</span>What Bigger reads as facts <small id="factn"></small></h2><span class="sp"></span><button class="min" aria-label="Collapse facts" data-testid="collapse-facts">–</button></div>
+      <p class="cap">Every line Bigger understood, with the sentence it came from. Lines it could not read are named, and clashing lines are flagged, never guessed.</p>
+      <div class="pb">
+        <div id="factsbox">
           <p class="help">Read-only. RAG searches the paragraphs as they are; Bigger reads them line by line; two lines that clash are both held and flagged, and Bigger asks which is right. A fact told in the chat replaces a clashing one and can be deleted. <span id="factcount" data-testid="facts-count"></span></p>
           <div class="legend"><span>✓ learned</span><span class="c">⚠ clash: both held, Bigger asks</span><span class="n">✗ could not read</span><span class="d">· already knew</span></div>
           <ul class="facts" id="reportlist" data-testid="facts-list"></ul>
         </div>
       </div>
     </section>
-    <section class="panel" id="p-tx" data-testid="panel-answer">
-      <div class="ph"><span class="tabs"><span class="num">4</span><button class="tab on" id="tabsubj" data-testid="tab-subject">BRAG subject</button><button class="tab adv-only" id="tabtx" data-testid="tab-transform">Transform JS</button></span><span class="sp"></span><label class="check help adv-only" id="txonrow" hidden><input type="checkbox" id="txon" data-testid="transform-on"> on each answer</label><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
+    <section class="panel reveal" id="p-gen" data-testid="panel-transform">
+      <div class="ph"><h2><span class="num">5</span>Build the answer <small>JS, optional</small></h2><span class="sp"></span><label class="check help adv-only" id="txonrow"><input type="checkbox" id="txon" data-testid="transform-on"> on each answer</label><button class="min" aria-label="Collapse transform code" data-testid="collapse-transform">–</button></div>
+      <p class="cap">Shape each answer into what your app needs, for example JSON with the answer and its sources. Runs sandboxed in your browser.</p>
+      <div class="pb">
+        <div id="txbox" class="fill">
+          <textarea id="txcode" aria-label="Transform BRAG result JavaScript function" spellcheck="false" class="code" data-testid="transform-code"></textarea>
+          <div class="pf"><span class="help">Runs on every BRAG answer, sandboxed in your browser. Its output shows under the answer.</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="panel reveal" id="p-tx" data-testid="panel-answer">
+      <div class="ph"><h2>BRAG subject <small>how Bigger listens and answers</small></h2><span class="sp"></span><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
       <p class="cap">One subject for every example: plain lines that say how Bigger answers. Bigger is taught, not trained. Edit a line and ask again.</p>
       <div class="pb">
         <div id="subjbox" class="fill">
@@ -519,14 +545,9 @@ header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
           <div class="pf"><label class="help adv-only">When unsure <select id="subjmode" data-testid="subject-mode" aria-label="When unsure"><option value="ask">ask me</option><option value="understand">just understand (keep all readings)</option></select></label><span class="help" id="subjmsg" data-testid="subject-status" aria-live="polite"></span></div>
           <div class="diffbox" id="subjdiff" data-testid="subject-feedback" aria-live="polite"></div>
         </div>
-        <div id="txbox" class="fill" hidden>
-          <textarea id="txcode" aria-label="Transform BRAG result JavaScript function" spellcheck="false" class="code" data-testid="transform-code"></textarea>
-          <div class="pf"><span class="help">Runs on every BRAG answer, sandboxed in your browser. Its output shows under the answer.</span></div>
-        </div>
       </div>
     </section>
-      </div>
-    <section class="panel" id="p-basics" data-testid="panel-basics">
+    <section class="panel reveal" id="p-basics" data-testid="panel-basics">
       <div class="ph"><h2>Everyday basics <small>a subject every example uses: short words, polite wrappers, "why"</small></h2><button class="btn sm" id="basicsreset" data-testid="basics-reset" title="Put back the lines the demo started with">Reset</button><button class="min" aria-expanded="true" title="Collapse">–</button></div>
       <p class="cap">Plain lines Bigger reads before every question: "Cant means can not.", "When asked tell me X, I hear X.", "When asked why X, I give my reasons." Edit them by hand, or ask your AI to suggest lines. Bigger checks every line and names any it can't read.</p>
       <div class="pb">
@@ -542,21 +563,14 @@ header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
         <div class="diffbox" id="basicsdiff" data-testid="basics-feedback" aria-live="polite"></div>
       </div>
     </section>
-    <section class="panel" id="p-words" data-testid="panel-words">
+    <section class="panel reveal" id="p-words" data-testid="panel-words">
+      <div id="weblearned" class="weblearned" data-testid="web-learned" hidden></div>
       <details id="wordsd"><summary class="ph"><h2>Words Bigger knows <small id="wordcount" data-testid="word-count"></small></h2></summary>
         <div class="words2">
           <div class="wl"><input id="wordq" data-testid="word-search" placeholder="Search a word" aria-label="Search the words Bigger knows"><div id="wordlist" data-testid="word-list"></div></div>
           <div class="wm"><div class="wmh"><b>Word map</b><span class="help">Click a word to open its links. ⊞ opens a whole branch.</span><span class="sp"></span><button class="btn sm" id="mapall" data-testid="map-expand-all">Expand all</button><button class="btn sm" id="mapnone" data-testid="map-collapse-all">Collapse all</button></div><div id="wordmap" data-testid="word-map"></div></div>
         </div>
       </details>
-    </section>
-    <section class="panel" id="p-code" data-testid="panel-to-english">
-      <div class="ph"><h2><span class="num">2</span>Table → sentences <small>JS</small></h2><button class="btn ghost sm adv-only" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm adv-only" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>
-      <p class="cap">Simple JS turns each row into short sentences.</p>
-      <div class="pb">
-        <textarea id="tocode" aria-label="Table to English JavaScript function" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
-        <div class="pf"><span class="help" id="tomsg" data-testid="to-english-status" aria-live="polite">Static code does the labour: it turns rows into the paragraphs. Write it, start from code, or let the LLM write it. It runs sandboxed when you press Run.</span></div>
-      </div>
     </section>
     </div>
   </section>
@@ -585,6 +599,7 @@ header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
       <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
       <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><select id="pace" hidden aria-label="Thinking line speed" data-testid="think-pace" title="How fast the thinking line replays Bigger's steps. Display only: the real time is shown when done."><option value="750">Think: reading speed</option><option value="250">Think: fast</option><option value="0">Think: instant</option></select><textarea id="q" rows="3" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact. Enter sends; Shift+Enter is a new line." aria-label="Question"></textarea><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
       <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
+      <label class="webon help"><input type="checkbox" id="webon" data-testid="use-web"> Use the web. When a word is new, Bigger looks it up in a free dictionary (dictionaryapi.dev, then Wiktionary) and learns one line from it, marked unconfirmed until you accept it.</label>
       <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
     </div>
     <div class="lanes" id="chat" data-testid="chat" aria-live="polite"></div>
@@ -604,6 +619,7 @@ header h1 { white-space: nowrap; } header h1 .vs { margin: 0 0 0 8px; }
 <script src="emb.js"></script>
 <script src="stats.js"></script>
 <script src="app.js"></script>
+<script src="dict.js"></script>
 <script src="tools.js"></script>
 </body>
 </html>
