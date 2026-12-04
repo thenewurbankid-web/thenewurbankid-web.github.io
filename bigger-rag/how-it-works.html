@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Bigger works inside RAG</title>
+<meta name="description" content="High-level design of RAG + Bigger: where Bigger sits in a RAG pipeline, what each part does, what is trusted, and the trade-offs.">
+<style>
+:root { --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --line: #3c3c3c; --text: #d4d4d4; --muted: #a0a0a0; --dim: #808080; --accent: #3794ff; --good: #4ec9b0; --warn: #d7ba7d; --bad: #f48771; --bigger: #c586c0; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; }
+header h1 .b { color: var(--bigger); }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+main { max-width: 900px; margin: 0 auto; padding: 32px 24px 80px; }
+h2 { font-size: 20px; margin: 44px 0 10px; font-weight: 600; }
+h3 { font-size: 15px; margin: 22px 0 6px; font-weight: 600; }
+p, li { color: var(--text); } .muted { color: var(--muted); }
+.lead { font-size: 17px; color: var(--muted); margin-top: 0; }
+.lead b { color: var(--text); font-weight: 600; }
+figure { margin: 22px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; overflow-x: auto; }
+figcaption { color: var(--dim); font-size: 12.5px; margin-top: 8px; }
+svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .5px; }
+td:first-child { white-space: nowrap; font-weight: 600; }
+.tag { display: inline-block; font-size: 11.5px; border: 1px solid currentColor; border-radius: 999px; padding: 0 8px; margin-left: 4px; }
+.t-trust { color: var(--good); } .t-check { color: var(--warn); } .t-free { color: var(--muted); }
+code { font-family: var(--mono); font-size: 13px; background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+ol.steps { counter-reset: s; list-style: none; padding: 0; }
+ol.steps > li { counter-increment: s; position: relative; padding: 0 0 14px 44px; }
+ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 28px; height: 28px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); text-align: center; line-height: 27px; font-size: 13px; color: var(--muted); }
+ol.steps b { font-weight: 600; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.box h3 { margin-top: 0; }
+.box.pro { border-left: 3px solid var(--good); } .box.con { border-left: 3px solid var(--warn); }
+.box ul { margin: 0; padding-left: 18px; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><h1>How <span class="b">Bigger</span> works inside RAG</h1><a href="bigger.html">What is Bigger</a>&nbsp;&nbsp;<a href="./">The demo</a></header>
+<main>
+<p class="lead"><b>Bigger doesn't replace RAG. It sits in front of it.</b> RAG is good at finding text. It isn't good at knowing which text is true, and it sends every question to an LLM. Bigger is a small engine that only knows what it has read in plain English. It answers exactly when it knows, makes the search better when it doesn't, and keeps clashing text away from the LLM.</p>
+
+<h2>The flow of one question</h2>
+<figure>
+<svg viewBox="0 0 860 470" width="100%" role="img" aria-label="Flow: question goes to Bigger. If Bigger knows, it answers with no LLM. If not, Bigger widens the query, search finds passages, Bigger drops clashing passages, unknown words are checked, then the LLM writes the answer from the kept passages, or Bigger says it doesn't know.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker>
+  </defs>
+  <style>
+    .n rect { fill: #2d2d30; stroke: #3c3c3c; rx: 8; } .n text { fill: #d4d4d4; font-size: 13px; text-anchor: middle; } .n .s { fill: #a0a0a0; font-size: 11px; }
+    .bg rect { stroke: #c586c0; } .end rect { fill: #1e1e1e; } .ok rect { stroke: #4ec9b0; } .llm rect { stroke: #3794ff; }
+    .e { stroke: #808080; stroke-width: 1.5; fill: none; marker-end: url(#a); } .lbl { fill: #a0a0a0; font-size: 11.5px; }
+  </style>
+  <!-- row 1 -->
+  <g class="n"><rect x="20" y="30" width="140" height="52"/><text x="90" y="52">Question</text><text class="s" x="90" y="70">from the chat</text></g>
+  <g class="n bg"><rect x="210" y="30" width="170" height="52"/><text x="295" y="52">1. Bigger asks its facts</text><text class="s" x="295" y="70">no LLM, about 1 ms</text></g>
+  <g class="n ok end"><rect x="660" y="30" width="180" height="52"/><text x="750" y="52">Answer</text><text class="s" x="750" y="70">with its because-chain</text></g>
+  <path class="e" d="M160,56 H205"/>
+  <path class="e" d="M380,56 H655"/><text class="lbl" x="420" y="48">knows it (clear)</text><text class="lbl" x="420" y="74">0 LLM tokens</text>
+  <!-- down -->
+  <path class="e" d="M295,82 V125"/><text class="lbl" x="303" y="110">doesn't know yet</text>
+  <!-- row 2 -->
+  <g class="n bg"><rect x="210" y="130" width="170" height="52"/><text x="295" y="152">2. Widen the query</text><text class="s" x="295" y="170">with Bigger's groups</text></g>
+  <g class="n"><rect x="440" y="130" width="170" height="52"/><text x="525" y="152">3. Search</text><text class="s" x="525" y="170">BM25 over the paragraphs</text></g>
+  <path class="e" d="M380,156 H435"/>
+  <path class="e" d="M525,182 V225"/>
+  <!-- row 3 -->
+  <g class="n bg"><rect x="440" y="230" width="170" height="52"/><text x="525" y="252">4. Clash check</text><text class="s" x="525" y="270">drop passages that clash</text></g>
+  <g class="n bg"><rect x="210" y="230" width="170" height="52"/><text x="295" y="252">5. Unknown words?</text><text class="s" x="295" y="270">must appear in kept text</text></g>
+  <path class="e" d="M440,256 H385"/>
+  <!-- row 4 -->
+  <path class="e" d="M295,282 V325"/><text class="lbl" x="303" y="310">all covered</text>
+  <g class="n llm"><rect x="210" y="330" width="170" height="52"/><text x="295" y="352">6. LLM writes the answer</text><text class="s" x="295" y="370">from kept passages only</text></g>
+  <path class="e" d="M380,356 H655"/>
+  <g class="n ok end"><rect x="660" y="330" width="180" height="52"/><text x="750" y="352">Answer</text><text class="s" x="750" y="370">and the passages it used</text></g>
+  <path class="e" d="M210,256 H90 V405 H655"/><text class="lbl" x="98" y="396">a word nothing kept mentions</text>
+  <g class="n end"><rect x="660" y="390" width="180" height="40"/><text x="750" y="415">"I don't know"</text></g>
+  <!-- left: the facts -->
+  <g class="n bg"><rect x="20" y="130" width="140" height="70"/><text x="90" y="155">Bigger's facts</text><text class="s" x="90" y="173">read from paragraphs</text><text class="s" x="90" y="189">and the chat</text></g>
+  <path class="e" d="M160,150 C185,120 190,90 208,70" stroke-dasharray="4 3"/>
+  <path class="e" d="M160,175 C190,200 400,215 438,250" stroke-dasharray="4 3"/>
+</svg>
+<figcaption>Purple boxes are Bigger. The blue box is the only step that costs LLM tokens. Dashed lines show where Bigger's facts are used.</figcaption>
+</figure>
+
+<ol class="steps">
+  <li><b>Bigger asks its facts.</b> Bigger runs the question against what it has read. If the facts hold the answer ("How many pigs does the farm have?" → 3), it answers right away and shows the chain it followed (<code>farm has 3 pigs</code>). No search, no LLM.</li>
+  <li><b>Widen the query.</b> If Bigger can't answer, it adds the groups it knows to the search. If the question says "animal", the search also looks for "pig" and "cow", because Bigger has read that a pig is an animal.</li>
+  <li><b>Search.</b> A normal keyword search (BM25) over the paragraphs. This is the plain RAG part, and it's the same on both sides of the demo.</li>
+  <li><b>Clash check.</b> Bigger reads each passage it found on top of its facts. If the passage would change a fact it holds (5 pigs when it read 3, or the cows in the field when it read they're in the barn), the passage is dropped and the reason is shown.</li>
+  <li><b>Unknown words.</b> Bigger reports the words of the question it couldn't place. If none of the kept passages mention them ("horse"), there is nothing to answer from, so it says "I don't know" instead of letting the LLM guess.</li>
+  <li><b>LLM, only when needed.</b> The LLM (in your browser, or your own API) gets only the kept passages and must answer from them. On the sample, plain RAG calls the LLM for every question, while RAG + Bigger calls it for 1 of 10.</li>
+</ol>
+
+<h2>The parts</h2>
+<table>
+  <tr><th>Part</th><th>What it is</th><th>Who changes it</th></tr>
+  <tr><td>Paragraphs</td><td>Your text, split into passages at blank lines. RAG searches them as they are, and Bigger reads them into facts.</td><td>You, by editing the text <span class="tag t-free">source</span></td></tr>
+  <tr><td>Bigger's facts</td><td>What Bigger understood from the paragraphs, read line by line in order and said back as simple sentences ("Farm has 3 pigs."). Read-only in the page.</td><td>Only by re-reading the paragraphs or by the chat <span class="tag t-trust">trusted</span></td></tr>
+  <tr><td>Chat facts</td><td>A line you type without a question mark ("The hat is on the box."). Bigger reads it, and it replaces any fact it clashes with. Marked "from chat" and can be deleted.</td><td>You, in the chat <span class="tag t-trust">trusted most</span></td></tr>
+  <tr><td>Bigger's base</td><td>Its school lessons and a small vocabulary that ship with the engine. Bigger knows these before it reads your text.</td><td>Nobody in the page. The engine is frozen <span class="tag t-trust">fixed</span></td></tr>
+  <tr><td>Passages found</td><td>What the search returns for a question. They are checked against the facts before the LLM sees them.</td><td>Search, then the clash check <span class="tag t-check">checked</span></td></tr>
+  <tr><td>Answer step</td><td>Either the sentence picker (no LLM), a small model in your browser (WebLLM, Qwen2.5), or your own API. Both sides use the same one.</td><td>You, under "Answer with" <span class="tag t-free">swappable</span></td></tr>
+</table>
+
+<h2>What is trusted, and why</h2>
+<p><b>The first thing said wins, and you have the last word.</b> Bigger reads the paragraphs in order. When a later line says something different from a fact it already holds, it doesn't learn the line: it flags it as a clash and keeps the first fact. You can see every flag in the facts list. A line typed in the chat is treated as a correction from you, so it replaces the clashing fact, and it can be taken back.</p>
+<p>Not every change is a clash. Learning a closer kind ("a girl is a thing" becoming "a girl is a person") is fine. So is a change the text explains with an action ("Ben has 4 eggs. Ben gets 2 eggs." makes 6).</p>
+<p>Nothing is learned from questions, and nothing is learned from the LLM. The LLM only writes the final sentence, from passages that passed the check.</p>
+
+<h2>Trade-offs</h2>
+<div class="cols">
+  <div class="box pro"><h3>What you get</h3><ul>
+    <li>Exact answers with the reason shown, at zero LLM cost, for what the facts cover.</li>
+    <li>Stale and wrong passages are caught before the LLM reads them.</li>
+    <li>"I don't know" when nothing supports an answer, instead of a made-up one.</li>
+    <li>Every fact is a plain sentence you can read and correct.</li>
+    <li>Runs in the browser in a few milliseconds per question.</li>
+  </ul></div>
+  <div class="box con"><h3>What it costs</h3><ul>
+    <li>Bigger reads simple English only, and a small vocabulary. Lines it can't read are skipped and shown, so long or technical text mostly falls through to plain RAG.</li>
+    <li>It can misread a line (for example, it reads "Tom's farm" as the same farm). Misreadings are visible in the facts list, not hidden.</li>
+    <li>"First said wins" depends on the order of the paragraphs. Put the text you trust first.</li>
+    <li>The clash check reads every passage it finds, so it adds a few milliseconds per question.</li>
+  </ul></div>
+</div>
+
+<h2>What runs where</h2>
+<p>Everything runs in this page. Bigger's engine is plain JavaScript bundled into <code>bigger.js</code>. Search and the clash check are in <code>rag.js</code>, and the answer step is in <code>llm.js</code>. There is no server: your paragraphs, facts and API key stay in your browser tab. Facts and chat lines last until you reload the page.</p>
+<p class="muted">The sample text is written to show each kind of failure (an old list, gossip, a story, a look-alike farm), so it favours Bigger. Paste your own text for a fair test.</p>
+<p><a href="./">← Back to the demo</a></p>
+</main>
+</body>
+</html>

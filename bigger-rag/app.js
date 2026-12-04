@@ -152,6 +152,5 @@
   $('use').onclick = reset;
   $('sample').onclick = () => { $('docs').value = S.docs; chatLines = []; reset(); };
   $('toggle').onclick = () => { const a = $('app'); if (matchMedia('(max-width: 860px)').matches) a.classList.toggle('open'); else a.classList.toggle('closed'); };
-  $('aboutlink').onclick = (e) => { e.preventDefault(); $('about')?.scrollIntoView({ behavior: 'smooth' }); };
   $('docs').value = S.docs; reset();
 })();

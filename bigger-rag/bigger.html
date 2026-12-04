@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bigger: a model of understanding</title>
+<meta name="description" content="High-level design of Bigger: a small engine that only knows what it is taught in plain English, kept in layers you can read and correct.">
+<style>
+:root { --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --line: #3c3c3c; --text: #d4d4d4; --muted: #a0a0a0; --dim: #808080; --accent: #3794ff; --good: #4ec9b0; --warn: #d7ba7d; --bigger: #c586c0; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 18px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; } header h1 .b { color: var(--bigger); }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 24px 80px; }
+h2 { font-size: 20px; margin: 40px 0 10px; font-weight: 600; }
+.lead { font-size: 17px; color: var(--muted); margin-top: 0; } .lead b { color: var(--text); font-weight: 600; }
+figure { margin: 22px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; overflow-x: auto; }
+figcaption { color: var(--dim); font-size: 12.5px; margin-top: 8px; }
+svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.card p { margin: 0; color: var(--muted); font-size: 14px; }
+.r { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; align-items: baseline; margin: 10px 0; }
+.r b { font-family: var(--mono); font-size: 13px; letter-spacing: .5px; }
+.clear { color: var(--good); } .guess { color: var(--warn); } .ask { color: var(--accent); }
+code { font-family: var(--mono); font-size: 13px; background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+.muted { color: var(--muted); }
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><h1><span class="b">Bigger</span>: a model of understanding</h1><a href="how-it-works.html">Bigger in RAG</a><a href="./">The demo</a></header>
+<main>
+<p class="lead"><b>Bigger is taught, not trained.</b> It knows only what it has read in plain English, keeps every piece of it as a sentence you can read, and says so when it doesn't know. It is a tool, not a chat: it acts only when spoken to.</p>
+
+<figure>
+<svg viewBox="0 0 820 352" width="100%" role="img" aria-label="Bigger's layers: code at the bottom, subjects on top of it, understanding on top of that, and a session layer on top. A question goes in, and the reply comes out split into clear, guess and question.">
+  <style>
+    .L rect { fill: #2d2d30; stroke: #3c3c3c; } .L text { fill: #d4d4d4; font-size: 14px; font-weight: 600; } .L .s { fill: #a0a0a0; font-size: 12px; font-weight: 400; }
+    .e { stroke: #808080; stroke-width: 1.5; fill: none; marker-end: url(#a); } .lbl { fill: #a0a0a0; font-size: 12px; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker></defs>
+  <!-- layers -->
+  <g class="L"><rect x="20" y="40" width="480" height="62" rx="8" stroke-dasharray="5 4"/><text x="40" y="66">Session</text><text class="s" x="40" y="86">scratch layer for one conversation; kept only if you keep it</text></g>
+  <g class="L"><rect x="20" y="114" width="480" height="78" rx="8" style="stroke:#c586c0"/><text x="40" y="140" style="fill:#c586c0">Understanding</text><text class="s" x="40" y="160">what Bigger works out: groups found by math, nested,</text><text class="s" x="40" y="177">self-tested, used only after you confirm. Correctable.</text></g>
+  <g class="L"><rect x="20" y="204" width="480" height="62" rx="8"/><text x="40" y="230">Subjects</text><text class="s" x="40" y="250">lessons in school English and your packs. Never edited.</text></g>
+  <g class="L"><rect x="20" y="278" width="480" height="62" rx="8"/><text x="40" y="304">Code</text><text class="s" x="40" y="324">the reader: grammar, built-in words. Frozen.</text></g>
+  <text class="lbl" x="20" y="24">each layer reads through the ones below it and never changes them</text>
+  <!-- question in / reply out -->
+  <path class="e" d="M600,70 H510"/><text class="lbl" x="560" y="60" text-anchor="middle">question</text>
+  <path class="e" d="M510,190 C560,190 560,190 600,190"/>
+  <g class="L"><rect x="610" y="44" width="190" height="52" rx="8"/><text x="705" y="66" text-anchor="middle">You ask</text><text class="s" x="705" y="84" text-anchor="middle">or teach a line</text></g>
+  <g class="L"><rect x="610" y="140" width="190" height="34" rx="8" style="stroke:#4ec9b0"/><text x="705" y="162" text-anchor="middle" style="fill:#4ec9b0">CLEAR</text></g>
+  <g class="L"><rect x="610" y="182" width="190" height="34" rx="8" style="stroke:#d7ba7d"/><text x="705" y="204" text-anchor="middle" style="fill:#d7ba7d">GUESS</text></g>
+  <g class="L"><rect x="610" y="224" width="190" height="34" rx="8" style="stroke:#3794ff"/><text x="705" y="246" text-anchor="middle" style="fill:#3794ff">QUESTION</text></g>
+  <text class="lbl" x="705" y="282" text-anchor="middle">every reply says why</text>
+</svg>
+<figcaption>Four layers, one direction. Knowledge only goes up; nothing above can change what is below.</figcaption>
+</figure>
+
+<h2>The layers</h2>
+<div class="grid">
+  <div class="card"><h3>Code</h3><p>The reader itself: how to read a sentence, and a few built-in words. Frozen behind a hash check. It changes only as a reviewed step, never by a patch.</p></div>
+  <div class="card"><h3>Subjects</h3><p>What Bigger is taught: lessons in normal school English, plus your own knowledge as packs. Never edited. A wrong reading is fixed by teaching, not by changing a lesson.</p></div>
+  <div class="card"><h3 style="color:var(--bigger)">Understanding</h3><p>What Bigger works out from the subjects. It finds groups by math (things that share the same links), nests them, tests them, and uses one only after you say "right". Every item is tagged with where it came from and can be taken back.</p></div>
+  <div class="card"><h3>Session</h3><p>A scratch layer for one conversation. What you tell it there sits on top and can be deleted. It is kept only if you choose to keep it.</p></div>
+</div>
+
+<h2>How it answers</h2>
+<p>Bigger runs the question through the layers and splits the reply three ways, always with the chain it followed:</p>
+<div class="r"><b class="clear">CLEAR</b><span>Follows from what it was taught. <code>Is Nell a person? → yes (nell → girl → person)</code></span></div>
+<div class="r"><b class="guess">GUESS</b><span>Rests on understanding you haven't confirmed yet, or on a word it only half knows. Shown as "I think…", never as a fact.</span></div>
+<div class="r"><b class="ask">QUESTION</b><span>It can't answer, and it says what is missing: <code>What does "horse" mean? Teach me first.</code></span></div>
+
+<h2>How it learns</h2>
+<div class="grid">
+  <div class="card"><h3>Teaching, not training</h3><p>You teach one line at a time. Bigger says back what it understood as plain sentences, and you correct it with sentences. No weights, no data sets.</p></div>
+  <div class="card"><h3>Question sources</h3><p>When Bigger meets a word it doesn't know, it asks its sources in order: its own knowledge, your API, a dictionary, then a small model to pick a meaning. Each answer stays a guess until you confirm it.</p></div>
+</div>
+
+<h2>Why it is built this way</h2>
+<p>A big model is used where you need invention. For knowing a set of facts, you need something you can read, correct and trust. Bigger is that piece: small, exact, and open about what it doesn't know. In RAG it sits in front of the search and the LLM. <a href="how-it-works.html">See how Bigger works inside RAG →</a></p>
+<p class="muted">Today Bigger reads simple English and a school-level vocabulary. The goal is the English of a non-native speaker in grade 10.</p>
+</main>
+</body>
+</html>
