@@ -1,5 +1,5 @@
 /* The three examples: product search, a company handbook, and an IT inventory.
-   Each is ONE table and a small To English function. All three use the same BRAG subject (BRAG_SUBJECT below).
+   Each is ONE table and a small To English function. All three use the same listen-and-answer lines (BRAG_SUBJECT below).
    Every answer key is COMPUTED from the table, never written by hand. */
 (() => {
   /* ---- one subject for every example: how Bigger answers. Visitors can edit it in the page. ---- */
@@ -20,7 +20,7 @@ When asked to find X, I ask: Where is X?
 When asked to show X, I ask: What is X?
 When asked to list or name X, I name every X.`;
 
-  /* ---- the Everyday basics subject: read first, before the BRAG subject, by every example. Visitors edit it too. ---- */
+  /* ---- the Everyday basics subject: read first, before the listen-and-answer lines, by every example. Visitors edit it too. ---- */
   window.BASICS_SUBJECT = `# Everyday basics: small lines, one idea each. Bigger reads them before every question.
 # Short words
 n't means not.

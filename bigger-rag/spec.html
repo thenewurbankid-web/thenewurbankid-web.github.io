@@ -204,9 +204,9 @@ sequenceDiagram
 <ul class="g">
   <li><b>RAG</b>: keyword search (BM25, the default) or embeddings (all-MiniLM-L6-v2 in the browser, cosine, top 3).</li>
   <li><b>BRAG</b>: two lines that clash are both held and flagged, and Bigger asks which is right. Answers come with their facts and their "because".</li>
-  <li><b>Three replies per question</b>, in three chat windows: RAG + LLM, BRAG + LLM, and BRAG with no LLM (0 tokens, worded by the BRAG subject). The question box above asks all three; each window also has its own input. The LLM settings open from the Model chip in each LLM window. A thinking line replays the steps at reading speed (the real time is shown); clicking it opens every step, tagged Bigger, LLM, Search or Code.</li>
+  <li><b>Three replies per question</b>, in three chat windows: RAG + LLM, BRAG + LLM, and BRAG with no LLM (0 tokens, worded by the listen-and-answer lines). The question box above asks all three; each window also has its own input. The LLM settings open from the Model chip in each LLM window. A thinking line replays the steps at reading speed (the real time is shown); clicking it opens every step, tagged Bigger, LLM, Search or Code.</li>
   <li><b>Cards picked by ID.</b> No answerer writes values: it picks a card, row IDs and fields, and code fills the values from the table.</li>
-  <li><b>Two plain-English subjects</b> are used by every example: Everyday basics and the BRAG subject (Part C lists both). Editing a line shows what Bigger now understands and which answers change.</li>
+  <li><b>Two plain-English subjects</b> are used by every example: Everyday basics and the listen-and-answer lines (Part C lists both). Editing a line shows what Bigger now understands and which answers change.</li>
 </ul>
 <h2 id="b2"><span class="n">B.2</span>Goals and non-goals</h2>
 <div class="two">
@@ -233,8 +233,8 @@ sequenceDiagram
 <tr><td>Fact (follows)</td><td>What Bigger works out from told facts by its chains, with a because: <code>Summit is a coat (because Summit is a parka, and a parka is a kind of coat)</code>.</td></tr>
 <tr><td>Card</td><td>How an answer is shown: <code>entity</code>, <code>list</code> or <code>count</code>. An answerer picks the card, row IDs and fields; code fills the values from the table.</td></tr>
 <tr><td>Clash</td><td>A line that would drop a held fact, change its number, or flip can / can not.</td></tr>
-<tr><td>BRAG subject</td><td>Plain lines that word Bigger's direct answer, one for every example: "When I was not told, I say no." Editable on the page. It shows that Bigger is taught, not trained.</td></tr>
-<tr><td>Everyday basics</td><td>A subject of small lines, one idea each, read before the BRAG subject by every example. It teaches concepts, not lists: "n't means not." (after any word Bigger knows), "An apostrophe can be left out.", "A polite word asks for what comes after it.", "Why asks for my reasons.", "When a word is new to me, I answer without it and say so." Editing a line shows live feedback: what Bigger now understands, said back, and which answers change (the example's questions and every line asked this visit are checked). The engine reads "because" itself (step 31): "Why is Ana a nurse?" gets the told reason.</td></tr>
+<tr><td>Listen-and-answer lines</td><td>Plain lines that word Bigger's direct answer, one for every example: "When I was not told, I say no." Editable on the page. It shows that Bigger is taught, not trained.</td></tr>
+<tr><td>Everyday basics</td><td>A subject of small lines, one idea each, read before the listen-and-answer lines by every example. It teaches concepts, not lists: "n't means not." (after any word Bigger knows), "An apostrophe can be left out.", "A polite word asks for what comes after it.", "Why asks for my reasons.", "When a word is new to me, I answer without it and say so." Editing a line shows live feedback: what Bigger now understands, said back, and which answers change (the example's questions and every line asked this visit are checked). The engine reads "because" itself (step 31): "Why is Ana a nurse?" gets the told reason.</td></tr>
 <tr><td>Words Bigger knows</td><td>A collapsed section that lists every word Bigger holds, searchable and grouped by where it came from (this example's sentences, the chat, base lessons, school lessons, Everyday basics), with a word map: the top words first, click a word to open its links (a kind of, kinds, is in, can, can not, has, said as), ⊞ opens a branch, Expand all opens the map.</td></tr>
 <tr><td>Page story</td><td>The page builds up as it scrolls: the name with a rotating one-liner; 01 what Bigger is (Code, Subjects, Understanding); 02 RAG vs BRAG step by step, with numbers counted from this folder by <code>docs-src/gen-stats.mjs</code> into <code>stats.js</code> (lines of code, tokens per question as prompt characters ÷ 4, the audit scores); 03 set up (pick an LLM or none, pick a demo); 04 try it; 05 data, subjects and words; 06 docs. A floating menu jumps between sections. Mobile first: on phones the three chat windows swipe, with tabs above. Day/night follows the system, else day, and is remembered.</td></tr>
 </table>
@@ -245,7 +245,7 @@ flowchart LR
   P --> S["RAG search: BM25, or embeddings<br/>(all-MiniLM-L6-v2, cosine, top 3)"]
   P --> BR["Bigger reads line by line<br/>(every line read, clashes noticed)"]
   BR --> F[("Facts with sources")]
-  SUBJ[["One BRAG subject"]] --> D
+  SUBJ[["One set of listen-and-answer lines"]] --> D
   S --> L1["LLM: pick card, IDs, fields"]
   F --> D["BRAG direct: answer + pick by code"]
   F --> L2["LLM: pick card, IDs, fields"]
@@ -253,7 +253,7 @@ flowchart LR
   L2 --> FILL
   D --> FILL
 </pre></div>
-<p class="cap">Three replies per question, run in parallel: RAG (+ LLM when chosen), BRAG + LLM, and BRAG direct (no LLM). An answerer never writes values: it returns <code>{answer, card, ids, fields}</code>, and <code>Cards.fill</code> reads the values from the table. Facts on both sides are tagged with the row IDs they name, by the same code. Three examples share one editable BRAG subject: product search, a company handbook, and an IT inventory; each answer key is computed from its table.</p>
+<p class="cap">Three replies per question, run in parallel: RAG (+ LLM when chosen), BRAG + LLM, and BRAG direct (no LLM). An answerer never writes values: it returns <code>{answer, card, ids, fields}</code>, and <code>Cards.fill</code> reads the values from the table. Facts on both sides are tagged with the row IDs they name, by the same code. Three examples share one editable set of listen-and-answer lines: product search, a company handbook, and an IT inventory; each answer key is computed from its table.</p>
 
 <h2 id="b5"><span class="n">B.5</span>A question, step by step</h2>
 <div class="diagram"><pre class="mermaid">
@@ -275,7 +275,7 @@ sequenceDiagram
     B->>L: facts + question (same prompt template)
     L-->>C: pick: answer, card, ids, fields
   and BRAG direct
-    B-->>B: reasoning chain, worded by the BRAG subject
+    B-->>B: reasoning chain, worded by the listen-and-answer lines
     B->>C: pick by code (fields related to the answer)
   end
   C->>T: read values by row ID
@@ -298,12 +298,12 @@ sequenceDiagram
 <tr><td><code>run_test_questions</code></td><td><code>id</code>?</td><td>Ask every test question of an example in all three chats and return the scores (rag, ret = BRAG + LLM, dir = BRAG with no LLM). Without an id, the loaded example.</td></tr>
 <tr><td><code>delete_example</code></td><td><code>id</code></td><td>Delete an example you made (only "Made by Claude" ones).</td></tr>
 <tr><td><code>list_samples</code></td><td>-</td><td>List the examples (search, handbook, assets, and any made by Claude) and their test questions.</td></tr>
-<tr><td><code>load_sample</code></td><td><code>id</code></td><td>Load an example (its table, To English code, sentences and Bigger's facts; clears the chat score). The BRAG subject stays as it is.</td></tr>
+<tr><td><code>load_sample</code></td><td><code>id</code></td><td>Load an example (its table, To English code, sentences and Bigger's facts; clears the chat score). The listen-and-answer lines stay as it is.</td></tr>
 <tr><td><code>get_paragraphs</code></td><td>-</td><td>Read the paragraphs box: the only source both RAG and Bigger use.</td></tr>
 <tr><td><code>set_paragraphs</code></td><td><code>text</code></td><td>Replace the paragraphs (blank line between paragraphs). Bigger re-reads them; clashing lines are both held and flagged. Clears chat facts and the score.</td></tr>
 <tr><td><code>reread_paragraphs</code></td><td>-</td><td>Re-read the paragraphs box as it is now and reset the score.</td></tr>
 <tr><td><code>get_facts</code></td><td>-</td><td>Read-only list of every line Bigger read: where it came from, whether it was learned, clashes, and what Bigger says back.</td></tr>
-<tr><td><code>ask</code></td><td><code>question</code></td><td>Ask: a question ("Where is Drizzle?", "?" optional) or a request ("List the coats in the loft", "Find Drizzle"), read by the BRAG subject's listening lines; a request is never taught. Both sides retrieve facts (RAG: passages from search; BRAG: facts Bigger finds by logic), then the same answer step runs. Returns rag (facts, answer, LLM prompt), brag (facts with sources, answer, LLM prompt) and brag.direct (Bigger's own answer, no LLM, worded by the answering subject).</td></tr>
+<tr><td><code>ask</code></td><td><code>question</code></td><td>Ask: a question ("Where is Drizzle?", "?" optional) or a request ("List the coats in the loft", "Find Drizzle"), read by the listening lines; a request is never taught. Both sides retrieve facts (RAG: passages from search; BRAG: facts Bigger finds by logic), then the same answer step runs. Returns rag (facts, answer, LLM prompt), brag (facts with sources, answer, LLM prompt) and brag.direct (Bigger's own answer, no LLM, worded by the answering subject).</td></tr>
 <tr><td><code>tell</code></td><td><code>fact</code></td><td>The chat's Tell mode: teach Bigger a fact in plain English. It replaces clashing paragraph lines and is marked "from chat".</td></tr>
 <tr><td><code>list_chat_facts</code></td><td>-</td><td>List the facts told in the chat (the only facts that can be deleted).</td></tr>
 <tr><td><code>delete_chat_fact</code></td><td><code>fact</code></td><td>Delete one fact told in the chat; Bigger re-reads the paragraphs without it.</td></tr>
@@ -316,10 +316,10 @@ sequenceDiagram
 <tr><td><code>get_to_english_code</code></td><td>-</td><td>Read the JS that turns the JSON records into English paragraphs.</td></tr>
 <tr><td><code>set_to_english_code</code></td><td><code>code</code></td><td>Set the JS that turns records into English. Must be one function: (records) =&gt; text. Runs in a sandboxed Worker with a 2 s limit.</td></tr>
 <tr><td><code>run_to_english</code></td><td>-</td><td>Run the To English JS on the records, fill the paragraphs with the result, and have Bigger re-read them.</td></tr>
-<tr><td><code>get_everyday_basics</code></td><td>-</td><td>Read the Everyday basics subject (read before the BRAG subject, by every example): lines like "Cant means can not.", "When asked tell me X, I hear X.", "When asked why X, I give my reasons." Returns the text and any lines Bigger could not read.</td></tr>
+<tr><td><code>get_everyday_basics</code></td><td>-</td><td>Read the Everyday basics subject (read before the listen-and-answer lines, by every example): lines like "Cant means can not.", "When asked tell me X, I hear X.", "When asked why X, I give my reasons." Returns the text and any lines Bigger could not read.</td></tr>
 <tr><td><code>set_everyday_basics</code></td><td><code>text</code></td><td>Replace the Everyday basics text. Shapes Bigger reads: "&lt;word&gt; means &lt;words&gt;.", "When asked &lt;words&gt; X, I hear X.", "When asked &lt;word&gt; X, I give my reasons.", "A line that starts with &lt;word&gt; or &lt;word&gt; is a request.", "When a word is new to me, I answer without it and say so." Returns the lines it could not read.</td></tr>
-<tr><td><code>get_answering_subject</code></td><td>-</td><td>Read the BRAG subject (one for every example): the plain lines that word Bigger's direct answer ("When I was not told, I say I don't know.") and its mode (ask or understand).</td></tr>
-<tr><td><code>set_answering_subject</code></td><td><code>text</code></td><td>Replace the BRAG subject text (used by every example). One rule per line: "When &lt;I was not told | nobody told me what someone is | two lines clash | a name does not fit | someone was only told about&gt;, I &lt;say I don't know | say no | ask | ask which is right | ask if it is another one&gt;." plus "When unsure, I ask." or "When unsure, I just understand." Returns the rules read and any line it could not read.</td></tr>
+<tr><td><code>get_answering_subject</code></td><td>-</td><td>Read the listen-and-answer lines (one for every example): the plain lines that word Bigger's direct answer ("When I was not told, I say I don't know.") and its mode (ask or understand).</td></tr>
+<tr><td><code>set_answering_subject</code></td><td><code>text</code></td><td>Replace the listen-and-answer lines text (used by every example). One rule per line: "When &lt;I was not told | nobody told me what someone is | two lines clash | a name does not fit | someone was only told about&gt;, I &lt;say I don't know | say no | ask | ask which is right | ask if it is another one&gt;." plus "When unsure, I ask." or "When unsure, I just understand." Returns the rules read and any line it could not read.</td></tr>
 <tr><td><code>get_transform_code</code></td><td>-</td><td>Read the JS that transforms each BRAG result.</td></tr>
 <tr><td><code>set_transform_code</code></td><td><code>code</code></td><td>Set the JS that transforms each BRAG result. One function: (result) =&gt; any. Sandboxed, 2 s limit.</td></tr>
 <tr><td><code>set_transform_enabled</code></td><td><code>on</code></td><td>Turn the transform on or off for later questions.</td></tr>
@@ -336,21 +336,21 @@ sequenceDiagram
 <h2 id="b7"><span class="n">B.7</span>Accuracy and trust</h2>
 <ul class="g">
   <li><b>Source on every fact.</b> A told fact points to the line that said it (paragraph number or chat). A derived fact carries its because.</li>
-  <li><b>A clash is noticed, the user has the last word.</b> Two lines that disagree about a number or can / can not are both held and flagged; asked about it, Bigger asks which is right (BRAG subject). Order does not decide it. A chat correction replaces the clashing line, visibly, and can be deleted.</li>
+  <li><b>A clash is noticed, the user has the last word.</b> Two lines that disagree about a number or can / can not are both held and flagged; asked about it, Bigger asks which is right (Listen-and-answer lines). Order does not decide it. A chat correction replaces the clashing line, visibly, and can be deleted.</li>
   <li><b>No values from the answerer.</b> An LLM or Bigger only picks a card, row IDs and fields. Code reads the values from the table. An ID or field that is not in the table shows as an error, so a made-up value can't reach the card.</li>
   <li><b>The LLM sees only facts.</b> In BRAG + LLM the LLM gets only the facts Bigger found by logic. A clash reaches the answer as a question back, not as a pick.</li>
   <li><b>Fields trace back.</b> Clicking a field on a card highlights its cell in the table and the sentence it came from.</li>
   <li><b>Nothing above can change what is below.</b> The code is guarded, subjects are read-only, and understanding is append-only with take-backs.</li>
   <li><b>Understanding is not used until confirmed.</b> Answers resting on unconfirmed groups are GUESSES.</li>
   <li><b>Measured in the open.</b> The demo scores each side right, wrong or missed against an answer key computed from the table, and shows tokens and time per turn.</li>
-  <li><b>Taught, not trained.</b> One BRAG subject of plain lines words every direct answer. Change a line and the next answer changes.</li>
+  <li><b>Taught, not trained.</b> One set of plain listen-and-answer lines word every direct answer. Change a line and the next answer changes.</li>
 </ul>
 
 <h2 id="b8"><span class="n">B.8</span>Limitations</h2>
 <ul class="g">
   <li>By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can't read and shows them.</li>
-  <li>A request is read by its first word (show, find, list, name), per the BRAG subject's listening lines. Other phrasings need a line added to the subject, or the Ask / Tell choice.</li>
-  <li>A place told twice is noticed as a move (engine step 30). The BRAG subject asks which is right; "When a place changes, I keep the newest." keeps the newest instead.</li>
+  <li>Requests, for now, are read by their first word: the request words (show, find, list, name) in Everyday basics, used by the listening line "A line that starts with a request word is a request." Ways of asking that start another way ("Can you list ...", "I want ...") are not read as requests yet: a polite word in the basics already strips "can you" and "tell me", and reading requests as a concept comes with the engine steps in progress. Until then, add a request word, or use the Ask / Tell choice.</li>
+  <li>A place told twice is noticed as a move (engine step 30). The listen-and-answer lines ask which is right; "When a place changes, I keep the newest." keeps the newest instead.</li>
   <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no. Choose an LLM for a fair baseline.</li>
   <li>The three examples are small and written for the demo in the English Bigger reads. They are not a benchmark.</li>
   <li><b>Known limits of today's engine (independent sweep, 82 cases, Dec 4 2026).</b> These shapes can store a false fact or give a confident wrong answer: "not" and "no" (also nobody, nothing); short forms of "not" without the Everyday basics; some, most, a few, every; past tense and moves; hearsay and belief ("Tom says ..."); if-lines and comparisons; possessives; odd word order; pronouns; numbers over 10; definition lines ("X is when Y", "is to not"). The demo's 34 of 34 is on data that does not use them. Fixes are in progress as engine steps; until they land, the examples and Everyday basics avoid these shapes.</li>
@@ -385,7 +385,7 @@ Is, are, can, does, do, did and has are asking words.
 Show, find, list and name are request words.
 # New words
 When a word is new to me, I answer without it and say so.</pre>
-<h3>The BRAG subject</h3>
+<h3>The listen-and-answer lines</h3>
 <pre># What Bigger knows about lines and tables, the same for every example.
 A line that ends with a question mark is a question.
 A line that starts with a question word or an asking word is a question.

@@ -91,7 +91,7 @@ ol.steps b { font-weight: 600; }
 
 <h2>The flow of one question</h2>
 <figure>
-<svg viewBox="0 0 860 470" width="100%" role="img" aria-label="Flow: a table is turned into sentences by the To English code. RAG searches the sentences and an answer step picks. Bigger reads the sentences into facts and finds facts by logic; an LLM picks from them, and BRAG direct picks by code, worded by the BRAG subject. Cards.fill reads the values from the table by row ID.">
+<svg viewBox="0 0 860 470" width="100%" role="img" aria-label="Flow: a table is turned into sentences by the To English code. RAG searches the sentences and an answer step picks. Bigger reads the sentences into facts and finds facts by logic; an LLM picks from them, and BRAG direct picks by code, worded by the listen-and-answer lines. Cards.fill reads the values from the table by row ID.">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker>
   </defs>
@@ -120,7 +120,7 @@ ol.steps b { font-weight: 600; }
   <path class="e" d="M610,256 H655"/>
   <!-- row 4: BRAG direct -->
   <path class="e" d="M525,282 V325"/>
-  <g class="n"><rect x="210" y="330" width="170" height="52"/><text x="295" y="352">BRAG subject</text><text class="s" x="295" y="370">plain lines, editable</text></g>
+  <g class="n"><rect x="210" y="330" width="170" height="52"/><text x="295" y="352">Listen-and-answer lines</text><text class="s" x="295" y="370">plain lines, editable</text></g>
   <g class="n bg"><rect x="440" y="330" width="170" height="52"/><text x="525" y="352">5. BRAG direct</text><text class="s" x="525" y="370">pick by code, 0 tokens</text></g>
   <path class="e" d="M380,356 H435"/><text class="lbl" x="388" y="348">words it</text>
   <!-- row 5: cards -->
@@ -138,7 +138,7 @@ ol.steps b { font-weight: 600; }
   <li><b>RAG search.</b> RAG looks for sentences like the question. Keyword search (BM25) is the default and instant. Embeddings (all-MiniLM-L6-v2, cosine similarity, top 3 passages) are opt-in and load about 23 MB once. A turn never waits for the download.</li>
   <li><b>Bigger reads.</b> Bigger reads the sentences line by line into facts. The first line said wins. A later line that clashes is flagged, not learned.</li>
   <li><b>Facts by logic.</b> For a question, Bigger follows its chains, up to 28 steps: kind chains (a parka is a coat, a coat is clothing), can and can not passed down (the nearest rule wins), places inside places, and most, fewest and how many. Each fact keeps its source.</li>
-  <li><b>BRAG direct.</b> Bigger answers with no LLM and 0 tokens. The BRAG subject words the answer, and code picks the card and fields from Bigger's reasoning chain, only the fields related to the answer.</li>
+  <li><b>BRAG direct.</b> Bigger answers with no LLM and 0 tokens. The listen-and-answer lines word the answer, and code picks the card and fields from Bigger's reasoning chain, only the fields related to the answer.</li>
   <li><b>Cards.fill.</b> Each answerer returns a pick: <code>{answer, card, ids, fields}</code>, with a card of entity, list or count. Code reads the values from the table by row ID. An ID or field that is not in the table shows as an error. Click a field on a card to see its cell in the table and its sentence.</li>
 </ol>
 
@@ -148,15 +148,15 @@ ol.steps b { font-weight: 600; }
   <tr><td>Examples</td><td>Three tabs, each one table. Product search: kinds like parka, coat, clothing, aisles inside stores, and a look-alike "Drizzle Boot". Company handbook: roles with rules (an intern is an employee, but "An intern can not buy" wins over "An employee can buy"), offices inside countries, holidays per person. IT inventory: category, model and asset via <code>parent_id</code>, can and can not move passed down, rooms inside buildings, ports.</td><td>You can edit the table <span class="tag t-free">source</span></td></tr>
   <tr><td>To English</td><td>The JS function that turns the table into sentences. Runs sandboxed in your browser.</td><td>You, by editing the code <span class="tag t-free">source</span></td></tr>
   <tr><td>Bigger's facts</td><td>What Bigger understood from the sentences, read line by line in order and said back as simple sentences ("Leo is an intern."). Each fact is tagged with the row IDs it names. Read-only in the page.</td><td>Only by re-reading the sentences or by Tell <span class="tag t-trust">trusted</span></td></tr>
-  <tr><td>Chat: Auto / Ask / Tell</td><td>A choice next to the chat box, Auto by default. Auto: the BRAG subject's listening lines decide whether a line is a question (also without "?"), a request ("List the coats in the loft", "Find Drizzle") or something to learn. A request is never taught: it becomes the question its lesson line names, or a list of every match. Ask and Tell force one way. A fact told in the chat is marked "from chat" and can be deleted.</td><td>You, in the chat <span class="tag t-trust">trusted most</span></td></tr>
-  <tr><td>BRAG subject</td><td>One set of plain lines, used by every example, that words Bigger's direct answer ("When I was not told, I say no."). It shows that Bigger is taught, not trained.</td><td>You, by editing the lines <span class="tag t-free">taught</span></td></tr>
+  <tr><td>Chat: Auto / Ask / Tell</td><td>A choice next to the chat box, Auto by default. Auto: the listening lines decide whether a line is a question (also without "?"), a request ("List the coats in the loft", "Find Drizzle") or something to learn. A request is never taught: it becomes the question its lesson line names, or a list of every match. Ask and Tell force one way. A fact told in the chat is marked "from chat" and can be deleted.</td><td>You, in the chat <span class="tag t-trust">trusted most</span></td></tr>
+  <tr><td>Listen-and-answer lines</td><td>One set of plain lines, used by every example, that words Bigger's direct answer ("When I was not told, I say no."). It shows that Bigger is taught, not trained.</td><td>You, by editing the lines <span class="tag t-free">taught</span></td></tr>
   <tr><td>Bigger's base</td><td>Its school lessons and a small vocabulary that ship with the engine. Bigger knows these before it reads your sentences.</td><td>Nobody in the page. The engine is frozen <span class="tag t-trust">fixed</span></td></tr>
   <tr><td>Answer step</td><td>Optional. None (the default), your own OpenAI-compatible or Anthropic API key (kept in your browser), or WebLLM (experimental). Mode rephrase or generate. Both sides get the same prompt template.</td><td>You, under "Answer with" <span class="tag t-free">swappable</span></td></tr>
   <tr><td>Cards</td><td>An entity, list or count card per reply. The answerer picks; <code>Cards.fill</code> reads the values from the table by row ID.</td><td>Code only <span class="tag t-check">checked</span></td></tr>
 </table>
 
 <h2>What is trusted, and why</h2>
-<p><b>A clash is noticed, not decided by order, and you have the last word.</b> Bigger reads every line. When two lines disagree about a number or about can / can not ("Farm has 3 pigs", "Farm has 5 pigs"), it holds both, flags the clash in the facts list, and when asked, the BRAG subject has it ask back: "I was told both … Which is right?" Moving the lines around does not change that. A line sent with Tell is a correction from you: it replaces the clashing fact, and it can be deleted.</p>
+<p><b>A clash is noticed, not decided by order, and you have the last word.</b> Bigger reads every line. When two lines disagree about a number or about can / can not ("Farm has 3 pigs", "Farm has 5 pigs"), it holds both, flags the clash in the facts list, and when asked, the listen-and-answer lines have it ask back: "I was told both … Which is right?" Moving the lines around does not change that. A line sent with Tell is a correction from you: it replaces the clashing fact, and it can be deleted.</p>
 <p><b>Values come from the table, not from an answerer.</b> The LLM and Bigger only pick a card, row IDs and fields. Code reads the values. A made-up ID or field shows as an error instead of a wrong value.</p>
 <p>Not every change is a clash. Learning a closer kind ("a girl is a thing" becoming "a girl is a person") is fine. So is a change the text explains with an action ("Ben has 4 eggs. Ben gets 2 eggs." makes 6).</p>
 <p>Nothing is learned from questions or requests, and nothing is learned from the LLM. In BRAG + LLM, the LLM sees only the facts Bigger found by logic.</p>
@@ -167,13 +167,13 @@ ol.steps b { font-weight: 600; }
     <li>Direct answers with the reason shown, at zero LLM cost, for what the facts cover.</li>
     <li>Answers that need logic: "Can Leo buy?" is no, because Leo is an intern and "An intern can not buy" is the nearest rule. "Which computer has the most ports?" counts only computers.</li>
     <li>Cards filled from the table by row ID, so no answerer can write a wrong value.</li>
-    <li>Every fact is a plain sentence you can read and correct, and the wording is taught in one BRAG subject.</li>
+    <li>Every fact is a plain sentence you can read and correct, and the wording is taught in one set of listen-and-answer lines.</li>
     <li>Runs in the browser. The score shows right, wrong and missed per side against keys computed from each table.</li>
   </ul></div>
   <div class="box con"><h3>What it costs</h3><ul>
     <li>By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can't read and shows them. Long or technical text is better served by plain RAG today.</li>
     <li>A request is read by its first word (show, find, list, name). "List the coats in the loft" names every coat there; other ways of asking for things are taken as questions or as something to learn, unless you pick Ask or Tell.</li>
-    <li>A place told twice ("The ball is in the box." then "The ball is in the bag.") is noticed as a move. The BRAG subject decides: ask which is right (the demo's choice), or keep the newest.</li>
+    <li>A place told twice ("The ball is in the box." then "The ball is in the bag.") is noticed as a move. The listen-and-answer lines decide: ask which is right (the demo's choice), or keep the newest.</li>
     <li>With the default subject, a yes/no question about something it was never told gets "no" ("When I was not told, I say no."). That "no" means "not told", which fits a table that says all there is.</li>
     <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no, so its score there understates real RAG. Choose an LLM for a fair baseline.</li>
   </ul></div>

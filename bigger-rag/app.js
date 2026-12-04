@@ -114,7 +114,7 @@
       for (const [box2, [n, t]] of [[a, rag], [b, brag]]) { if (n) box2.append(el('span', 'n', n)); box2.append(t); } if (gain) b.append(el('span', 'gain', gain)); r.append(h, a, b); box.append(r); };
     const te = T.toEnglishLines; row('Step 1', 'Turn data into sentences', [`${Math.min(...te)}–${Math.max(...te)} lines`, 'A small To English function per table. The same sentences go to both.'], [`${Math.min(...te)}–${Math.max(...te)} lines`, 'The same function. Nothing extra.'], null);
     row('Step 2', 'Find what answers it', [`${T.ragRetrievalLines + T.embeddingLines} lines`, `Chunking and keyword search (${T.ragRetrievalLines} lines), or embeddings (${T.embeddingLines} lines and a 23 MB model). Finds sentences that look similar.`], [`${T.bragGlueLines} lines`, 'Bigger reads the sentences into facts and finds the ones that answer it by logic. The engine is a library, like a vector database.'], 'No index to tune; clashing lines are flagged.');
-    row('Step 3', 'Say how to answer', ['Prompt tuning', 'Rules live in the prompt and in code.'], [`${T.subjectLines} plain lines`, 'Everyday basics and the BRAG subject, in plain English. Change a line, the answer changes.'], 'Anyone can read and edit the rules.');
+    row('Step 3', 'Say how to answer', ['Prompt tuning', 'Rules live in the prompt and in code.'], [`${T.subjectLines} plain lines`, 'Everyday basics and the listen-and-answer lines, in plain English. Change a line, the answer changes.'], 'Anyone can read and edit the rules.');
     row('Step 4', 'Write the answer', [`~${T.ragTokensPerQuestion} tokens`, `An LLM call for every question (the prompt's characters ÷ 4), ${T.llmLines} lines of LLM code.`], ['0 tokens', 'Bigger answers itself, instantly. An LLM is optional, only to word it.'], `${T.llmLines} fewer lines, no LLM bill.`);
     row('Step 5', 'Check it', [T.score.ragLlm, `Right with a ${T.score.model.split(',')[0]} LLM on the ${T.questions} test questions (the whole table in the prompt: ${T.score.fullTable}).`], [T.score.bragNoLlm, 'Right with no LLM. Every answer shows its facts and its "because".'], 'Answer keys are computed from the tables.');
     v.append(box);
@@ -164,9 +164,9 @@
       for (const x of S.examples) { const b = el('button', 'ex'); b.dataset.testid = 'example'; b.append(el('b', null, x.q), el('span', null, x.shows)); b.onclick = () => ask(x.q); tr.append(b); }
       tr0.append(tr); }
     const how = el('details', 'fine'); how.append(el('summary', null, 'How it works'));
-    how.append(el('p', null, 'RAG and BRAG first find FACTS in the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template: the LLM writes the answer from facts, or rewords the answer) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by the BRAG subject.'));
+    how.append(el('p', null, 'RAG and BRAG first find FACTS in the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template: the LLM writes the answer from facts, or rewords the answer) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by the listen-and-answer lines.'));
     how.append(el('p', null, 'Cards: an answerer never writes values. It returns {answer, card, ids, fields}; code fills the values from the table by ID, and an ID or field that is not in the table shows as an error. BRAG with no LLM picks by code from Bigger\'s reasoning chain; with an LLM, both sides get the same pick prompt with their facts, each fact tagged with the row IDs it names.'));
-    how.append(el('p', null, 'Two subjects are used for every example, both plain lines you can edit: Everyday basics (short words like "cant", polite wrappers like "tell me", and "why" or "explain", which ask for Bigger\'s reasons) and the BRAG subject (how Bigger listens and answers). Your AI can suggest basics lines; Bigger reads each one and you accept the ones it can read.'));
+    how.append(el('p', null, 'Two subjects are used for every example, both plain lines you can edit: Everyday basics (short words like "cant", polite wrappers like "tell me", and "why" or "explain", which ask for Bigger\'s reasons) and the listen-and-answer lines (how Bigger listens and answers). Your AI can suggest basics lines; Bigger reads each one and you accept the ones it can read.'));
     how.append(el('p', null, 'Each window is its own chat. While it works, one line shows the current step; click it to open every step, tagged Bigger, LLM, Search or Code. Bigger\'s steps are its own English: the facts it holds, its "because", and its answer.')); moreBox.append(how);
     if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); moreBox.append(all); }
@@ -183,7 +183,7 @@
       'The examples and questions were written for this demo, in the simple English Bigger reads. The answer keys are computed from the tables. A "no" about places or rules also counts "I don\'t know" as right.',
       'Two lines that clash are both held and flagged; asked about them, Bigger asks which is right. Order does not decide it. A place told twice is noticed too, and Bigger asks which is right.',
       'By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can\'t read and shows them.',
-      'The BRAG subject decides the wording. It says "no" when it was not told, because a table says all there is.']) caveats.append(el('li', null, s));
+      'The listen-and-answer lines decide the wording. It says "no" when it was not told, because a table says all there is.']) caveats.append(el('li', null, s));
     fine.append(caveats); moreBox.append(fine);
     const ag = el('details', 'fine'); ag.append(el('summary', null, 'Use it with Claude in Chrome'));
     ag.append(el('p', null, 'Every box has a label, and the page offers tools (window.BRAG, and WebMCP where the browser has it). Ask Claude, for example:'));
@@ -339,7 +339,7 @@
     /* retrieval, both sides (real work, timed): RAG searches the sentences; Bigger finds facts by logic */
     let t = performance.now(); const p = await ragSearch(q); const pF = ragFacts(p); const pFind = performance.now() - t; const pClash = p.found.filter((x) => D.check(kb, x.chunk).clash).length;
     t = performance.now();
-    /* how Bigger heard the line (the BRAG subject's listening lines): a request is never told to the engine; it becomes the
+    /* how Bigger heard the line (the listening lines): a request is never told to the engine; it becomes the
        question its lesson line names ("find X" -> "Where is X?") or a list of every X Bigger holds. Asking never changes what Bigger holds. */
     const heard = mood === 'request' ? B.listening.listen(q, hearing, { world: kb.world.W, run: (x) => { const e = B.engine.execute(x, B.brain, kb.world.W); const a = B.answering.answer(e, policies, x); return { said: a.applied?.length ? a.said : e.said, why: e.why, asks: a.asks ?? [] }; } }) : null;
     const bq = heard?.asked ?? `${q.replace(/[.!?\s]+$/, '')}?`; let bqUsed = bq; const listed = heard && !heard.asked ? heard : null;
@@ -604,7 +604,7 @@
     $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : '';  for (const b of $('extabs').children) b.classList.toggle('on', b.dataset.id === id); $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
     renderData(); $('docs').value = S.docs; chatLines = []; reset(); }
   for (const [id, smp] of Object.entries(window.SAMPLES).filter(([, x]) => x.data)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
-  /* the example tabs: same page, same BRAG subject, another table */
+  /* the example tabs: same page, same listen-and-answer lines, another table */
   for (const id of ['search', 'handbook', 'assets']) { const b = el('button', null, window.SAMPLES[id].tab); b.dataset.id = id; b.dataset.testid = `example-tab-${id}`; b.setAttribute('role', 'tab');
     b.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); }; $('extabs').append(b); }
   setupSection();
@@ -627,7 +627,7 @@
 
   /* the answering subject: plain lines ("When I was not told, I say I don't know.") that word Bigger's answer when the engine notices something */
   const B = window.Bigger; let policies = B.answering.readPolicies(B.answering.lesson); let hearing = B.listening.readListening(B.listening.lesson);
-  /* the one BRAG subject holds both kinds of lines: how Bigger answers (answering) and how it listens (question, request,
+  /* the listen-and-answer lines holds both kinds of lines: how Bigger answers (answering) and how it listens (question, request,
      something to learn). Each reader takes its own lines; a line neither reads is named back. */
   /* the line readers, one place: which lines of a text Bigger (or the page) reads, and which it can not */
   /* kinds of words (owner Dec 4: teach the concept once): "What, who and where are question words." names a kind; a line that says
@@ -662,7 +662,7 @@
   for (const id of ['basics', 'subj']) for (const k of ['s', 'l', 'u']) { const ta = $(`${id}-${k}`); if (!ta) continue;
     ta.addEventListener('focus', () => { base[id] = $(id).value; });
     ta.addEventListener('input', () => { fromPane = true; try { $(id).value = compose({ s: $(`${id}-s`).value, l: $(`${id}-l`).value, u: $(`${id}-u`).value }); $(id).dispatchEvent(new Event('input')); } finally { fromPane = false; } }); }
-  /* Everyday basics come first, then the BRAG subject: one text to every reader */
+  /* Everyday basics come first, then the listen-and-answer lines: one text to every reader */
   function readSubject() { const bu = linesRead($('basics').value).unread; $('basicsmsg').textContent = `${$('basics').value.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length - bu.length} lines read.${bu.length ? ` Not read: ${bu.map((l) => `"${l}"`).join(', ')}` : ''}`;
     const text = expandKinds(`${$('basics').value}\n${webText()}\n${$('subj').value}`).text; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
     const unread = linesRead(`${$('basics').value}\n${$('subj').value}`).unread.filter((l) => $('subj').value.split('\n').map((x) => x.trim()).includes(l)); syncDown();
