@@ -175,7 +175,10 @@
     const agd = el('details', 'fine'); agd.append(el('summary', null, 'Claude in Chrome and the page tools'));
     for (const t of ['The page offers its tools to browser agents: WebMCP where the browser has it, and window.BRAG for any script. An agent should call guide first: it explains the page, the rules, and every tool.', 'Pick "Claude in Chrome" as the model and the LLM windows wait for Claude: it reads each step with get_pending_llm_task and answers with submit_llm_answer, under the same prompt and card checks as any model.', 'Claude can make examples for you (create_example), run their test questions (run_test_questions), and delete them. They stay in your browser under "Made by Claude".', 'The page only knows an agent is here once it calls a tool; then the "Agent connected" chip lights up.']) agd.append(el('p', null, t)); moreBox.append(agd);
     const gap = el('details', 'fine'); gap.append(el('summary', null, 'Known gaps'));
-    for (const t of ['Definition lines like "A doubt is when someone is unsure." and "X is to not Y" are not read correctly by the engine yet, so they are not used in the basics; the checker names them. Engine steps for them are in progress.', 'Indirect questions ("Do you know where Leo is?") and "who\'s in Paris?" are not read yet.']) gap.append(el('p', null, t)); moreBox.append(gap);
+    for (const t of ['A line Bigger can not fully keep is left out and named, never stored wrong: definitions with words it does not know yet, every, some, most, past tense, hearsay ("Tom says ..."), "or" lines, numbers over 10. The checker names them. Engine steps for them are in progress.', 'The up-to-date list is under Known limits, next to the score, and in the spec.']) gap.append(el('p', null, t)); moreBox.append(gap);
+    /* roots: older systems that also took English, said honestly */
+    const roots = el('details', 'fine'); roots.dataset.testid = 'roots'; roots.append(el('summary', null, 'Roots: Bigger is not the first'));
+    for (const t of ['SHRDLU (Terry Winograd, MIT, 1968 to 1970) moved blocks on a pretend table. You could tell it things and ask about them in English, and it could even take a new word from a definition ("a steeple is ..."). But it only knew its small blocks world, and only the wordings its hand-written grammar covered.', 'CHAT-80 (David Warren and Fernando Pereira, Edinburgh, around 1980) answered English questions about world geography, quickly, on the computers of its day. Its facts were written in Prolog by its makers, not taught in English, and a question worded outside its grammar failed.', 'Bigger takes from both: plain English in, logic inside, small and fast. What is different: what it knows and how it listens are plain lines you can read and change; it learns from lessons and says back what it learned; and when it was not taught something, it says so or asks, instead of guessing.']) roots.append(el('p', null, t)); moreBox.append(roots);
     const fine = el('details', 'fine'); fine.append(el('summary', null, 'What the score does and does not mean'));
     const caveats = el('ul');
     for (const s of ['Measured offline with Qwen2.5-1.5B (the LLM writes the answer from facts, the same prompt for RAG and BRAG) on the 34 questions: BRAG with no LLM 34/34 at 0 tokens, with reasons. RAG + 1.5B LLM 18/34; the full table in the prompt 21/34; BRAG facts + LLM 19/34. These examples are written in simple school English on purpose, to show a large vocabulary is not always needed.',
@@ -772,7 +775,7 @@
     knownWords = new Set(words); for (const l of more.used) for (const w of l.toLowerCase().match(/[a-z']+/g) ?? []) words.add(w); // the subject's everyday basics
     for (const r of records() ?? []) for (const v of Object.values(r)) for (const w of String(v ?? '').toLowerCase().match(/[a-z']+/g) ?? []) words.add(w);
     const lines = [...$('docs').value.split(/\n+/), ...chatLines, ...B.baseLessons.map((l) => l.line)];
-    sug = window.Suggest.suggester({ lines, words: [...words] });
+    sug = window.Suggest.suggester({ lines, words: [...words] }); queueMicrotask(() => { try { renderDict(); } catch { /* the dictionary is not wired yet */ } });
   }
   function wireSuggest(input, strip, unk) {
     const before = () => input.value.slice(0, input.selectionStart ?? input.value.length);
@@ -783,7 +786,7 @@
       for (const x of list) { const btn = el('button', null, caseOf.get(x.word) ?? x.word); btn.type = 'button'; btn.title = x.why; btn.onmousedown = (e) => e.preventDefault(); btn.onclick = () => accept(x.word); strip.append(btn); }
       if (list.length) strip.append(el('span', 'hint', 'Tab takes the first'));
       const bad = [...new Set(sug.unknown(input.value).map((u) => u.word))]; unk.replaceChildren();
-      if (bad.length) { unk.append('Bigger does not know: '); for (const w of bad.slice(0, 12)) unk.append(el('u', null, w)); } }
+      if (bad.length) { unk.append('Bigger does not know: '); for (const w of bad.slice(0, 12)) unk.append(el('u', null, w)); const a = el('a', null, "See Bigger's words"); a.href = '#s-dict'; unk.append(a); } }
     input.addEventListener('input', show); input.addEventListener('click', show); input.addEventListener('focus', show); input.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) show(); });
     input.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey && strip.querySelector('button')) { e.preventDefault(); strip.querySelector('button').click(); } });
     return show;
@@ -826,6 +829,43 @@
     for (const w of tops) m.append(mapNode(w)); if (!tops.length) m.append(el('p', 'help', 'No words from this example yet.')); }
   function showInMap(w) { const m = $('wordmap'); m.replaceChildren(); const node = mapNode(w); node.classList.add('hit'); m.append(node); toggleNode(node, w, true);
     const back = el('button', 'btn sm', 'Back to the top words'); back.onclick = mapRoots; m.prepend(back); }
+  /* the dictionary (BRAG step 3): every word Bigger knows, A to Z, from what it holds; a combobox search filters it */
+  function dictEntries() { const m = new Map(); const add = (w, from, extra) => { if (!/^[a-z][a-z'-]*$/.test(w)) return; const e = m.get(w) ?? { w, from: new Set(), means: [] }; e.from.add(from); if (extra) e.means.push(extra); m.set(w, e); };
+    if (!kb) return m;
+    for (const x of worldWords()) add(x.n, FROM(x.from));
+    for (const [a, b] of more.means) if (!a.includes(' ')) add(a, 'Everyday basics', `${a} means ${b}`);
+    for (const w of knownWords) add(w, 'Base vocabulary');
+    return m; }
+  let dictSel = -1, dictMatches = [];
+  const dictFind = (q, all) => { if (!q) return []; const p = all.filter((e) => e.w.startsWith(q)), c = all.filter((e) => !e.w.startsWith(q) && e.w.includes(q)); return [...p, ...c]; };
+  function renderDict() { const box = $('dictlist'); if (!box) return; const all = [...dictEntries().values()].sort((a, b) => a.w.localeCompare(b.w));
+    const q = $('dictq').value.trim().toLowerCase(); const shown = q ? dictFind(q, all) : all;
+    $('dictcount').textContent = q ? `${shown.length} of ${all.length} words match "${q}"` : `${all.length} words Bigger knows right now (they change with the example and what you teach)`;
+    const byL = new Map(); for (const e of [...shown].sort((a, b) => a.w.localeCompare(b.w))) { const L = e.w[0].toUpperCase(); if (!byL.has(L)) byL.set(L, []); byL.get(L).push(e); }
+    box.replaceChildren(); $('dletters').replaceChildren();
+    for (const [L, es] of byL) { const h = el('h4', null, L); h.id = `dl-${L}`; const wrap = el('div', 'dwrap');
+      for (const e of es) { const b = el('button', 'dw', e.w); b.type = 'button'; b.dataset.w = e.w; b.title = [...e.from].join(', '); b.onclick = () => pickDict(e.w); wrap.append(b); }
+      box.append(h, wrap); const a = el('a', null, L); a.href = `#dl-${L}`; a.onclick = (ev) => { ev.preventDefault(); box.scrollTop = h.offsetTop - box.offsetTop; }; $('dletters').append(a); }
+    if (!shown.length) box.append(el('p', 'help', `"${q}" is not a word Bigger knows. A question with it gets "I don't know". Teach it one line made of words that are here.`));
+    dictOptions(q, all); }
+  function dictOptions(q, all) { const ul = $('dictopts'); dictMatches = dictFind(q, all).slice(0, 8); ul.replaceChildren(); dictSel = -1;
+    dictMatches.forEach((e, i) => { const li = el('li'); li.id = `dopt-${i}`; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false'); li.append(el('b', null, e.w), el('span', null, [...e.from][0])); li.onmousedown = (ev) => ev.preventDefault(); li.onclick = () => pickDict(e.w); ul.append(li); });
+    const open = dictMatches.length > 0 && document.activeElement === $('dictq'); ul.hidden = !open; $('dictq').setAttribute('aria-expanded', String(open)); }
+  function dictMove(d) { if (!dictMatches.length) return; dictSel = (dictSel + d + dictMatches.length) % dictMatches.length;
+    [...$('dictopts').children].forEach((li, i) => li.setAttribute('aria-selected', String(i === dictSel))); $('dictq').setAttribute('aria-activedescendant', `dopt-${dictSel}`); $(`dopt-${dictSel}`)?.scrollIntoView({ block: 'nearest' }); }
+  function pickDict(w) { const e = dictEntries().get(w); $('dictq').value = w; $('dictopts').hidden = true; $('dictq').setAttribute('aria-expanded', 'false'); renderDict();
+    for (const b of document.querySelectorAll('#dictlist .dw')) b.classList.toggle('on', b.dataset.w === w);
+    const d = $('dentry'); d.replaceChildren(); d.hidden = !e; if (!e) return;
+    d.append(el('h3', null, w), el('div', 'src', `From: ${[...e.from].join(' · ')}`)); const ul = el('ul');
+    for (const x of e.means) ul.append(el('li', null, x));
+    for (const [rel, v] of (kb?.world.W.w.has(w) ? linksOf(w) : [])) ul.append(el('li', null, `${rel} ${v}`));
+    const web = webLines.find((x) => x.word === w); if (web?.definition) ul.append(el('li', null, `${web.source} says (unconfirmed): ${web.definition}`));
+    if (!ul.children.length) ul.append(el('li', null, 'A word Bigger can read. Nothing more is held about it yet.'));
+    d.append(ul); }
+  $('dictq').addEventListener('input', renderDict); $('dictq').addEventListener('focus', () => dictOptions($('dictq').value.trim().toLowerCase(), [...dictEntries().values()]));
+  $('dictq').addEventListener('blur', () => { $('dictopts').hidden = true; $('dictq').setAttribute('aria-expanded', 'false'); });
+  $('dictq').addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); dictMove(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); dictMove(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); const m = dictMatches[Math.max(dictSel, 0)]; if (m) pickDict(m.w); } else if (e.key === 'Escape') { $('dictopts').hidden = true; $('dictq').setAttribute('aria-expanded', 'false'); } });
   $('wordsd').addEventListener('toggle', renderWords); $('wordq').addEventListener('input', renderWords);
   $('mapall').onclick = () => { mapRoots(); for (const nd of $('wordmap').querySelectorAll(':scope > .mn')) openBranch(nd, nd.dataset.w, 4); };
   $('mapnone').onclick = mapRoots;

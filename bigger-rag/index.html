@@ -447,6 +447,29 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 .choices.mine { margin-top: 12px; } .mine .mh { grid-column: 1 / -1; font-weight: 600; font-size: 13px; color: var(--muted); } .mineitem { cursor: default; } .mineitem .mrow { display: flex; gap: 6px; margin-top: 8px; }
 #llmchoices { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 1000px) { #llmchoices { grid-template-columns: 1fr 1fr; } } @media (max-width: 520px) { #llmchoices { grid-template-columns: 1fr; } }
 .limits { margin: 0 0 16px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); border-radius: var(--r); font-size: 13.5px; color: var(--muted); } .limits summary { cursor: pointer; } .limits b { color: var(--text); } .limits ul { margin: 6px 0; padding-left: 18px; } .limits li { margin: 4px 0; }
+
+/* the dictionary: every word Bigger knows, A to Z, with a combobox search that filters it */
+.dictrule { max-width: 760px; margin: 0 auto 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); font-size: 14px; }
+.dictbox { max-width: 760px; margin: 0 auto; }
+.dcombo { position: relative; }
+#dictq { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--fg); }
+#dictq:focus { outline: 2px solid var(--acc, #2a6fdb); outline-offset: 1px; }
+.dopts { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 24px rgba(0,0,0,.15); max-height: 320px; overflow: auto; }
+.dopts li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.dopts li[aria-selected="true"], .dopts li:hover { background: var(--line-soft, rgba(127,127,127,.12)); }
+.dopts li b { font-weight: 600; } .dopts li span, .dw small, .dentry .src { color: var(--dim); font-size: 12px; }
+.dentry { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.dentry h3 { margin: 0 0 4px; font-size: 20px; } .dentry ul { margin: 8px 0 0; padding-left: 18px; } .dentry li { margin: 2px 0; }
+.dcount { margin: 14px 0 6px; color: var(--dim); font-size: 13px; }
+.dletters { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; } .dletters a { font-size: 13px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg); text-decoration: none; }
+.dlist { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); padding: 4px 14px 12px; }
+.dlist h4 { position: sticky; top: 0; margin: 10px 0 4px; padding: 4px 0; background: var(--bg); font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--line); }
+.dwrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.dw { font: inherit; font-size: 14px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--fg); cursor: pointer; }
+.dw:hover, .dw.on { border-color: var(--fg); }
+.unk a { margin-left: 8px; font-size: 12px; }
+.hhead { margin-top: 18px; font-size: clamp(22px, 4.4vw, 34px); font-weight: 650; letter-spacing: -.01em; }
+.hnote { margin: 8px auto 0; max-width: 560px; color: var(--dim); font-size: 15px; }
 </style>
 </head>
 <body>
@@ -511,6 +534,8 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="hcenter">
       <div class="hname">b1663r</div>
       <div class="hsub">Bigger · an engine you teach in plain English</div>
+      <div class="hhead" data-testid="headline">Teach it a line. Ask. It understands.</div>
+      <div class="hnote">Teach and ask in <a href="#s-dict">words it knows</a>, and test it for what it is: it only knows what it is taught.</div>
       <div class="htag" id="htag" aria-live="polite">Only knows what it's taught.</div>
       <a class="hcue" href="#s-model">See how it works ↓</a>
     </div>
@@ -631,13 +656,28 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
       <div class="stp"><div class="stn">2</div><div class="stb"><b>Pick a demo</b><p class="help">Each is one small table, read the same way by RAG and BRAG.</p><div class="choices demos" id="democards"></div><div class="choices mine" id="mine" hidden data-testid="made-by-claude"></div></div></div>
     </div>
   </section>
+  <section class="sec reveal" id="s-dict" data-testid="dictionary">
+    <div class="shd"><span class="sk">BRAG · step 3 / Use Bigger's words</span><h2>Teach it in words it knows, then ask</h2>
+      <p>This is what the demo shows: teach Bigger a line, ask, and it understands. Bigger understands what it is taught, so write your text and your questions with the words in this list. Test it for what it is, not for what it is not: a question with a word that is not here gets "I don't know" by design, because Bigger does not guess. New words are underlined as you type.</p></div>
+    <div class="dictrule"><b>Missing a word? Teach it.</b> One line made of words that are here, like <code>Purchase means buy.</code>, then ask again: it understands. Or turn on <i>Use the web</i> under the chat box.</div>
+    <div class="dictbox">
+      <div class="dcombo">
+        <input id="dictq" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dictopts" autocomplete="off" spellcheck="false" placeholder="Search a word, e.g. buy" aria-label="Search the words Bigger knows" data-testid="dict-search">
+        <ul id="dictopts" role="listbox" class="dopts" hidden data-testid="dict-options"></ul>
+      </div>
+      <div class="dentry" id="dentry" data-testid="dict-entry" hidden></div>
+      <div class="dcount" id="dictcount" data-testid="dict-count"></div>
+      <div class="dletters" id="dletters" data-testid="dict-letters"></div>
+      <div class="dlist" id="dictlist" data-testid="dict-list"></div>
+    </div>
+  </section>
   <section class="sec reveal" id="s-ask">
-    <div class="shd"><span class="sk">BRAG · step 3 / Try it</span><h2>Same question, three chat windows</h2>
+    <div class="shd"><span class="sk">BRAG · step 4 / Try it</span><h2>Same question, three chat windows</h2>
       <p>Each window is its own chat. RAG searches for similar sentences; BRAG lets Bigger find facts by logic; an LLM, when you pick one, only words the answer and picks a card. <span class="key"><i class="k-big"></i>Bigger</span> <span class="key"><i class="k-llm"></i>LLM</span> <span class="key"><i class="k-srch"></i>Search</span> <span class="key"><i class="k-code"></i>Code</span></p></div>
     <div class="try" id="tryrow"></div>
     <div class="runbar" id="runbar"></div>
     <div class="score" id="score" data-testid="score"></div>
-    <details class="limits" data-testid="known-limits"><summary><b>Known limits.</b> The 34 of 34 is on this demo's data. Engine steps 32 to 34 are in this copy; more are on the way.</summary>
+    <details class="limits" data-testid="known-limits"><summary><b>Known limits.</b> The 34 of 34 is on this demo's data. Engine steps 32 to 45 are in this copy; more are on the way.</summary>
       <p><b>Read now:</b> "not" and "no" ("Jod has no eggs." then "Does Jod have eggs?" gives no), indirect questions ("Do you know where Leo is?") and possessives ("Zed's cat is red." then "Is Zed's cat red?" gives yes). A line Bigger can not fully keep is left out and named, never stored wrong: definitions with words it does not know yet, every, some, most, past tense, hearsay ("Tom says ..."), "or" lines ("Kit is a cat or a dog."), numbers over 10.</p>
       <p>Loading an example takes about 10 seconds in this copy.</p>
       <p>The full list: <a href="spec.html#b8">Limitations</a>.</p>
@@ -652,7 +692,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="lanes" id="chat" data-testid="chat" aria-live="polite"></div>
   </section>
   <section class="sec reveal" id="s-more" data-testid="more"></section>
-  <nav class="fmenu" id="fmenu" aria-label="Sections" data-testid="section-menu"><a href="#hero">Top</a><a href="#s-model">What</a><a href="#s-data">Teach</a><a href="#s-uses">Use cases</a><a href="#s-vs">BRAG</a><a href="#s-ask">Try</a><a href="#s-more">Docs</a></nav>
+  <nav class="fmenu" id="fmenu" aria-label="Sections" data-testid="section-menu"><a href="#hero">Top</a><a href="#s-model">What</a><a href="#s-data">Teach</a><a href="#s-uses">Use cases</a><a href="#s-vs">BRAG</a><a href="#s-dict">Words</a><a href="#s-ask">Try</a><a href="#s-more">Docs</a></nav>
 </div>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
