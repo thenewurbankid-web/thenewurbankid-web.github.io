@@ -14,7 +14,7 @@
       li.append(el('div', 'says', r.kept ? `says back: ${r.saysBack.join(' ')}` : `could not read it${r.newWords.length ? `; words it doesn't hold yet: ${r.newWords.join(', ')}` : ''}. Say it with simpler words.`)); ul.append(li); }
     score = { rag: blank(), big: blank() }; renderScore(); intro();
   }
-  const blank = () => ({ asked: 0, right: 0, wrong: 0, missed: 0, tokens: 0, clashes: 0, graded: 0 });
+  const blank = () => ({ ms: 0, asked: 0, right: 0, wrong: 0, missed: 0, tokens: 0, clashes: 0, graded: 0 });
   const isSample = () => $('facts').value.trim() === S.facts.trim() && $('docs').value.trim() === S.docs.trim();
 
   function intro() {
@@ -45,23 +45,24 @@
   function ask(q) {
     q = q.trim(); if (!q || !kb) return; const chat = $('chat');
     chat.append(el('div', 'q', q));
-    const p = D.plainRag(ix, q), b = D.biggerRag(ix, kb, q);
+    let t = performance.now(); const p = D.plainRag(ix, q); const pMs = performance.now() - t; t = performance.now(); const b = D.biggerRag(ix, kb, q); const bMs = performance.now() - t;
     const pClash = p.found.filter((r) => D.check(kb, r.chunk).clash).length;
     const pair = el('div', 'pair');
-    pair.append(card('Plain RAG', false, p.answer, grade(q, p.answer), [`${p.tokens} tokens to an LLM`, `${p.found.length} passages`, pClash ? { warn: `${pClash} clash with the facts` } : null], () => howRag(p)));
+    pair.append(card('Plain RAG', false, p.answer, grade(q, p.answer), [ms(pMs), `${p.tokens} tokens to an LLM`, `${p.found.length} passages`, pClash ? { warn: `${pClash} clash with the facts` } : null], () => howRag(p)));
     const status = b.by === 'bigger' ? 'answered from facts' : b.answer ? 'found in documents' : 'does not know';
-    pair.append(card('RAG + Bigger', true, b.by === 'bigger' ? cap(b.answer) : b.answer ?? (b.missing?.length ? `I don't know. No passage I kept mentions ${b.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.'), grade(q, b.answer), [status, `${b.tokens} tokens to an LLM`, b.dropped?.length ? `${b.dropped.length} passages dropped` : null], () => howBig(b), b.answer == null));
+    pair.append(card('RAG + Bigger', true, b.by === 'bigger' ? cap(b.answer) : b.answer ?? (b.missing?.length ? `I don't know. No passage I kept mentions ${b.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.'), grade(q, b.answer), [ms(bMs), status, `${b.tokens} tokens to an LLM`, b.dropped?.length ? `${b.dropped.length} passages dropped` : null], () => howBig(b), b.answer == null));
     chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    tally(score.rag, grade(q, p.answer), p.tokens, pClash); tally(score.big, grade(q, b.answer), b.tokens, 0); renderScore();
+    tally(score.rag, grade(q, p.answer), p.tokens, pClash, pMs); tally(score.big, grade(q, b.answer), b.tokens, 0, bMs); renderScore();
   }
+  const ms = (v) => ({ time: v < 1 ? `${v.toFixed(2)} ms` : v < 1000 ? `${v.toFixed(1)} ms` : `${(v / 1000).toFixed(2)} s` });
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
-  function tally(s, g, tokens, clashes) { s.asked++; s.tokens += tokens; s.clashes += clashes; if (g) { s.graded++; s[g]++; } }
+  function tally(s, g, tokens, clashes, took) { s.ms += took; s.asked++; s.tokens += tokens; s.clashes += clashes; if (g) { s.graded++; s[g]++; } }
 
   function card(name, big, answer, g, meta, how, none = false) {
     const c = el('div', `card${big ? ' bg' : ''}`); const who = el('div', 'who'); who.append(el('span', 'name', name));
     if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
     c.append(who); c.append(el('div', `ans${answer == null || none ? ' none' : ''}`, answer ?? 'No sentence found.'));
-    const m = el('div', 'meta'); for (const x of meta) if (x) m.append(typeof x === 'string' ? el('span', null, x) : el('span', 'warn', x.warn)); c.append(m);
+    const m = el('div', 'meta'); for (const x of meta) if (x) m.append(typeof x === 'string' ? el('span', null, x) : x.time ? el('span', 'time', `⏱ ${x.time}`) : el('span', 'warn', x.warn)); c.append(m);
     const d = el('details', 'how'); d.append(el('summary', null, 'How it got this')); d.addEventListener('toggle', () => { if (d.open && d.children.length === 1) how().forEach((n) => d.append(n)); }, { once: false }); c.append(d);
     return c;
   }
@@ -92,7 +93,7 @@
       if (!s.asked) { side.append(el('div', 'empty', 'Ask a question to start the score.')); box.append(side); continue; }
       const nums = el('div', 'nums'); const n = (cls, v, l) => { const d = el('div', cls); d.append(el('b', null, String(v))); d.append(document.createTextNode(l)); nums.append(d); };
       if (s.graded) { n('g', s.right, 'right'); n('w', s.wrong, 'wrong'); n('m', s.missed, 'missed'); } else n('', s.asked, 'asked');
-      n('', s.tokens, 'LLM tokens'); if (k === 'rag') n('m', s.clashes, 'clashing passages read'); side.append(nums); box.append(side); }
+      n('', s.tokens, 'LLM tokens'); n('', ms(s.ms / s.asked).time, 'avg per turn'); if (k === 'rag') n('m', s.clashes, 'clashing passages read'); side.append(nums); box.append(side); }
   }
 
   $('ask').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value; $('q').value = ''; ask(q); });
