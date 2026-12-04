@@ -92,6 +92,22 @@ details.how code { font-family: var(--mono); font-size: 12px; color: var(--text)
 .llm [hidden] { display: none !important; }
 .bar { height: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
 .bar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.explain { font-size: 12.5px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-left: 3px solid var(--bigger); border-radius: 6px; padding: 10px 12px; }
+.explain b { color: var(--text); font-weight: 600; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+.legend .c { color: var(--warn); } .legend .n { color: var(--dim); } .legend .d { color: var(--dim); }
+.facts { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r); max-height: 420px; overflow: auto; font-size: 12.5px; }
+.facts li { padding: 6px 10px; border-bottom: 1px solid #333; display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; align-items: start; }
+.facts li:last-child { border: 0; }
+.facts li .i { color: var(--good); } .facts li.clash .i, .facts li.clash .l { color: var(--warn); } .facts li.no .i, .facts li.no .l, .facts li.had .i, .facts li.had .l, .facts li.gone .l { color: var(--dim); }
+.facts li.gone .l { text-decoration: line-through; }
+.facts .says { color: var(--dim); font-size: 12px; }
+.facts .src { font-size: 10.5px; color: var(--bigger); border: 1px solid #5a3d5c; border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+.facts .del { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; padding: 0 6px; font-size: 12px; }
+.facts .del:hover { color: var(--text); border-color: var(--muted); }
+.told { align-self: flex-start; max-width: 70%; background: var(--panel); border: 1px solid #5a3d5c; border-radius: 14px 14px 14px 4px; padding: 8px 14px; font-size: 13.5px; }
+.told .who { font-size: 11px; color: var(--bigger); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; margin-bottom: 2px; }
+.told .says { color: var(--muted); font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -129,28 +145,30 @@ details.how code { font-family: var(--mono); font-size: 12px; color: var(--text)
       </div>
     </section>
     <section>
-      <h2>Facts Bigger trusts <small id="factcount"></small></h2>
-      <p class="help">Plain sentences. Bigger reads each one and says back what it learned. Lines it can't read are shown below.</p>
-      <textarea id="facts" rows="8" spellcheck="false"></textarea>
-    </section>
-    <section>
-      <h2>Documents to search <small id="doccount"></small></h2>
-      <p class="help">Paste your own paragraphs. A blank line starts a new passage. Both sides search these.</p>
+      <h2>Paragraphs <small id="doccount"></small></h2>
+      <p class="help">Paste your own text. A blank line starts a new passage.</p>
       <textarea id="docs" rows="12" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="use">Re-read paragraphs</button>
+        <button class="btn ghost" id="sample">Load the sample</button>
+      </div>
     </section>
-    <div class="row">
-      <button class="btn" id="use">Use this text</button>
-      <button class="btn ghost" id="sample">Load the sample</button>
-      <button class="btn ghost" id="copyfacts" title="Also tell Bigger every sentence of the documents">Teach the documents too</button>
+    <div class="explain">
+      <b>Where the facts come from.</b> The paragraphs are the only way to change Bigger's facts, apart from the chat. RAG searches the paragraphs as they are. Bigger reads them line by line, in order, into the facts below. If a later line says something different from a fact it already holds, Bigger flags the clash and keeps the first fact. You can also tell Bigger a fact in the chat, such as "The hat is on the box." What you say in the chat replaces a clashing fact, and you can delete it again.
     </div>
-    <details class="report" id="report" open><summary id="reportsum">What Bigger read</summary><ul id="reportlist"></ul></details>
+    <section>
+      <h2>Bigger's facts <small id="factcount"></small></h2>
+      <p class="help">Read-only. Edit the paragraphs, or tell Bigger in the chat.</p>
+      <div class="legend"><span>✓ learned</span><span class="c">⚠ clash, not learned</span><span class="n">✗ could not read</span><span class="d">· already knew</span></div>
+      <ul class="facts" id="reportlist"></ul>
+    </section>
   </aside>
   <main>
     <div class="score" id="score"></div>
     <div class="chat" id="chat" aria-live="polite"></div>
     <div class="composer">
-      <form id="ask"><input id="q" autocomplete="off" placeholder="Ask a question about the text, e.g. How many pigs does the farm have?" aria-label="Question"><button class="btn" type="submit">Ask both</button></form>
-      <div class="note">Runs in your browser. Both sides use the same answer step, chosen on the left: no LLM, a model in your browser, or your own API. Bigger answers from its facts with no LLM call.</div>
+      <form id="ask"><input id="q" autocomplete="off" placeholder="Ask a question (end with ?) or tell Bigger a fact, e.g. The hat is on the box." aria-label="Question"><button class="btn" type="submit">Send</button></form>
+      <div class="note">Runs in your browser. Both sides use the same answer step, chosen on the left: no LLM, a model in your browser, or your own API. Bigger answers from its facts with no LLM call. A line without a question mark is a fact for Bigger.</div>
     </div>
   </main>
 </div>

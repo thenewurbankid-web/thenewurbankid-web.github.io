@@ -38,19 +38,39 @@
   }
 
   /* ---------- Bigger ---------- */
-  function teach(factText) {
-    const b = B(); const lines = factsOf(factText); const pack = []; const report = [];
+  /* Bigger reads the paragraphs line by line, in order, into its facts (first said wins: a later line that would change a fact
+     is not learned, it is flagged). Then it reads what the user said in the chat: the user's word wins, so a chat line that
+     clashes replaces the paragraph lines behind the old fact. The facts list is read-only: it only changes through these two. */
+  function teach(paraText, chat = []) {
+    const b = B(); const pack = []; const report = []; const lines = [...factsOf(paraText).map((line) => ({ line, from: 'paragraphs' })), ...chat.map((line) => ({ line, from: 'chat' }))];
     const ok0 = b.allowedWords(b.buildWorld(b.engine, b.brain, b.baseLessons, []), b.engineSource);
-    for (const line of lines) {
-      const before = b.buildWorld(b.engine, b.brain, b.baseLessons, pack); const k0 = new Set(b.knows(before.W).told);
-      const after = b.buildWorld(b.engine, b.brain, b.baseLessons, [...pack, { line, source: { layer: 3, name: 'your facts' } }]);
-      const added = b.knows(after.W).told.filter((s) => !k0.has(s));
+    const told = (pk) => b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, pk).W).told;
+    const entry = (line, from) => ({ line, source: { layer: 3, name: from === 'chat' ? 'chat' : 'paragraphs' } });
+    for (const { line, from } of lines) {
+      const k0 = told(pack); const now = told([...pack, entry(line, from)]);
+      const added = now.filter((s) => !k0.includes(s)); const clash = clashOf(k0, now);
       const unknown = [...new Set((line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !known(ok0, w)))];
-      if (added.length) pack.push({ line, source: { layer: 3, name: 'your facts' } });
-      report.push({ line, kept: added.length > 0, saysBack: added, newWords: unknown });
+      const r = { line, from, kept: false, clash, saysBack: added, newWords: unknown, replaced: [] };
+      if (from === 'chat' && added.length && clash) { /* the user's correction wins: take out the lines that said the old fact */
+        for (const c of clash) for (const old of report) if (old.kept && old.saysBack.includes(c.was)) { old.kept = false; old.replacedBy = line; const i = pack.findIndex((e) => e.line === old.line); if (i >= 0) pack.splice(i, 1); r.replaced.push(c); }
+        r.clash = null; }
+      r.kept = added.length > 0 && !r.clash; r.already = !added.length && !unknown.length;
+      if (r.kept) pack.push(entry(line, from)); report.push(r);
     }
     const world = b.buildWorld(b.engine, b.brain, b.baseLessons, pack);
     return { world, pack, report, told: b.knows(world.W).told };
+  }
+  /* a change is a CLASH when reading a line makes Bigger drop a fact it held (the cows move from the barn to the field), say the
+     same fact with another number (3 pigs / 5 pigs) or flip can / can not. Not a clash: learning a closer kind ("a girl is a
+     thing" becomes "a girl is a person"), or a change the line explains with an action Bigger read ("Ben gets 2 eggs": 4 -> 6). */
+  function clashOf(k0, now) {
+    const nowSet = new Set(now), had = new Set(k0); const added = now.filter((s) => !had.has(s));
+    if (added.some((s) => / did "/.test(s))) return null;
+    const dropped = k0.filter((x) => !nowSet.has(x) && !/ kind of thing\.$/.test(x));
+    const flips = added.flatMap((n) => k0.filter((o) => clashes(o, n)).map((o) => ({ was: o, now: n })));
+    const out = [...dropped.map((was) => ({ was, now: added.find((n) => shapeOf(n)[0] === shapeOf(was)[0]) ?? '(dropped)' })), ...flips];
+    const seen = new Set(); const uniq = out.filter((c) => { const k = c.was + '|' + c.now; if (seen.has(k)) return false; seen.add(k); return true; });
+    return uniq.length ? uniq : null;
   }
   const known = (ok, w) => ok.has(w) || (w.endsWith('s') && ok.has(w.slice(0, -1))) || (w.endsWith('es') && ok.has(w.slice(0, -2))) || (w.endsWith('ies') && ok.has(w.slice(0, -3) + 'y')) || /^\d+$/.test(w);
 
@@ -63,13 +83,10 @@
     const noNot = (x) => x.filter((w) => w !== 'not').join(' ');
     return a.includes('not') !== c.includes('not') && noNot(a) === noNot(c);
   }
-  function check(kb, chunk) {
-    const b = B(); const told = new Set(kb.told);
-    const after = b.buildWorld(b.engine, b.brain, b.baseLessons, [...kb.pack, ...chunk.sents.map((line) => ({ line, source: { layer: 3, name: `passage ${chunk.id}` } }))]);
-    const now = b.knows(after.W).told; const nowSet = new Set(now);
-    const dropped = kb.told.filter((s) => !nowSet.has(s)); const added = now.filter((s) => !told.has(s));
-    const flips = added.flatMap((n) => kb.told.filter((o) => clashes(o, n)).map((o) => ({ was: o, now: n })));
-    return { clash: dropped.length > 0 || flips.length > 0, why: [...dropped.map((s) => ({ was: s, now: added.find((n) => shapeOf(n)[0] === shapeOf(s)[0]) ?? '(dropped)' })), ...flips] };
+  function check(kb, chunk) { /* a passage, read on top of the facts: does any of it clash? */
+    const b = B();
+    const now = b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, [...kb.pack, ...chunk.sents.map((line) => ({ line, source: { layer: 3, name: `passage ${chunk.id}` } }))]).W).told;
+    const why = clashOf(kb.told, now); return { clash: !!why, why: why ?? [] };
   }
   /* Bigger's groups widen the search: for each word of the question, the kind it belongs to and the things of that kind */
   function widen(kb, question) {

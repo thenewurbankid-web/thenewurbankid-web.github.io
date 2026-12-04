@@ -1,27 +1,45 @@
-// The page: two text boxes (facts Bigger trusts, documents to search), a chat that asks both sides, and a running score.
+// The page: paragraphs (RAG searches them, Bigger reads them into read-only facts), a chat that asks both sides or tells Bigger a fact, and a running score.
 (() => {
   const D = window.RagDemo, S = window.SAMPLE, $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   let ix = null, kb = null, chunks = [], score = null;
 
+  let chatLines = [];
   function apply() {
-    chunks = D.chunksOf($('docs').value); ix = D.index(chunks); kb = D.teach($('facts').value);
+    chunks = D.chunksOf($('docs').value); ix = D.index(chunks); kb = D.teach($('docs').value, chatLines);
     $('doccount').textContent = `${chunks.length} passages`;
-    const kept = kb.report.filter((r) => r.kept).length; $('factcount').textContent = `${kept} of ${kb.report.length} read`;
-    $('reportsum').textContent = `What Bigger read: ${kept} of ${kb.report.length} lines`;
+    const kept = kb.report.filter((r) => r.kept).length; $('factcount').textContent = `${kept} of ${kb.report.length} lines learned`;
     const ul = $('reportlist'); ul.replaceChildren();
-    for (const r of kb.report) { const li = el('li'); const head = el('div', null, `${r.kept ? '✓' : '✗'} ${r.line}`); head.style.color = r.kept ? 'var(--text)' : 'var(--warn)'; li.append(head);
-      li.append(el('div', 'says', r.kept ? `says back: ${r.saysBack.join(' ')}` : `could not read it${r.newWords.length ? `; words it doesn't hold yet: ${r.newWords.join(', ')}` : ''}. Say it with simpler words.`)); ul.append(li); }
-    score = { rag: blank(), big: blank() }; renderScore(); intro();
+    for (const r of kb.report) {
+      const kind = r.kept ? 'ok' : r.replacedBy ? 'gone' : r.clash ? 'clash' : r.already ? 'had' : 'no';
+      const li = el('li', kind); li.append(el('span', 'i', { ok: '✓', gone: '↺', clash: '⚠', had: '·', no: '✗' }[kind]));
+      const body = el('div'); const l = el('span', 'l', r.line); body.append(l); if (r.from === 'chat') body.append(el('span', 'src', 'from chat'));
+      const why = kind === 'ok' ? `says back: ${r.saysBack.join(' ')}${r.replaced.length ? ` · replaced: ${r.replaced.map((c) => `"${c.was}"`).join(', ')}` : ''}`
+        : kind === 'gone' ? `replaced from chat by "${r.replacedBy}"` : kind === 'clash' ? r.clash.map((c) => `already holds "${c.was}"; this says "${c.now}"`).join('; ')
+        : kind === 'had' ? 'already knew this' : `could not read it${r.newWords.length ? `; words it doesn't hold: ${r.newWords.join(', ')}` : ''}`;
+      body.append(el('div', 'says', why)); li.append(body);
+      if (r.from === 'chat') { const x = el('button', 'del', '×'); x.title = 'Delete this fact'; x.setAttribute('aria-label', `Delete "${r.line}"`); x.onclick = () => { chatLines = chatLines.filter((c) => c !== r.line); relearn(`Deleted "${r.line}". Bigger re-read the paragraphs without it.`); }; li.append(x); } else li.append(el('span'));
+      ul.append(li); }
+  }
+  function reset() { apply(); score = { rag: blank(), big: blank() }; renderScore(); intro(); }
+  function relearn(note) { apply(); if (note) { const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'), el('div', null, note)); $('chat').append(t); t.scrollIntoView({ behavior: 'smooth', block: 'end' }); } }
+  /* a line without a question mark is a fact for Bigger: it reads it, and says back what it learned or why it could not */
+  function tell(line) {
+    line = line.trim().replace(/([^.!])$/, '$1.'); $('chat').append(el('div', 'q', line));
+    chatLines = [...chatLines.filter((c) => c !== line), line]; apply();
+    const r = kb.report.filter((x) => x.from === 'chat' && x.line === line).at(-1); const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'));
+    if (r?.kept) { t.append(el('div', null, `Got it: ${r.saysBack.join(' ')}`)); if (r.replaced.length) t.append(el('div', 'says', `This replaces ${r.replaced.map((c) => `"${c.was}"`).join(', ')}. You can delete it in the facts list.`)); }
+    else { chatLines = chatLines.filter((c) => c !== line); apply(); t.append(el('div', null, r?.already ? 'I already knew that.' : `I couldn't read that${r?.newWords.length ? `. Words I don't hold yet: ${r.newWords.join(', ')}` : ''}. Try simpler words.`)); }
+    $('chat').append(t); t.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }
   const blank = () => ({ ms: 0, asked: 0, right: 0, wrong: 0, missed: 0, tokens: 0, clashes: 0, graded: 0 });
-  const isSample = () => $('facts').value.trim() === S.facts.trim() && $('docs').value.trim() === S.docs.trim();
+  const isSample = () => !chatLines.length && $('docs').value.trim() === S.docs.trim();
 
   function intro() {
     const chat = $('chat'); chat.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
     box.append(el('h2', null, 'Ask once, see both answers'));
     box.append(el('p', null, 'Plain RAG searches the documents and reads the best sentence. RAG + Bigger runs the same search and reader, with Bigger in front:'));
-    const ol = el('ol'); for (const s of ['Bigger answers straight away when the facts it was told hold the answer, so no LLM tokens are spent.', 'Otherwise it widens the search with the groups it holds (a pig is an animal).', 'It reads each passage on top of its facts and drops the ones that clash (5 pigs when it was told 3).', 'If the question has a word nothing mentions, it says it doesn\'t know instead of guessing.']) ol.append(el('li', null, s));
+    const ol = el('ol'); for (const s of ['Bigger reads the paragraphs into facts. When its facts hold the answer, it answers straight away and no LLM tokens are spent.', 'Otherwise it widens the search with the groups it holds (a pig is an animal).', 'It reads each passage on top of its facts and drops the ones that clash (5 pigs when it read 3 first).', 'If the question has a word nothing mentions, it says it doesn\'t know instead of guessing.']) ol.append(el('li', null, s));
     box.append(ol);
     box.append(el('p', null, isSample() ? 'The sample has old, wrong and look-alike passages on purpose. Try a question, or run them all:' : 'Your own text is loaded. Ask a question about it below.'));
     const chips = el('div', 'chips');
@@ -92,7 +110,7 @@
   }
   function howBig(b, llm) {
     const out = []; if (llm && !llm.error && !llm.skipped) out.push(el('div', null, `The LLM read only the kept passages and wrote: "${llm.raw}" (${ms(llm.ms).time})`));
-    if (b.by === 'bigger') { out.push(el('div', null, 'Bigger answered from the facts it was told. No search, no LLM.'));
+    if (b.by === 'bigger') { out.push(el('div', null, 'Bigger answered from its facts. No search, no LLM.'));
       const ch = el('div'); ch.append(el('span', null, 'Because: ')); ch.append(el('code', null, b.because)); out.push(ch);
       for (const s of [...new Set(b.sources)]) out.push(el('div', 'tag', `fact: ${s}`)); return out; }
     out.push(el('div', null, `Bigger could not answer from its facts (${b.asked.because || b.asked.said}).`));
@@ -130,11 +148,10 @@
   if (store) { $('llmkind').value = store.kind ?? 'none'; $('wlmodel').value = store.wl ?? $('wlmodel').value; $('apibase').value = store.base ?? ''; $('apimodel').value = store.model ?? ''; $('remember').checked = !!store.remember; $('apikey').value = store.key ?? ''; }
   showLLM();
 
-  $('ask').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value; $('q').value = ''; ask(q); });
-  $('use').onclick = apply;
-  $('sample').onclick = () => { $('facts').value = S.facts; $('docs').value = S.docs; apply(); };
-  $('copyfacts').onclick = () => { $('facts').value = ($('facts').value.trim() + '\n' + $('docs').value.trim()).trim(); apply(); };
+  $('ask').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); $('q').value = ''; if (!q) return; if (/\?\s*$/.test(q)) ask(q); else queue = queue.then(() => tell(q)); });
+  $('use').onclick = reset;
+  $('sample').onclick = () => { $('docs').value = S.docs; chatLines = []; reset(); };
   $('toggle').onclick = () => { const a = $('app'); if (matchMedia('(max-width: 860px)').matches) a.classList.toggle('open'); else a.classList.toggle('closed'); };
   $('aboutlink').onclick = (e) => { e.preventDefault(); $('about')?.scrollIntoView({ behavior: 'smooth' }); };
-  $('facts').value = S.facts; $('docs').value = S.docs; apply();
+  $('docs').value = S.docs; reset();
 })();

@@ -1,29 +1,26 @@
-// The sample set: facts Bigger is told (trusted), documents RAG searches (some old, some wrong), and questions with the right answer.
+// The sample: paragraphs (RAG searches them; Bigger reads them in order into facts, first said wins) and questions with the right answer.
 window.SAMPLE = {
-  facts: `Nell is a girl. A girl is a person. Nell has a farm. The farm has 3 pigs. The farm has 2 cows. A cow is an animal. A pig is an animal. Rex can run. Rex is big. Nell has a red hat. The hat is on the bed. The cows are in the barn. Ben is a boy. Ben has 4 eggs. Ben gets 2 eggs. Nell can not fly. The barn is red.`,
-  docs: `Nell has a farm near the river. She works there every day and sells milk at the market.
+  docs: `Nell is a girl. A girl is a person. Nell has a farm. Nell can not fly. She sells milk at the market.
 
-The farm has 3 pigs. The pigs like mud and sleep in the shade.
+The farm has 3 pigs. A pig is an animal. The pigs like mud and sleep in the shade.
+
+The farm has 2 cows. A cow is an animal. The cows are in the barn. The barn is red.
+
+Nell has a red hat. The hat is on the bed.
+
+Ben is a boy. Ben has 4 eggs. Ben gets 2 eggs. He helps on the farm.
+
+Rex is a dog. Rex is big. Rex can run. He guards the gate.
 
 Last year's list. The farm has 5 pigs. Some were sold in the spring.
 
-The farm has 2 cows. The cows are in the barn at night.
-
-People in town talk a lot. They say the cows are in the field all winter.
-
-Nell has a red hat. The hat is on the bed in the small house.
+People in town talk a lot. The cows are in the field.
 
 A story for kids. Nell can fly over the barn on a windy day.
 
-Ben is a boy who helps on the farm. Ben has 4 eggs. Ben gets 2 eggs from the hens.
-
 Price list from the shop. Ben has 10 eggs to sell for one coin each.
 
-Tom has a farm too. Tom's farm has 8 pigs and a horse named Star.
-
-Rex is a big dog. Rex can run fast and guards the gate.
-
-The barn is red. The cat is in the box by the door.`,
+Tom has a farm too. Tom's farm has 8 pigs and a horse named Star.`,
   questions: [
     { q: 'How many pigs does the farm have?', right: ['3'], wrong: ['5', '8'] },
     { q: 'Where are the cows?', right: ['barn'], wrong: ['field'] },
