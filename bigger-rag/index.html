@@ -174,12 +174,14 @@ label.check { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
       <h2>Sample</h2>
       <select id="samplepick" aria-label="Sample" data-testid="sample-pick"></select>
     </section>
-    <section id="datasec" hidden>
-      <h2>Data (JSON) <span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Table</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span></h2>
+    <section id="datasec">
+      <h2>Data (table) <span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Table</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span></h2>
+      <div class="row" style="margin-bottom:6px"><label class="btn ghost" for="upload" style="cursor:pointer">Upload Excel or CSV</label><input type="file" id="upload" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" aria-label="Upload an Excel or CSV file" data-testid="upload-table" style="position:absolute;width:1px;height:1px;opacity:0"><span class="help" id="upmsg" data-testid="upload-status" aria-live="polite">Read in your browser. Nothing is uploaded.</span></div>
       <div id="datatable" data-testid="data-table" class="dtable"></div>
       <textarea id="datajson" aria-label="Data as JSON" rows="10" spellcheck="false" hidden data-testid="data-json"></textarea>
       <h2 style="margin-top:12px">To English (JS)</h2>
-      <p class="help">Static code does the labour: this function turns the records into the paragraphs below. It runs in your browser, in a sandbox.</p>
+      <p class="help">Static code does the labour: this function turns the records into the paragraphs below. Write it by hand, start from code, or have the LLM chosen above write it. You see the code before it runs; it runs in your browser, in a sandbox.</p>
+      <div class="row" style="margin-bottom:6px"><button class="btn ghost" id="towrite" data-testid="to-english-write-llm">Write it with the LLM</button><button class="btn ghost" id="tostart" data-testid="to-english-starter">Starter code</button></div>
       <textarea id="tocode" aria-label="To English JavaScript function" rows="7" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
       <div class="row" style="margin-top:6px"><button class="btn" id="torun" data-testid="to-english-run">Run → paragraphs</button><span class="help" id="tomsg" data-testid="to-english-status"></span></div>
     </section>
@@ -222,6 +224,7 @@ label.check { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 <script src="sample.js"></script>
 <script src="llm.js"></script>
 <script src="data.js"></script>
+<script src="table.js"></script>
 <script src="app.js"></script>
 <script src="tools.js"></script>
 </body>

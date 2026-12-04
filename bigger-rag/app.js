@@ -205,7 +205,7 @@
     return r;
   }
   function renderData() {
-    const sec = $('datasec'); if (!S.data) { sec.hidden = true; return; } sec.hidden = false;
+    if (!$('datajson').value.trim()) { $('datatable').replaceChildren(el('p', 'help', 'No table yet. Upload an Excel or CSV file, paste JSON in the JSON view, or pick the pets sample.')); return; }
     let rows; try { rows = JSON.parse($('datajson').value); } catch (e) { $('datatable').textContent = `JSON error: ${e.message}`; return; }
     const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = el('table'); const h = el('tr'); for (const c of cols) h.append(el('th', null, c)); t.append(h);
     for (const r of rows) { const tr = el('tr'); for (const c of cols) tr.append(el('td', null, r[c] == null ? '' : String(r[c]))); t.append(tr); }
@@ -220,8 +220,28 @@
     $('tomsg').textContent = `${rows.length} records → ${r.r.split(/\n\s*\n/).length} paragraphs in ${ms(r.ms).time}`; $('docs').value = r.r; chatLines = []; reset(); return r;
   }
   $('torun').onclick = toEnglish;
+  const records = () => { try { const r = JSON.parse($('datajson').value); return Array.isArray(r) && r.length ? r : null; } catch { return null; } };
+  async function uploadTable(name, bytes) {
+    $('upmsg').textContent = `reading ${name}…`;
+    try { const r = await window.Table.read(name, bytes); if (!r.records.length) throw new Error('no rows found');
+      $('datajson').value = JSON.stringify(r.records, null, 2); renderData(); if (!$('tocode').value.trim()) $('tocode').value = window.Table.starter(r.records);
+      $('upmsg').textContent = `${name}${r.sheet ? ` (sheet "${r.sheet}")` : ''}: ${r.records.length} row${r.records.length === 1 ? '' : 's'}${r.cut ? `, ${r.cut} more left out (limit ${window.Table.MAX_ROWS})` : ''}. Now write the To English code.`;
+      return { ok: true, rows: r.records.length, cut: r.cut, sheet: r.sheet, columns: [...new Set(r.records.flatMap((x) => Object.keys(x)))] };
+    } catch (e) { $('upmsg').textContent = `Couldn't read ${name}: ${e.message}`; return { ok: false, error: e.message }; }
+  }
+  $('upload').onchange = async () => { const f = $('upload').files[0]; if (f) await uploadTable(f.name, await f.arrayBuffer()); $('upload').value = ''; };
+  async function writeCode(how) {
+    const rows = records(); if (!rows) { $('tomsg').textContent = 'Load a table first.'; return { ok: false, error: 'no table' }; }
+    if (how === 'starter') { $('tocode').value = window.Table.starter(rows); $('tomsg').textContent = 'Starter code written by code. Edit it, then Run.'; return { ok: true, code: $('tocode').value, by: 'starter' }; }
+    const cfg = llmCfg(); if (!cfg) { $('tomsg').textContent = 'Pick an LLM under "Answer with" first, or use Starter code.'; return { ok: false, error: 'no LLM chosen' }; }
+    $('towrite').disabled = true; $('tomsg').textContent = 'the LLM is writing the code…';
+    try { const r = await window.LLM.writeToEnglish(cfg, rows); $('tocode').value = r.code;
+      $('tomsg').textContent = `Written by ${cfg.model} in ${ms(r.ms).time}${r.outTok != null ? `, ${r.inTok} + ${r.outTok} tokens` : ''}. Read it, then Run.`; return { ok: true, code: r.code, by: cfg.model };
+    } catch (e) { $('tomsg').textContent = `Error: ${e.message}`; return { ok: false, error: e.message }; } finally { $('towrite').disabled = false; }
+  }
+  $('towrite').onclick = () => writeCode('llm'); $('tostart').onclick = () => writeCode('starter');
   function pickSample(id) { S = window.SAMPLES[id] ?? window.SAMPLES.farm; $('samplepick').value = id;
-    if (S.data) { $('datajson').value = JSON.stringify(S.data, null, 2); $('tocode').value = S.toEnglish; renderData(); $('tomsg').textContent = ''; }
+    $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : ''; $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
     renderData(); $('docs').value = S.docs; chatLines = []; reset(); }
   for (const [id, smp] of Object.entries(window.SAMPLES)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
   $('samplepick').onchange = () => pickSample($('samplepick').value);
@@ -247,11 +267,13 @@
     chatFacts: () => [...chatLines],
     deleteChatFact: (line) => { const n = chatLines.length; chatLines = chatLines.filter((c) => c !== line && c !== line.trim().replace(/([^.!])$/, '$1.')); if (chatLines.length === n) return { deleted: false }; relearn(`Deleted "${line}". Bigger re-read the paragraphs without it.`); return { deleted: true }; },
     getData: () => { try { return JSON.parse($('datajson').value); } catch { return null; } },
-    setData: (rows) => { $('datasec').hidden = false; $('datajson').value = JSON.stringify(rows, null, 2); renderData(); return { records: rows.length }; },
+    uploadTable: (name, bytes) => uploadTable(name, bytes),
+    writeToEnglishCode: (how) => writeCode(how),
+    setData: (rows) => { $('datajson').value = JSON.stringify(rows, null, 2); renderData(); return { records: rows.length }; },
     showData: (as) => { tab(as === 'json'); return { showing: as === 'json' ? 'json' : 'table' }; },
     getToEnglishCode: () => $('tocode').value,
     setToEnglishCode: (code) => { $('tocode').value = code; return { ok: true }; },
-    runToEnglish: async () => { $('datasec').hidden = false; const r = await toEnglish(); return r.ok ? { ok: true, paragraphs: $('docs').value, message: $('tomsg').textContent } : { ok: false, error: r.e ?? $('tomsg').textContent }; },
+    runToEnglish: async () => { const r = await toEnglish(); return r.ok ? { ok: true, paragraphs: $('docs').value, message: $('tomsg').textContent } : { ok: false, error: r.e ?? $('tomsg').textContent }; },
     getTransformCode: () => $('txcode').value,
     setTransformCode: (code) => { $('txcode').value = code; return { ok: true }; },
     setTransformOn: (on) => { $('txon').checked = !!on; return { on: $('txon').checked }; },
