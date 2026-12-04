@@ -637,10 +637,9 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="try" id="tryrow"></div>
     <div class="runbar" id="runbar"></div>
     <div class="score" id="score" data-testid="score"></div>
-    <details class="limits" data-testid="known-limits"><summary><b>Known limits.</b> The 34 of 34 is on this demo's data, which does not use the shapes below. Fixes are in progress.</summary>
-      <p><b>Now (engine step 32, "never drop a word"):</b> a line whose words Bigger can not all keep is no longer stored wrong. It is left out and named, and Bigger says which word it could not keep. That covers "Zed is not at the park.", "Jod has no eggs.", "No dog can fly.", "Every dog can run.", "Some cats are red." and "Tom had a cat." (checked on this page).</p>
-      <p><b>Not read yet</b> (so those lines are left out, not learned): "not" and "no", some, most, a few and every, past tense and moves, if-lines and comparisons, possessives, odd word order, pronouns, numbers over 10, and definition lines ("X is when Y"). Reading "not" is the next engine step.</p>
-      <p><b>Still stored as fact:</b> hearsay and belief. "Tom says Zed is at the park." is read as "Zed is at the park.".</p>
+    <details class="limits" data-testid="known-limits"><summary><b>Known limits.</b> The 34 of 34 is on this demo's data. Engine steps 32 to 34 are in this copy; more are on the way.</summary>
+      <p><b>Read now:</b> "not" ("Zed is not at the park." then "Is Zed at the park?" gives no). A line Bigger can not fully keep is left out and named, never stored wrong: "no", every, some, most, past tense, hearsay ("Tom says ..."), numbers over 10.</p>
+      <p><b>Still misread:</b> definition lines ("A doubt is when someone is unsure.") and possessives ("Zed's cat is red."). Keep them out until the next engine steps land here; they already pass in the engine (steps 37 to 40) and come with the next update.</p>
       <p>The full list: <a href="spec.html#b8">Limitations</a>.</p>
     </details>
     <div class="composer" id="composer">
