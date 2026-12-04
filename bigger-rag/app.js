@@ -21,7 +21,7 @@
       if (r.from === 'chat') { const x = el('button', 'del', '×'); x.title = 'Delete this fact'; x.setAttribute('aria-label', `Delete "${r.line}"`); x.onclick = () => { chatLines = chatLines.filter((c) => c !== r.line); relearn(`Deleted "${r.line}". Bigger re-read the paragraphs without it.`); }; li.append(x); } else li.append(el('span'));
       ul.append(li); }
   }
-  function reset() { apply(); score = { rag: blank(), ret: blank(), dir: blank() }; renderScore(); intro(); }
+  function reset() { apply(); saidBy = { rag: new Set(), dir: new Set() }; lastName = null; score = { rag: blank(), ret: blank(), dir: blank() }; renderScore(); intro(); }
   /* what is told goes to Bigger: shown in both windows Bigger answers in */
   function toBigger(...nodes) { for (const id of ['dir', 'brag']) { const b = laneBody(id); if (!b) continue; b.querySelector('.empty')?.remove(); for (const n of nodes) b.append(id === 'dir' ? n : n.cloneNode(true)); b.scrollTop = b.scrollHeight; } }
   function relearn(note) { apply(); if (note) { const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'), el('div', null, note)); toBigger(t); } }
@@ -128,7 +128,7 @@
     for (const [k, b, t] of opts) { const c = el('button', 'choice'); c.type = 'button'; c.dataset.k = k; c.dataset.testid = `setup-llm-${k}`; c.append(el('b', null, b), el('span', null, t));
       c.onclick = () => { if (!(k === 'openai' && $('llmkind').value === 'anthropic')) { $('llmkind').value = k; $('llmkind').dispatchEvent(new Event('change')); } for (const x of document.querySelectorAll('.lcfg')) x.hidden = true; if (k === 'none') $('llmpop').append($('llmbody')); else $('setupslot').append($('llmbody')); paint(); }; ch.append(c); }
     paint(); $('llmkind').addEventListener('change', paint);
-    const dc = $('democards'); dc.replaceChildren(); for (const id of ['search', 'handbook', 'assets']) { const X = window.SAMPLES[id]; const c = el('button', 'choice'); c.type = 'button'; c.dataset.id = id; c.dataset.testid = `setup-demo-${id}`;
+    const dc = $('democards'); dc.replaceChildren(); for (const id of ['search', 'handbook', 'assets', 'web']) { const X = window.SAMPLES[id]; const c = el('button', 'choice'); c.type = 'button'; c.dataset.id = id; c.dataset.testid = `setup-demo-${id}`;
       c.append(el('b', null, X.title), el('span', null, X.blurb.split('. ')[0] + '.')); c.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); for (const x of dc.children) x.classList.toggle('on', x === c); $('s-ask').scrollIntoView({ behavior: 'smooth' }); }; dc.append(c); } }
   let modelBuilt = false;
   function buildModel() {
@@ -166,7 +166,7 @@
     if (isSample()) { const tr1 = $('tryrow'); tr1.dataset.blurb = `${S.title}: ${S.blurb}`; }
     const tr0 = $('tryrow'); tr0.replaceChildren(); const more = $('s-more'); more.replaceChildren(); const moreBox = el('div', 'intro'); more.append(el('div', 'shd'), moreBox); more.firstChild.append(el('span', 'sk', '04 / Docs'), el('h2', null, 'How it works, and what the score means'));
     if (isSample()) tr0.append(el('p', 'lead', `Example · ${S.title}. ${S.blurb}`));
-    { const rb = $('runbar'); rb.replaceChildren(); if (isSample()) { const N = S.questions.length; const run = el('button', 'btn big', `▶ Run all ${N} test questions`); run.dataset.testid = 'run-all'; const rp = el('span', 'rp', 'The score fills in as each answer is checked against the table.');
+    { const rb = $('runbar'); rb.replaceChildren(); if (isSample() && S.questions.length) { const N = S.questions.length; const run = el('button', 'btn big', `▶ Run all ${N} test questions`); run.dataset.testid = 'run-all'; const rp = el('span', 'rp', 'The score fills in as each answer is checked against the table.');
       run.onclick = () => { if (run.disabled) return; run.disabled = true; let done = 0; fast++; $('score').scrollIntoView({ behavior: 'smooth', block: 'center' });
         for (const x of S.questions) { ask(x.q); queue = queue.then(() => { done++; run.textContent = `Running… ${done} / ${N}`; }); }
         queue = queue.then(() => { fast--; run.disabled = false; run.textContent = `▶ Run all ${N} again`; rp.textContent = `Done: ${N} questions asked in every window.`; }); };
@@ -179,7 +179,7 @@
     how.append(el('p', null, 'Cards: an answerer never writes values. It returns {answer, card, ids, fields}; code fills the values from the table by ID, and an ID or field that is not in the table shows as an error. BRAG with no LLM picks by code from Bigger\'s reasoning chain; with an LLM, both sides get the same pick prompt with their facts, each fact tagged with the row IDs it names.'));
     how.append(el('p', null, 'Two subjects are used for every example, both plain lines you can edit: Everyday basics (short words like "cant", polite wrappers like "tell me", and "why" or "explain", which ask for Bigger\'s reasons) and the listen-and-answer lines (how Bigger listens and answers). Your AI can suggest basics lines; Bigger reads each one and you accept the ones it can read.'));
     how.append(el('p', null, 'Each window is its own chat. While it works, one line shows the current step; click it to open every step, tagged Bigger, LLM, Search or Code. Bigger\'s steps are its own English: the facts it holds, its "because", and its answer.')); moreBox.append(how);
-    if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
+    if (isSample() && S.questions.length) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); moreBox.append(all); }
     const web = el('details', 'fine'); web.append(el('summary', null, 'How Bigger uses the web'));
     for (const t of ['Off by default. Turn on "Use the web" under the chat box. Nothing is looked up until you do.', 'When a word in your question is new to Bigger, the page asks a free dictionary: dictionaryapi.dev first, then Wiktionary. Only the word is sent.', 'Word by word until it resolves: Bigger keeps the simplest definition (the one with the fewest words it does not know), then looks up each new word in it the same way, simplest first, until every word reaches words it knows. At most 12 lookups per question, as a safety net. The whole chain shows in the thinking line.', 'A definition is kept as the source wrote it, with its source, and is never read as facts: asked "What is snow?", Bigger says it does not know and quotes the definition, marked unconfirmed. Only a real synonym made of words Bigger knows becomes a line it uses, "<word> means <synonym>." ("Purchase means buy.").', 'Everything is listed under "Words Bigger knows". Accept it, or remove it: Bigger is then exactly as before.', 'synonyms.com (STANDS4) needs a key of your own and is not wired in yet.']) web.append(el('p', null, t)); moreBox.append(web);
@@ -243,7 +243,7 @@
   /* RAG's search: keyword (BM25, instant) or the standard embeddings search once its model is loaded; never waits for a download */
   async function ragSearch(q) {
     /* with "Use the web" on, the search also reads what the web lookups found (the Wikipedia lines), as passages of their own */
-    const webCh = $('webon')?.checked ? webLines.filter((x) => x.phrase && x.definition).map((x, i) => ({ id: `web ${i + 1}`, text: `${x.title}: ${x.definition}`, sents: [x.definition] })) : [];
+    const webCh = $('webon')?.checked ? webLines.filter((x) => x.phrase && x.definition).map((x, i) => ({ id: `web ${i + 1}`, text: `${x.title}: ${x.extract ?? x.definition}`, sents: [x.extract ?? x.definition] })) : [];
     if (webCh.length) { const all = [...chunks, ...D.chunksOf(webCh.map((c) => c.text).join('\n\n'))]; return { ...D.plainRag(D.index(all), joinNames(q).replace(/\b([A-Z][a-z]+)\b/g, (t) => showNames(t))), how: `keyword search (BM25), top 3 of ${all.length} passages, ${webCh.length} from the web (Wikipedia)` }; }
     const want = $('ragsearch').value === 'emb'; const of = `of ${chunks.length} passages`;
     if (!want || !window.Embed.ready()) return { ...D.plainRag(ix, q), how: `keyword search (BM25), top 3 ${of}${want ? ' (embeddings still loading)' : ''}` };
@@ -334,13 +334,12 @@
   const WEB_MAX = 12;
   const newWordsIn = (text, seen) => [...new Set(sug.unknown(text).map((u) => u.word.toLowerCase()))].filter((w) => !caseOf.has(w) && !seen.has(w) && /^[a-z']{2,}$/.test(w));
   /* the web research walkthrough: subject and lesson boxes, a switch, and questions that go to all three windows */
-  if ($('websubj')) { $('websubj').value = window.WEB_SUBJECT; $('weblesson').value = window.WEB_LESSON;
-    $('webgo').onclick = () => { $('webon').checked = true; $('webgo').textContent = '"Use the web" is on'; };
-    for (const q of ['What is wu tang clan?', 'How many members does wu tang clan have?', 'How many rappers does wu tang clan have?', 'What is snow?']) { const b = el('button', 'ex'); b.type = 'button'; b.dataset.testid = 'web-example'; b.append(el('b', null, q)); b.onclick = () => { $('webon').checked = true; $('s-ask').scrollIntoView({ behavior: 'smooth' }); ask(q); }; $('webtry').append(b); } }
+  if ($('websubj')) { $('websubj').value = window.WEB_SUBJECT; $('weblesson').value = window.WEB_LESSON; }
   /* the web research subject and lesson (BRAG-style plain lines): the page does only what a lesson line says */
   const webSubj = () => $('websubj')?.value ?? window.WEB_SUBJECT; const webLesson = () => $('weblesson')?.value ?? window.WEB_LESSON;
   const lessonSays = (re) => webLesson().split('\n').some((l) => re.test(l.trim()));
-  const webDoes = () => ({ names: lessonSays(/^when i don't know a name, i look it up on the web\.?$/i), words: lessonSays(/^when i don't know a word, i look it up in the dictionary\.?$/i), count: lessonSays(/^when a lookup gives a list, i count it\.?$/i), say: lessonSays(/^when i use a line from the web, i say where it came from\.?$/i) });
+  const webDoes = () => ({ names: lessonSays(/^when i don't know a name, i look it up on the web\.?$/i), words: lessonSays(/^when i don't know a word, i look it up in the dictionary\.?$/i), count: lessonSays(/^when a lookup gives a list, i count it\.?$/i), say: lessonSays(/^when i use a line from the web, i say where it came from\.?$/i),
+    more: lessonSays(/^when asked to tell more, i give the next line i have not said\.?$/i), it: lessonSays(/^when asked about it, it is the last name i was asked about\.?$/i), one: lessonSays(/^when i answer, i use one line\.?$/i) });
   const webShapes = () => webSubj().split('\n').map((l) => l.trim()).filter((l) => /\bNAME\b/.test(l) && !l.startsWith('#'));
   const partsWord = (kind) => { for (const l of webSubj().split('\n')) { const m = /^the parts of an? ([a-z]+) are its ([a-z]+)\.?$/i.exec(l.trim()); if (m && m[1].toLowerCase() === kind) return m[2].toLowerCase(); } return null; };
   const sourceOrder = () => webSubj().split('\n').map((l) => /\b(wikipedia|wikidata|dictionary)\b/i.exec(l)?.[1].toLowerCase()).filter(Boolean);
@@ -372,7 +371,7 @@
       const about = kb.report.filter((r) => r.line.toLowerCase().includes(ph)).flatMap((r) => r.line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !ph.split(' ').includes(w) && knownWords.has(w) && w.length > 2);
       const r = await window.Dict.lookupPhrase(ph, about);
       notes.push(r ? { word: ph, phrase: true, definition: r.text, source: r.source, url: r.url, title: r.title, fits: r.fits, depth: 0, parent: null, newWords: [], tried: ['Wikipedia'] } : { word: ph, phrase: true, definition: null, tried: ['Wikipedia'], depth: 0, parent: null, newWords: [] });
-      if (r) { webLines.push({ v: 2, word: ph, line: null, source: r.source, url: r.url, definition: r.text, pos: r.description, title: r.title, fits: r.fits, qid: r.qid, phrase: true, ok: false, at: new Date().toISOString().slice(0, 10) }); for (const w of ph.split(' ')) seen.add(w);
+      if (r) { webLines.push({ v: 2, word: ph, line: null, source: r.source, url: r.url, definition: r.text, extract: r.extract ?? r.text, pos: r.description, title: r.title, fits: r.fits, qid: r.qid, phrase: true, ok: false, at: new Date().toISOString().slice(0, 10) }); for (const w of ph.split(' ')) seen.add(w);
         /* a list found (Wikidata parts): counted, made into lines by the subject's shapes, read by Bigger through the say-back gate */
         if (r.qid && webDoes().count && sourceOrder().includes('wikidata')) { const d = await window.Dict.wikidata(r.qid); const name = tokenOf(ph);
           if (d) { const made = factLinesOf(name, d); const kept = [], dropped = [];
@@ -405,14 +404,28 @@
       if (x.definition) row.title = `${x.source}: ${x.definition}`;
       if (!x.ok) { const a = el('button', 'btn sm', 'Accept'); a.dataset.testid = 'web-accept'; a.onclick = () => { x.ok = true; saveWeb(); readSubject(); buildSuggester(); renderWeb(); }; row.append(a); }
       const rm = el('button', 'btn sm ghost', 'Remove'); rm.dataset.testid = 'web-remove'; rm.onclick = () => { webLines = webLines.filter((y) => y !== x); saveWeb(); readSubject(); buildSuggester(); renderWeb(); }; row.append(rm); box.append(row); } }
+  /* the chat so far, fed back in (web research lessons): what each window has already said, and the last name asked about */
+  let saidBy = { rag: new Set(), dir: new Set() }; let lastName = null;
+  const flat = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const nameRe = (n) => new RegExp(n.ph.split(' ').join('[\\s-]*'), 'i');
+  /* every line Bigger holds about a name: what it kept from your text and from the web, in the order it learned them */
+  const heldAbout = (n) => [...new Set([...kb.report.filter((x) => x.kept !== false && new RegExp(`\\b${n.token}\\b`, 'i').test(x.line)).map((x) => x.line), ...webFacts.filter((f) => f.phrase === n.ph).map((f) => f.line)])];
   async function turn(line, mood = 'question', sides = ['rag', 'brag', 'dir']) {
     line = line.trim(); if (!line || !kb) return; asked.add(line); const c0 = usableCfg(); const cfg = c0?.skip ? null : c0;
     /* how the line was heard, by the subject's listening lines: one question per line, "explain it" asks for the reasons */
     const webNotes = $('webon')?.checked ? await learnFromWeb(line) : [];
     const h = hearLine(line, mood); let q = h.q; mood = h.mood; lastAsked = q;
+    /* web research lessons: the chat is the context. "Tell me more" gives the next line not said yet; "it" is the last name asked about */
+    const web = $('webon')?.checked ? webDoes() : {}; const bubble = [];
+    if (!flat(line).includes(flat(showNames(q).replace(/[.!?\s]+$/, '')))) bubble.push(h.note);
+    for (const n of webNames()) { const m = nameRe(n).exec(line); if (m) bubble.push(`"${m[0]}" is ${n.title}, one name from the web`); }
+    const tm = web.more ? /^(?:(?:please |can you )?tell me )?more(?: about (.+?))?[.?!\s]*$/i.exec(line.trim()) : null; let tellMore = null;
+    if (tm) { tellMore = (tm[1] && webNames().find((n) => nameRe(n).test(tm[1]))) || (!tm[1] ? lastName : null); if (tellMore) { q = `What is ${tellMore.token}?`; bubble.push(`tell more: the next line about ${tellMore.title} not said yet in this chat`); } }
+    if (!tellMore && web.it && lastName && /\b(it|they|them)\b/i.test(q) && !webNames().some((n) => new RegExp(`\\b${n.token}\\b`, 'i').test(q))) { q = q.replace(/\b(it|they|them)\b/i, lastName.token); bubble.push(`"it" is ${lastName.title}, the last name you asked about`); }
+    lastName = webNames().find((n) => new RegExp(`\\b${n.token}\\b`, 'i').test(q)) ?? lastName;
     const on = (id) => sides.includes(id) && laneBody(id);
     const scrollLane = (id) => { const b = laneBody(id); if (b) b.scrollTop = b.scrollHeight; };
-    const qbs = sides.filter(on).filter((id) => id !== 'brag' || cfg).map((id) => { const b = laneBody(id); b.querySelector('.empty')?.remove(); const qb = el('div', 'q', line); b.append(qb); if (h.note) qb.append(el('span', 'mood', ` · ${h.note}`)); return qb; });
+    const qbs = sides.filter(on).filter((id) => id !== 'brag' || cfg).map((id) => { const b = laneBody(id); b.querySelector('.empty')?.remove(); const qb = el('div', 'q', line); b.append(qb); for (const x of bubble.filter(Boolean)) qb.append(el('span', 'mood', ` · ${x}`)); return qb; });
     const skipNote = c0?.skip ? { warn: c0.skip } : null; const mode = $('llmmode').value;
     const pending = (name, big, id) => { const c = card(name, big); c.lane = id; if (on(id)) { laneBody(id).append(c.el); scrollLane(id); } return c; };
     const done = (c) => { c.el.classList.remove('pending'); scrollLane(c.lane); };
@@ -421,7 +434,9 @@
     if (!on('rag')) pc.skip = true;
 
     /* retrieval, both sides (real work, timed): RAG searches the sentences; Bigger finds facts by logic */
-    let t = performance.now(); const p = await ragSearch(q); const pF = ragFacts(p); const pFind = performance.now() - t; const pClash = p.found.filter((x) => D.check(kb, x.chunk).clash).length;
+    let t = performance.now(); const p = await ragSearch(q);
+    if (tellMore) { const next = p.found.flatMap((x) => x.chunk.text.split(/(?<=[.!?])\s+/)).find((x) => ![...saidBy.rag].some((y) => flat(y).includes(flat(x)) || flat(x).includes(flat(y)))); p.answer = next ?? null; }
+    if (p.answer) saidBy.rag.add(p.answer); const pF = ragFacts(p); const pFind = performance.now() - t; const pClash = p.found.filter((x) => D.check(kb, x.chunk).clash).length;
     t = performance.now();
     /* how Bigger heard the line (the listening lines): a request is never told to the engine; it becomes the
        question its lesson line names ("find X" -> "Where is X?") or a list of every X Bigger holds. Asking never changes what Bigger holds. */
@@ -443,8 +458,12 @@
     const knowsNot = r.by !== 'bigger' && /don't know/i.test(r.asked?.said ?? '');
     const listedSaid = listed && !/don't know/i.test(listed.said ?? '') ? listed.said.split(', ').map((n) => (records() ?? []).find((x) => String(x.name).toLowerCase() === n)?.name ?? n).join(', ') : null;
     const asksBack = w?.asks.length && w.applied.some((l) => /clash|place changes/i.test(l)) ? w.asks[0] : null;
-    const raw = listedSaid ?? asksBack ?? (r.missing.length || knowsNot ? null : w ? (w.said || (w.asks.length ? w.asks[0] : null)) : r.answer);
-    const rs = reasonsOf(r, rows); const dot = (x) => `${cap(x)}`.replace(/([^.!?])$/, '$1.');
+    let raw = listedSaid ?? asksBack ?? (r.missing.length || knowsNot ? null : w ? (w.said || (w.asks.length ? w.asks[0] : null)) : r.answer);
+    if (tellMore) { const next = heldAbout(tellMore).find((x) => !saidBy.dir.has(flat(x))); raw = next ?? `That is all I hold about ${tellMore.token}.`; r.missing = []; h.reasons = null; }
+    /* what was said: the answer, and a held line it came from (it has the answer and a word of the question: "10" from "Wu-Tang Clan has 10 members.") */
+    if (raw != null) { saidBy.dir.add(flat(raw)); const qw = (q.toLowerCase().match(/[a-z]{3,}/g) ?? []).map((x) => x.replace(/s$/, ''));
+      for (const n of webNames()) for (const l of heldAbout(n)) if (flat(l).includes(flat(raw)) && (flat(raw).length >= 6 || qw.some((x) => l.toLowerCase().includes(x) && !n.token.toLowerCase().includes(x)))) saidBy.dir.add(flat(l)); }
+    const rs = tellMore ? null : reasonsOf(r, rows); const dot = (x) => `${cap(x)}`.replace(/([^.!?])$/, '$1.');
     const why = h.reasons && raw != null && rs ? (h.reasons === 'why' && rs.so ? `${rs.so} Because ${rs.because}.` : `${dot(raw)}${rs.so ? ` ${rs.so}` : ''} Because ${rs.because}.`) : null;
     const guess = skipped.length && raw != null ? `Reading it without ${skipped.map((x) => `"${x}"`).join(', ')}, a word I was not taught: ` : '';
     /* when Bigger does not know, it still says what it holds about a word of the question: its "X means Y." line (from the web: marked) */
@@ -456,7 +475,9 @@
     const said0 = raw != null ? `${guess}${why ?? (guess && rs?.so ? `${dot(raw)} ${rs.so}` : cap(raw))}` : listed ? `I don't know (${listed.why}).` : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
     const usedWeb = webFacts.filter((f) => (r.facts ?? []).some((x) => x.source?.line === f.line || String(x.s ?? '').toLowerCase().includes(tokenOf(f.phrase).toLowerCase())));
     const webNote = usedWeb.length && raw != null && webDoes().say ? ` (from Wikidata, unconfirmed: ${[...new Set(usedWeb.map((f) => f.url))].join(' ')})` : '';
-    const said = showNames(raw == null ? `${said0}${heldNote}` : `${said0}${webNote}`);
+    const tmNote = tellMore && webDoes().say && raw && webFacts.some((f) => f.line.replace(/([^.!])$/, '$1.') === raw.replace(/([^.!])$/, '$1.')) ? ` (from Wikidata, unconfirmed: ${webFacts.find((f) => f.phrase === tellMore.ph)?.url})` : '';
+    /* "When I answer, I use one line.": what I don't know is said in one line, with the first thing I found, not all of it */
+    const said = showNames(raw == null ? (web.one ? `${said0}${defLines[0] ? ` ${defLines[0]}` : suggestLines[0] ? ` ${suggestLines[0]}` : ''}` : `${said0}${heldNote}`) : `${said0}${tellMore ? tmNote : webNote}`);
     const bFacts = rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source }));
     const chainOf = (because) => String(because ?? '').split(':')[0].replace(/\s*->\s*thing\b/, '').replace(/->/g, '→');
     /* the thinking line is a replay at reading speed (display only; the real time is shown when done). One line per
@@ -701,12 +722,13 @@
   $('towrite').onclick = () => writeCode('llm'); $('tostart').onclick = () => writeCode('starter');
   function pickSample(id) { S = window.SAMPLES[id] ?? window.SAMPLES.assets; $('samplepick').value = id; $('tname').textContent = S.table ?? (S.data ? id : 'none');
     $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : '';  for (const b of $('extabs').children) b.classList.toggle('on', b.dataset.id === id); $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
-    renderData(); $('docs').value = S.docs; chatLines = []; reset(); }
+    renderData(); $('docs').value = S.docs; chatLines = []; if ($('webon')) $('webon').checked = !!S.web; if ($('webpane')) $('webpane').hidden = !S.web; reset(); }
   for (const [id, smp] of Object.entries(window.SAMPLES).filter(([, x]) => x.data)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
   /* the example tabs: same page, same listen-and-answer lines, another table */
-  for (const id of ['search', 'handbook', 'assets']) { const b = el('button', null, window.SAMPLES[id].tab); b.dataset.id = id; b.dataset.testid = `example-tab-${id}`; b.setAttribute('role', 'tab');
+  for (const id of ['search', 'handbook', 'assets', 'web']) { const b = el('button', null, window.SAMPLES[id].tab); b.dataset.id = id; b.dataset.testid = `example-tab-${id}`; b.setAttribute('role', 'tab');
     b.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); }; $('extabs').append(b); }
   setupSection();
+  for (const a of document.querySelectorAll('[data-pick]')) a.addEventListener('click', () => { pickSample(a.dataset.pick); if (S.examples) ask(S.examples[0].q); });
   { const adv = document.querySelector('header .advt'); if (adv) $('s-data').querySelector('.shd').append(adv); } // the code toggle sits with the data
   $('samplepick').onchange = () => pickSample($('samplepick').value);
   $('txcode').value = window.Sandbox.TRANSFORM;

@@ -18,7 +18,10 @@ The parts of a band are its members.`;
 When I don't know a word, I look it up in the dictionary.
 When a lookup gives a list, I count it.
 When a line I make does not match what I found, I do not keep it.
-When I use a line from the web, I say where it came from.`;
+When I use a line from the web, I say where it came from.
+When asked to tell more, I give the next line I have not said.
+When asked about it, it is the last name I was asked about.
+When I answer, I use one line.`;
   window.BRAG_SUBJECT = `# What Bigger knows about lines and tables, the same for every example.
 A line that ends with a question mark is a question.
 A line that starts with a question word or an asking word is a question.
@@ -142,6 +145,19 @@ When a word is new to me, I answer without it and say so.`;
         key.most('sizes', 'jacket', false), key.inStore('Summit', 'Mall'), key.total('pockets'), key.where('Puddle')],
     };
   }
+
+  /* =====================  Web research  ===================== */
+  /* no table: Bigger starts from a few lines you teach, then looks names up on the web (its subject and lesson are shown with the chat) */
+  window.SAMPLES.web = {
+    tab: 'Web research', title: 'Web research', web: true, questions: [], docs: 'A group is a thing.\nA rapper is a person.',
+    blurb: 'No table. Bigger looks names up on the web (Wikipedia, Wikidata, a dictionary), turns what it finds into lines, checks each one, and answers with the source. The chat is the context: ask, then "Tell me more", then a question with "it".',
+    examples: [
+      { q: 'What is wu tang clan?', shows: 'A name is looked up whole, on Wikipedia, and its parts on Wikidata.' },
+      { q: 'How many members does it have?', shows: '"it" is the last name asked about (a lesson line).' },
+      { q: 'Tell me more about wu tang clan', shows: 'The next line not said yet in this chat (a lesson line).' },
+      { q: 'Tell me more', shows: 'Again: the next one, until all is said.' },
+    ],
+  };
 
   /* =====================  2. Company handbook  ===================== */
   {

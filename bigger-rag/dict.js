@@ -74,7 +74,7 @@
       for (const t of titles.slice(0, 3)) { const s2 = await get(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t.replace(/ /g, '_'))}`); if (!s2.ok) continue; const j = await s2.json();
         if (j.type === 'disambiguation' || !j.extract) continue; const text = (j.extract.match(/^.*?[.!?](?=\s|$)/) ?? [j.extract])[0];
         const words = new Set(norm(`${j.description ?? ''} ${j.extract}`).split(' ')); const fits = [...new Set(context.map((w) => w.toLowerCase()))].filter((w) => words.has(w) || words.has(`${w}s`));
-        out.push({ phrase: want, qid: j.wikibase_item ?? null, title: j.title ?? t, text, description: j.description ?? null, url: j.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(t)}`, source: 'Wikipedia', fits }); }
+        out.push({ phrase: want, qid: j.wikibase_item ?? null, title: j.title ?? t, text, extract: j.extract, description: j.description ?? null, url: j.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(t)}`, source: 'Wikipedia', fits }); }
       out.sort((a, b) => b.fits.length - a.fits.length); return out[0] ?? null;
     } catch { return null; } }
   /**

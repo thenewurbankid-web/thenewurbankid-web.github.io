@@ -495,6 +495,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 .wgmeans { margin: 0 0 12px; } .wgmean { font: inherit; display: inline-flex; gap: 4px; align-items: baseline; margin: 4px 6px 0 0; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
 .wgmean b { font-size: 15px; } .wgmean small { color: var(--dim); font-size: 11px; } .wgmean.told { border-color: #2e8b57; } .wgmean.guess { border-color: #b26a00; }
 .wgr.hit { outline: 2px solid #7b4fc9; }
+.wpanes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 14px; } @media (max-width: 720px) { .wpanes { grid-template-columns: 1fr; } } .wpanes label { display: block; } .webpane { margin: 0 0 12px; }
 #websubj, #weblesson { width: 100%; box-sizing: border-box; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--fg); }
 .graph .ga.lbl { font-size: 13px; color: var(--dim); padding: 0 2px; border-bottom: 1px solid var(--line); font-family: ui-monospace, Menlo, monospace; }
 .graph .ga.lbl::before { content: "—"; margin-right: 3px; } .graph .ga.lbl::after { content: "→"; margin-left: 3px; }
@@ -673,7 +674,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="shd"><span class="sk">03 / Use cases</span><h2>What you can build with Bigger</h2><p>Bigger is the engine. A use case is what you put it to work on.</p></div>
     <div class="ucs"><a class="uc on" href="#s-vs"><b>BRAG: Bigger on top of RAG</b><span>Bigger reads the same sentences your RAG searches, and answers by logic. Try it below.</span></a>
       <div class="uc soon"><b>LLM bridge chat</b><span>An LLM maps your words to Bigger's and proposes lines to teach. Next.</span></div>
-      <a class="uc on" href="#s-web"><b>Web research, no LLM needed</b><span>Bigger looks names up on the web, turns what it finds into lines it checks, and answers with the source. Set it up below.</span></a></div>
+      <a class="uc on" href="#s-ask" data-pick="web"><b>Web research, no LLM needed</b><span>Bigger looks names up on the web, turns what it finds into lines it checks, and answers with the source. It keeps the chat as context. Pick the Web research example.</span></a></div>
   </section>
   <section class="sec reveal" id="s-vs" data-testid="rag-vs-brag"></section>
   <section class="sec reveal" id="s-setup" data-testid="setup">
@@ -699,19 +700,14 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
       <div class="dlist" id="dictlist" data-testid="dict-list"></div>
     </div>
   </section>
-  <section class="sec reveal" id="s-web" data-testid="web-research">
-    <div class="shd"><span class="sk">Use case 2 / Web research</span><h2>Set up Bigger for web search, without an LLM</h2>
-      <p>Same three chat windows, now with the web. <b>RAG</b> searches what the web returned and, with an LLM, the LLM answers from it. <b>BRAG + LLM</b>: Bigger reads the finds into checked lines, the LLM only words the answer. <b>BRAG, no LLM</b>: Bigger alone, 0 tokens. Every web line is unconfirmed and says where it came from.</p></div>
-    <div class="steps2">
-      <div class="stp"><div class="stn">1</div><div class="stb"><b>Turn on the web</b><p class="help">Off by default. Only the name or word is sent: to Wikipedia, Wikidata and dictionaryapi.dev.</p><button class="btn" id="webgo" type="button" data-testid="web-turn-on">Turn on "Use the web"</button></div></div>
-      <div class="stp"><div class="stn">2</div><div class="stb"><b>The subject: where Bigger looks, and the lines it makes</b><p class="help">Sources in order, and the shapes of the lines made from a find. NAME, KIND, NUMBER and THINGS are filled in by code from the data, never by an LLM. Edit it: the page does what it says.</p><textarea id="websubj" rows="10" spellcheck="false" data-testid="web-subject"></textarea></div></div>
-      <div class="stp"><div class="stn">3</div><div class="stb"><b>The lesson: what Bigger does</b><p class="help">Take a line out and Bigger stops doing it. Each made line still goes through Bigger's say-back check: if what it reads back does not match, it is not kept.</p><textarea id="weblesson" rows="6" spellcheck="false" data-testid="web-lesson"></textarea></div></div>
-      <div class="stp"><div class="stn">4</div><div class="stb"><b>Ask</b><p class="help">Pick a question. It goes to all three windows below.</p><div class="try" id="webtry"></div></div></div>
-    </div>
-  </section>
   <section class="sec reveal" id="s-ask">
     <div class="shd"><span class="sk">BRAG · step 4 / Try it</span><h2>Same question, three chat windows</h2>
       <p>Each window is its own chat. RAG searches for similar sentences; BRAG lets Bigger find facts by logic; an LLM, when you pick one, only words the answer and picks a card. <span class="key"><i class="k-big"></i>Bigger</span> <span class="key"><i class="k-llm"></i>LLM</span> <span class="key"><i class="k-srch"></i>Search</span> <span class="key"><i class="k-code"></i>Code</span></p></div>
+    <div class="webpane" id="webpane" hidden data-testid="web-research">
+      <p class="help"><b>Web research, no LLM.</b> Bigger keeps the chat as context: "Tell me more" gives the next line it has not said yet, and "it" is the last name you asked about. The subject says where it looks and the lines it makes; the lesson says what it does. Edit either one and ask again: take a lesson line out and Bigger stops doing it. Every line it makes still goes through its say-back check, and only the name or word is sent (to Wikipedia, Wikidata and dictionaryapi.dev).</p>
+      <div class="wpanes"><label><b>Subject</b> <span class="help">what Bigger knows: where to look, the shapes of the lines it makes</span><textarea id="websubj" rows="11" spellcheck="false" data-testid="web-subject"></textarea></label>
+        <label><b>Lesson</b> <span class="help">what Bigger does</span><textarea id="weblesson" rows="11" spellcheck="false" data-testid="web-lesson"></textarea></label></div>
+    </div>
     <div class="try" id="tryrow"></div>
     <div class="runbar" id="runbar"></div>
     <div class="score" id="score" data-testid="score"></div>
@@ -730,7 +726,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="lanes" id="chat" data-testid="chat" aria-live="polite"></div>
   </section>
   <section class="sec reveal" id="s-more" data-testid="more"></section>
-  <nav class="fmenu" id="fmenu" aria-label="Sections" data-testid="section-menu"><a href="#hero">Top</a><a href="#s-model">What</a><a href="#s-data">Teach</a><a href="#s-uses">Use cases</a><a href="#s-vs">BRAG</a><a href="#s-dict">Words</a><a href="#s-web">Web</a><a href="#s-ask">Try</a><a href="#s-more">Docs</a></nav>
+  <nav class="fmenu" id="fmenu" aria-label="Sections" data-testid="section-menu"><a href="#hero">Top</a><a href="#s-model">What</a><a href="#s-data">Teach</a><a href="#s-uses">Use cases</a><a href="#s-vs">BRAG</a><a href="#s-dict">Words</a><a href="#s-ask" data-pick="web">Web</a><a href="#s-ask">Try</a><a href="#s-more">Docs</a></nav>
 </div>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
