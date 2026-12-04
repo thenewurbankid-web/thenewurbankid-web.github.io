@@ -14,7 +14,7 @@
    * @param {string} code source of a function, e.g. "(records) => ..."
    * @param {*} input any structured-cloneable value
    * @param {number} [ms=2000] time limit
-   * @returns {Promise<{ok: boolean, r?: *, e?: string, ms: number}>}
+   * @returns {Promise<{ok: boolean, r: *, e: ?string, ms: number}>}
    */
   function run(code, input, ms = 2000) {
     return new Promise((resolve) => { const t0 = performance.now(); const w = new Worker(url);

@@ -10,26 +10,46 @@
  */
 (() => {
   const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
-  const SYSTEM = 'You answer questions using ONLY the passages given. Reply with one short sentence. If the passages do not contain the answer, reply exactly: I don\'t know.';
-  const prompt = (passages, question) => `Passages:\n${passages.map((p, i) => `[${i + 1}] ${p}`).join('\n')}\n\nQuestion: ${question}`;
+  /* the two modes; RAG and BRAG always get the same mode and the same template, only the facts (and draft answer) differ */
+  const MODES = {
+    generate: 'Answer the question using ONLY the facts given. Reply with one short sentence. If the facts do not contain the answer, reply exactly: I don\'t know.',
+    rephrase: 'Rephrase the given answer into one short, natural sentence, using ONLY the facts given. Do not add, guess or change any fact, name, number, place or yes/no. If the answer is empty or the facts do not support it, reply exactly: I don\'t know.',
+  };
+  const SYSTEM = MODES.generate;
+  const prompt = (facts, question, mode = 'generate', draft = null) => `Facts:\n${facts.map((p, i) => `[${i + 1}] ${p}`).join('\n')}\n\nQuestion: ${question}${mode === 'rephrase' ? `\nAnswer to rephrase: ${draft ?? '(none)'}` : ''}`;
   const clean = (t) => String(t ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 
-  let webllm = null, webllmModel = null;
+  let webllm = null, webllmModel = null, loading = null, loadingModel = null;
+  /** Whether a WebLLM model is loaded and ready (questions never wait for a download). @memberof LLM @returns {?string} the model id, or null */
+  const webllmReady = () => (webllm ? webllmModel : null);
   /**
-   * Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by the browser.
+   * Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by the browser. One load at a time:
+   * a second call while loading returns the same promise. If the GPU lacks 16-bit float shaders (shader-f16),
+   * the 32-bit build of the same model is loaded instead, since that is the most common cause of a failed load.
    * @memberof LLM
-   * @param {string} model e.g. "Qwen2.5-1.5B-Instruct-q4f16_1-MLC"
+   * @param {string} model e.g. "Qwen2.5-0.5B-Instruct-q4f16_1-MLC"
    * @param {function(number, string)} [onProgress] progress 0..1 and a status line
-   * @returns {Promise<Object>} the WebLLM engine
+   * @returns {Promise<string>} the model id actually loaded
    */
-  async function loadWebLLM(model, onProgress) {
-    if (webllm && webllmModel === model) return webllm;
-    if (!navigator.gpu) throw new Error('This browser has no WebGPU. Use Chrome or Edge on a desktop, or connect an API.');
-    const lib = await import(WEBLLM_URL);
-    if (webllm) { try { await webllm.unload(); } catch {} }
-    webllm = await lib.CreateMLCEngine(model, { initProgressCallback: (r) => onProgress?.(r.progress ?? 0, r.text ?? '') });
-    webllmModel = model; return webllm;
+  function loadWebLLM(model, onProgress) {
+    if (webllm && webllmModel === model) return Promise.resolve(model);
+    if (loading) return loading;
+    loadingModel = model;
+    loading = (async () => {
+      if (!navigator.gpu) throw new Error('This browser has no WebGPU. Use Chrome or Edge on a desktop, or connect an API.');
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) throw new Error('WebGPU is on, but no GPU adapter was found. Try Chrome on a desktop, or connect an API.');
+      let id = model;
+      if (/q4f16/.test(id) && !adapter.features.has('shader-f16')) { id = id.replace('q4f16_1', 'q4f32_1'); onProgress?.(0, `Your GPU has no 16-bit shaders; loading ${id} instead.`); }
+      const lib = await import(WEBLLM_URL);
+      if (webllm) { try { await webllm.unload(); } catch {} webllm = null; }
+      webllm = await lib.CreateMLCEngine(id, { initProgressCallback: (r) => onProgress?.(r.progress ?? 0, r.text ?? '') });
+      webllmModel = model; return id;
+    })().finally(() => { loading = null; loadingModel = null; });
+    return loading;
   }
+  /** rejects after ms with a clear message, so a stuck call never holds the chat */
+  const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took longer than ${ms / 1000} s`)), ms))]);
 
   /**
    * One call to the chosen LLM: a system prompt and one user message. Used by the answer step and by the code writer.
@@ -43,35 +63,38 @@
   async function complete(cfg, system, user, maxTokens = 80) {
     const t0 = performance.now();
     if (cfg.kind === 'webllm') {
-      const engine = await loadWebLLM(cfg.model, cfg.onProgress);
-      const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens });
+      if (!webllm) throw new Error('the browser model is not loaded yet: press Load first');
+      const r = await within(webllm.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens }), 60000, 'The browser model');
       return { text: clean(r.choices?.[0]?.message?.content), inTok: r.usage?.prompt_tokens ?? null, outTok: r.usage?.completion_tokens ?? null, ms: performance.now() - t0 };
     }
     if (cfg.kind === 'openai') {
       const base = (cfg.base || 'https://api.openai.com/v1').replace(/\/+$/, '');
-      const res = await fetch(`${base}/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
-        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens }) });
+      const res = await within(fetch(`${base}/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
+        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens }) }), 30000, 'The API');
       const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error?.message ?? `HTTP ${res.status}`);
       return { text: clean(j.choices?.[0]?.message?.content), inTok: j.usage?.prompt_tokens ?? null, outTok: j.usage?.completion_tokens ?? null, ms: performance.now() - t0 };
     }
     if (cfg.kind === 'anthropic') {
-      const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+      const res = await within(fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: cfg.model, system, max_tokens: maxTokens, temperature: 0, messages: [{ role: 'user', content: user }] }) });
+        body: JSON.stringify({ model: cfg.model, system, max_tokens: maxTokens, temperature: 0, messages: [{ role: 'user', content: user }] }) }), 30000, 'The API');
       const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error?.message ?? `HTTP ${res.status}`);
       return { text: clean((j.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join(' ')), inTok: j.usage?.input_tokens ?? null, outTok: j.usage?.output_tokens ?? null, ms: performance.now() - t0 };
     }
     throw new Error('no LLM chosen');
   }
   /**
-   * The answer step: one call to the chosen LLM with the system prompt, the passages (or fact lines) and the question.
+   * The answer step, the same for both sides: one call with the same system prompt and the same template.
+   * Only the context differs: retrieved passages for RAG, Bigger's answer and facts for BRAG.
    * @memberof LLM
    * @param {Object} cfg see {@link LLM.complete}
    * @param {string[]} passages what the model may use; nothing else
    * @param {string} question
-   * @returns {Promise<{text: string, inTok: ?number, outTok: ?number, ms: number}>}
+   * @param {('generate'|'rephrase')} [mode='generate'] generate: answer from the facts; rephrase: reword the side's own answer, using the facts only
+   * @param {?string} [draft] the side's own answer (rephrase mode)
+   * @returns {Promise<{text: string, inTok: ?number, outTok: ?number, ms: number, sent: {system: string, user: string}}>} sent = the exact prompt
    */
-  const answer = (cfg, passages, question) => complete(cfg, SYSTEM, prompt(passages, question), 80);
+  const answer = async (cfg, passages, question, mode = 'generate', draft = null) => { const system = MODES[mode] ?? SYSTEM; const user = prompt(passages, question, mode, draft); return { ...(await complete(cfg, system, user, 80)), sent: { system, user } }; };
 
   const CODE_SYSTEM = 'You write JavaScript. Reply with ONE arrow function and nothing else: (records) => string. It turns an array of table rows into English paragraphs, one paragraph per row, joined with "\n\n". Use very simple sentences a child reads, each ending with a period, like "Rover is a cat. Rover is in the shop. Rover has 2 toys." Use only the words is, are, a, an, in, on, has, have and the values. Skip empty values. Do not use other functions, imports, or network.';
   /**
@@ -91,5 +114,5 @@
     return { ...r, code: code.replace(/;\s*$/, '') };
   }
   const saysUnknown = (t) => /^i\s*(do not|don'?t)\s*know/i.test(String(t).trim());
-  window.LLM = { answer, complete, writeToEnglish, loadWebLLM, saysUnknown, SYSTEM, CODE_SYSTEM };
+  window.LLM = { answer, prompt, MODES, complete, webllmReady, writeToEnglish, loadWebLLM, saysUnknown, SYSTEM, CODE_SYSTEM };
 })();

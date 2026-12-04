@@ -85,3 +85,54 @@ window.SAMPLES = { farm: Object.assign(window.SAMPLE, { title: 'Farm: old, wrong
     ],
   };
 })();
+
+/* SAMPLE 3, "IT assets": an enterprise-style table (primary key, a foreign key into a sites table, status, cost, dates).
+   Look-alike names sit next to the real assets ("Atlas Backup" is a service, "Atlas" is a server); several come first.
+   The To English code joins site_id to the site name. The answer key is the rows themselves. */
+(() => {
+  const data = [
+  { asset_id: 'AST-1001', name: 'Atlas Backup', type: 'service', site_id: 'S-04', status: 'active', cost_usd: 1200, updated: '2026-11-02' },
+  { asset_id: 'AST-1002', name: 'Orion Print', type: 'printer', site_id: 'S-03', status: 'active', cost_usd: 640, updated: '2026-10-18' },
+  { asset_id: 'AST-1003', name: 'Atlas', type: 'server', site_id: 'S-01', status: 'active', cost_usd: 8900, updated: '2026-11-20' },
+  { asset_id: 'AST-1004', name: 'Nova Desk', type: 'desk', site_id: 'S-02', status: 'retired', cost_usd: 310, updated: '2025-06-01' },
+  { asset_id: 'AST-1005', name: 'Vega Cloud', type: 'service', site_id: 'S-04', status: 'active', cost_usd: 2400, updated: '2026-09-30' },
+  { asset_id: 'AST-1006', name: 'Orion', type: 'laptop', site_id: 'S-02', status: 'active', cost_usd: 1850, updated: '2026-11-11' },
+  { asset_id: 'AST-1007', name: 'Lynx Scan', type: 'scanner', site_id: 'S-03', status: 'in repair', cost_usd: 420, updated: '2026-08-14' },
+  { asset_id: 'AST-1008', name: 'Nova', type: 'truck', site_id: 'S-05', status: 'active', cost_usd: 46000, updated: '2026-07-07' },
+  { asset_id: 'AST-1009', name: 'Vega', type: 'router', site_id: 'S-01', status: 'active', cost_usd: 980, updated: '2026-10-02' },
+  { asset_id: 'AST-1010', name: 'Lynx', type: 'tablet', site_id: null, status: 'lost', cost_usd: 700, updated: '2026-11-28' },
+];
+  const toEnglish = `// Table -> English. Runs in your browser, sandboxed. Gets the rows, returns the paragraphs.
+// site_id is a foreign key into the sites table; the join happens here, in code.
+(records) => {
+  const SITES = { 'S-01': 'lab', 'S-02': 'office', 'S-03': 'hall', 'S-04': 'cloud', 'S-05': 'yard' };
+  const a = (w) => (/^[aeiou]/i.test(w) ? 'an' : 'a');
+  return records.map((r) => [
+    \`\${r.name} is \${a(r.type)} \${r.type}.\`,
+    SITES[r.site_id] ? \`\${r.name} is in the \${SITES[r.site_id]}.\` : '',
+  ].filter(Boolean).join(' ')).join('\\n\\n');
+}`;
+  const docs = (0, eval)(toEnglish)(data); // our own code, the same text the page shows
+  window.SAMPLES.assets = {
+    title: 'IT assets table (look-alike names)',
+    table: 'assets',
+    blurb: 'An IT asset register: each row has an id, a type and a site (a foreign key the code joins to a site name). Names look alike on purpose: "Atlas Backup" is a service, "Atlas" is a server; "Orion Print" is a printer, "Orion" is a laptop. Several look-alikes come before the real rows. Lynx has no site, so "Where is Lynx?" has no answer.',
+    data, toEnglish, docs,
+    get docsWrongFirst() { return this.docs.split(/\n\s*\n/).reverse().join('\n\n'); },
+    questions: [
+      { q: 'What is Atlas?', right: ['server'], wrong: ['service', 'backup'] },
+      { q: 'Where is Atlas?', right: ['lab'], wrong: ['cloud'] },
+      { q: 'Is Atlas a service?', right: ['no', 'not'], wrong: ['yes'] },
+      { q: 'Is Atlas a server?', right: ['yes'], wrong: ['no', 'not'] },
+      { q: 'What is Orion?', right: ['laptop'], wrong: ['printer', 'print'] },
+      { q: 'Where is Orion?', right: ['office'], wrong: ['hall'] },
+      { q: 'Is Orion a printer?', right: ['no', 'not'], wrong: ['yes'] },
+      { q: 'What is Nova?', right: ['truck'], wrong: ['desk'] },
+      { q: 'Where is Nova?', right: ['yard'], wrong: ['office'] },
+      { q: 'What is Vega?', right: ['router'], wrong: ['service', 'cloud'] },
+      { q: 'Where is Vega?', right: ['lab'], wrong: ['cloud'] },
+      { q: 'Is Vega a router?', right: ['yes'], wrong: ['no', 'not'] },
+      { q: 'Where is Lynx?', right: [], unknownOk: true, wrong: ['hall', 'tablet', 'scan', 'lab', 'office', 'yard', 'cloud'] },
+    ],
+  };
+})();

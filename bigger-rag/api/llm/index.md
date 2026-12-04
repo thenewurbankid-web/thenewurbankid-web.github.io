@@ -22,21 +22,21 @@ The answer step shared by all columns: no LLM, WebLLM in the browser, or the vis
   sig="loadWebLLM(
 	model: string,
 	onProgress?: function,
-): Promise.<Object>"
+): Promise.<string>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L25" sourceLabel="llm.js:25" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/llm-js/#L34" sourceLabel="llm.js:34" />
 
-Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by the browser.
+Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by the browser. One load at a time: a second call while loading returns the same promise. If the GPU lacks 16-bit float shaders (shader-f16), the 32-bit build of the same model is loaded instead, since that is the most common cause of a failed load.
 
 **Parameters**
 
-- `model` (string) — e.g. "Qwen2.5-1.5B-Instruct-q4f16_1-MLC"
+- `model` (string) — e.g. "Qwen2.5-0.5B-Instruct-q4f16_1-MLC"
 - `onProgress` (function, optional) — progress 0..1 and a status line
 
 **Returns**
 
-- `Promise.<Object>` — the WebLLM engine
+- `Promise.<string>` — the model id actually loaded
 
 <MemberHeading
   id="complete"
@@ -50,7 +50,7 @@ Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by t
 ): Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number}>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L43" sourceLabel="llm.js:43" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L63" sourceLabel="llm.js:63" />
 
 One call to the chosen LLM: a system prompt and one user message. Used by the answer step and by the code writer.
 
@@ -73,22 +73,26 @@ One call to the chosen LLM: a system prompt and one user message. Used by the an
 	cfg: Object,
 	passages: Array.<string>,
 	question: string,
-): Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number}>"
+	mode?: 'generate' | 'rephrase',
+	draft?: string,
+): Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number, sent: {system: string, user: string}}>"
 />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/llm-js/#L74" sourceLabel="llm.js:74" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L97" sourceLabel="llm.js:97" />
 
-The answer step: one call to the chosen LLM with the system prompt, the passages (or fact lines) and the question.
+The answer step, the same for both sides: one call with the same system prompt and the same template. Only the context differs: retrieved passages for RAG, Bigger's answer and facts for BRAG.
 
 **Parameters**
 
 - `cfg` (Object) — see [LLM.complete](/bigger-rag/api/llm#complete)
 - `passages` (Array.\<string>) — what the model may use; nothing else
 - `question` (string)
+- `mode` ('generate' | 'rephrase', optional, default: `'generate'`) — generate: answer from the facts; rephrase: reword the side's own answer, using the facts only
+- `draft` (string, optional, default: `null`) — the side's own answer (rephrase mode)
 
 **Returns**
 
-- `Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number}>`
+- `Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number, sent: {system: string, user: string}}>` — sent = the exact prompt
 
 <MemberHeading
   id="writetoenglish"
@@ -100,7 +104,7 @@ The answer step: one call to the chosen LLM with the system prompt, the passages
 ): Promise.<{code: string, inTok: ?number, outTok: ?number, ms: number}>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L85" sourceLabel="llm.js:85" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L108" sourceLabel="llm.js:108" />
 
 Asks the chosen LLM to write the To English function for a table. The code is only returned, never run here: the page shows it in the editable box and runs it in the sandbox when the visitor says so.
 

@@ -134,33 +134,92 @@ label.check { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .txout { background: var(--bg); border: 1px dashed var(--line); border-radius: 6px; padding: 6px 8px; font: 11.5px/1.5 var(--mono); color: var(--text); white-space: pre-wrap; max-height: 220px; overflow: auto; }
 .txout.err { color: var(--bad); }
 .txhead { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+
+/* layout v3: 2x2 work grid + chat */
+body { overflow: hidden; }
+header { flex-wrap: wrap; padding: 10px 16px; }
+header nav a { margin-left: 10px; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 6px var(--chatw, 44%); min-height: 0; }
+.work { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; padding: 8px; min-height: 0; min-width: 0; }
+.panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.ph { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ph h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0; font-weight: 600; flex: 1; }
+.ph h2 small, .tab small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dim); }
+.ph .sp { flex: 1; }
+.pb { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; }
+.pb > textarea { flex: 1; min-height: 60px; resize: none; }
+.pf { display: flex; gap: 10px; align-items: baseline; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
+.help { color: var(--muted); font-size: 12px; margin: 0; }
+.panel.min .pb { display: none; }
+.min { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; width: 22px; height: 22px; line-height: 1; padding: 0; }
+.btn.sm { padding: 3px 9px; font-size: 12px; }
+.tab { font-size: 12px; padding: 2px 9px; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+label.btn { cursor: pointer; }
+#factsbox { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; } #factsbox[hidden] { display: none; }
+#factsbox .facts { flex: 1; max-height: none; }
+.split { cursor: col-resize; background: var(--line); opacity: .4; } .split:hover, .split:focus { opacity: 1; background: var(--accent); }
+main { min-width: 0; border-left: 1px solid var(--line); }
+.score { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 8px 12px; gap: 8px; }
+.score .nums { gap: 12px; } .score .nums b { font-size: 16px; }
+.chat { padding: 12px; gap: 14px; }
+.pair { grid-template-columns: 1fr 1fr; }
+.composer { padding: 10px 12px; } .composer form { max-width: none; }
+.pop { position: relative; }
+.pop summary { cursor: pointer; list-style: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; color: var(--muted); background: var(--bg); }
+.pop summary b { color: var(--text); font-weight: 500; }
+.pop .popbody { position: absolute; right: 0; top: 34px; z-index: 20; width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; box-shadow: 0 8px 30px #0008; }
+.dgrid { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.dgrid table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
+.dgrid th { position: sticky; top: 0; background: var(--panel2); text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; user-select: none; font-weight: 600; color: var(--text); }
+.dgrid th .ty { display: block; font: 10px var(--mono); color: var(--dim); font-weight: 400; }
+.dgrid th .ty.pk { color: var(--warn); } .dgrid th .ty.fk { color: var(--accent); }
+.dgrid td { padding: 4px 8px; border-bottom: 1px solid #2c2c2c; white-space: nowrap; }
+.dgrid tr:nth-child(even) td { background: #212121; } .dgrid tr:hover td { background: #2a2d2e; }
+.dgrid td.rn, .dgrid th.rn { color: var(--dim); text-align: right; width: 1%; font-family: var(--mono); }
+.dgrid td.num { text-align: right; font-family: var(--mono); } .dgrid td.id { font-family: var(--mono); color: var(--warn); } .dgrid td.fk { font-family: var(--mono); color: var(--accent); }
+.dgrid td.date { font-family: var(--mono); color: var(--muted); } .dgrid td.null { color: var(--dim); font-style: italic; }
+.dgrid .pill { border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; font-size: 11px; color: var(--muted); }
+.cfacts { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; max-height: 150px; overflow: auto; }
+.cfacts .cf { padding: 2px 0; border-bottom: 1px solid #2c2c2c; } .cfacts .cf:last-child { border: 0; }
+.cfacts .tag, .direct .tag, .sent .tag { font: 11px var(--mono); color: var(--dim); display: flex; gap: 8px; align-items: center; }
+.direct { border: 1px dashed #5a3d5c; border-radius: 6px; padding: 6px 8px; } .direct .dans { font-size: 14px; }
+.sent pre { white-space: pre-wrap; font: 11.5px/1.45 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 4px 0; color: var(--text); }
+@media (max-width: 1100px) { body { overflow: auto; } .app { grid-template-columns: 1fr; } .split { display: none; } .work { grid-template-columns: 1fr; grid-template-rows: none; } .panel { height: 340px; } .panel.min { height: auto; } main { min-height: 90vh; border: 0; } .pair { grid-template-columns: 1fr; } .pop .popbody { position: fixed; left: 8px; right: 8px; width: auto; } }
+.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; } .fill[hidden] { display: none; } .fill textarea { flex: 1; resize: none; min-height: 60px; }
+.subj-lines { font: 11.5px var(--mono); color: var(--bigger); }
+.intro { padding: 12px 0 4px; } .intro p { margin: 6px 0; } details.fine { font-size: 12.5px; text-align: left; margin-top: 10px; } details.fine summary { cursor: pointer; color: var(--accent); } details.fine ul { margin: 6px 0; padding-left: 18px; }
+#subjmode { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font-size: 12px; }
+.direct .asks { color: var(--warn); font-size: 12.5px; } .direct .reading { color: var(--muted); font-size: 12.5px; }
 </style>
 </head>
 <body>
 <header>
-  <button class="toggle" id="toggle" data-testid="toggle-sidebar" aria-label="Show or hide your text">☰ Text</button>
   <h1><span class="b">BRAG</span> <span class="vs">Bigger RAG</span></h1>
-  <p>Three columns, one question: plain RAG, RAG with Bigger as a guard, and BRAG, where Bigger retrieves from what it knows.</p>
-  <a href="spec.html">Spec</a> <a href="api/">API</a> <a href="bigger.html">What is Bigger</a> <a href="how-it-works.html">Bigger in RAG</a>
-</header>
-<div class="app" id="app">
-  <aside>
-    <section class="llm">
-      <h2>Answer with</h2>
+  <p>RAG vs BRAG on one table. Each side retrieves facts; the same answer step turns them into an answer.</p>
+  <details class="llm pop" id="llmpop">
+    <summary data-testid="answer-step-toggle">Answer step: <b id="llmsum">No LLM</b></summary>
+    <div class="popbody">
+      <label>Who writes the answer
       <select id="llmkind" data-testid="answer-with" aria-label="Who writes the answer">
-        <option value="none">No LLM: pick the best sentence</option>
-        <option value="webllm">LLM in this browser (WebLLM, free)</option>
+        <option value="none">No LLM (instant)</option>
         <option value="openai">My API: OpenAI-compatible</option>
         <option value="anthropic">My API: Anthropic</option>
-      </select>
+        <option value="webllm">Browser model (WebLLM, experimental)</option>
+      </select></label>
+      <label>Mode, the same for both sides
+      <select id="llmmode" data-testid="llm-mode" aria-label="LLM mode">
+        <option value="rephrase">Rephrase: reword the side's own answer, using its facts only</option>
+        <option value="generate">Generate: answer the question from the side's facts</option>
+      </select></label>
       <div id="wlbox" hidden>
-        <p class="help">Runs on your GPU with WebGPU (Chrome or Edge on a desktop). Downloaded once, then cached.</p>
+        <p class="help">Experimental. Needs WebGPU (Chrome or Edge on a desktop). Downloads once, then cached. Questions never wait for it: until it is loaded, turns run without an LLM.</p>
         <div class="row"><select id="wlmodel" data-testid="webllm-model" aria-label="Model">
-          <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B Instruct (about 1 GB)</option>
           <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B Instruct (about 0.4 GB)</option>
+          <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B Instruct (about 1 GB)</option>
           <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen2.5 3B Instruct (about 2 GB)</option>
         </select><button class="btn" id="wlload" data-testid="webllm-load">Load</button></div>
-        <div class="bar"><div id="wlbar"></div></div><div class="help" id="wltext">Not loaded yet. It also loads on your first question.</div>
+        <div class="bar"><div id="wlbar"></div></div><div class="help" id="wltext" data-testid="webllm-status" aria-live="polite">Not loaded.</div>
       </div>
       <div id="apibox" hidden>
         <label id="apibaserow">Base URL<input id="apibase" data-testid="api-base-url" placeholder="https://api.openai.com/v1" spellcheck="false"></label>
@@ -169,53 +228,61 @@ label.check { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
         <label class="check"><input type="checkbox" id="remember" data-testid="api-remember"> Remember the key on this device</label>
         <p class="help">The key goes only from your browser to that API. This page has no server.</p>
       </div>
-    </section>
-    <section>
-      <h2>Sample</h2>
-      <select id="samplepick" aria-label="Sample" data-testid="sample-pick"></select>
-    </section>
-    <section id="datasec">
-      <h2>Data (table) <span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Table</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span></h2>
-      <div class="row" style="margin-bottom:6px"><label class="btn ghost" for="upload" style="cursor:pointer">Upload Excel or CSV</label><input type="file" id="upload" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" aria-label="Upload an Excel or CSV file" data-testid="upload-table" style="position:absolute;width:1px;height:1px;opacity:0"><span class="help" id="upmsg" data-testid="upload-status" aria-live="polite">Read in your browser. Nothing is uploaded.</span></div>
-      <div id="datatable" data-testid="data-table" class="dtable"></div>
-      <textarea id="datajson" aria-label="Data as JSON" rows="10" spellcheck="false" hidden data-testid="data-json"></textarea>
-      <h2 style="margin-top:12px">To English (JS)</h2>
-      <p class="help">Static code does the labour: this function turns the records into the paragraphs below. Write it by hand, start from code, or have the LLM chosen above write it. You see the code before it runs; it runs in your browser, in a sandbox.</p>
-      <div class="row" style="margin-bottom:6px"><button class="btn ghost" id="towrite" data-testid="to-english-write-llm">Write it with the LLM</button><button class="btn ghost" id="tostart" data-testid="to-english-starter">Starter code</button></div>
-      <textarea id="tocode" aria-label="To English JavaScript function" rows="7" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
-      <div class="row" style="margin-top:6px"><button class="btn" id="torun" data-testid="to-english-run">Run → paragraphs</button><span class="help" id="tomsg" data-testid="to-english-status"></span></div>
-    </section>
-    <section>
-      <h2>Paragraphs <small id="doccount"></small></h2>
-      <p class="help">Paste your own text. A blank line starts a new passage.</p>
-      <textarea id="docs" aria-label="Paragraphs" rows="12" data-testid="paragraphs" spellcheck="false"></textarea>
-      <div class="row" style="margin-top:8px">
-        <button class="btn" id="use" data-testid="reread">Re-read paragraphs</button>
-        <button class="btn ghost" id="sample" data-testid="load-sample">Load the sample</button>
+    </div>
+  </details>
+  <nav><a href="spec.html">Spec</a> <a href="api/">API</a> <a href="bigger.html">What is Bigger</a> <a href="how-it-works.html">Bigger in RAG</a></nav>
+</header>
+<div class="app" id="app">
+  <div class="work" id="work">
+    <section class="panel" id="p-table" data-testid="panel-table">
+      <div class="ph"><h2>Table <small id="tname">assets</small></h2><span class="tabs"><button class="tab on" id="tabtable" data-testid="data-tab-table">Grid</button><button class="tab" id="tabjson" data-testid="data-tab-json">JSON</button></span>
+        <label class="btn ghost sm" for="upload">Upload Excel or CSV</label><input type="file" id="upload" class="vh" accept=".xlsx,.xls,.ods,.csv,.tsv,.txt" aria-label="Upload an Excel or CSV file" data-testid="upload-table"><button class="min" aria-label="Collapse table" data-testid="collapse-table">–</button></div>
+      <div class="pb">
+        <div id="datatable" data-testid="data-table" class="dgrid"></div>
+        <textarea id="datajson" aria-label="Data as JSON" spellcheck="false" hidden data-testid="data-json" class="code"></textarea>
+        <div class="pf"><span id="datafoot"></span><span class="help" id="upmsg" data-testid="upload-status" aria-live="polite">Files are read in your browser. Nothing is uploaded.</span></div>
       </div>
     </section>
-    <div class="explain">
-      <b>Where the facts come from.</b> The paragraphs are the only way to change Bigger's facts, apart from the chat. RAG searches the paragraphs as they are. Bigger reads them line by line, in order, into the facts below. If a later line says something different from a fact it already holds, Bigger flags the clash and keeps the first fact. You can also tell Bigger a fact in the chat, such as "The hat is on the box." What you say in the chat replaces a clashing fact, and you can delete it again.
-    </div>
-    <section>
-      <h2>Bigger's facts <small id="factcount" data-testid="facts-count"></small></h2>
-      <p class="help">Read-only. Edit the paragraphs, or tell Bigger in the chat.</p>
-      <div class="legend"><span>✓ learned</span><span class="c">⚠ clash, not learned</span><span class="n">✗ could not read</span><span class="d">· already knew</span></div>
-      <ul class="facts" id="reportlist" data-testid="facts-list"></ul>
+    <section class="panel" id="p-code" data-testid="panel-to-english">
+      <div class="ph"><h2>Table → English <small>JS</small></h2><button class="btn ghost sm" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>
+      <div class="pb">
+        <textarea id="tocode" aria-label="Table to English JavaScript function" spellcheck="false" class="code" data-testid="to-english-code"></textarea>
+        <div class="pf"><span class="help" id="tomsg" data-testid="to-english-status" aria-live="polite">Static code does the labour: it turns rows into the paragraphs. Write it, start from code, or let the LLM write it. It runs sandboxed when you press Run.</span></div>
+      </div>
     </section>
-    <section>
-      <h2>Transform BRAG result (JS)</h2>
-      <p class="help">Runs on every BRAG answer, sandboxed in your browser. Its output shows under the answer.</p>
-      <textarea id="txcode" aria-label="Transform BRAG result JavaScript function" rows="9" spellcheck="false" class="code" data-testid="transform-code"></textarea>
-      <label class="check help"><input type="checkbox" id="txon" checked data-testid="transform-on"> Run it on each answer</label>
+    <section class="panel" id="p-para" data-testid="panel-paragraphs">
+      <div class="ph"><span class="tabs"><button class="tab on" id="tabpara" data-testid="tab-paragraphs">Paragraphs <small id="doccount"></small></button><button class="tab" id="tabfacts" data-testid="tab-facts">Bigger's facts <small id="factn"></small></button></span><span class="sp"></span>
+        <button class="btn ghost sm" id="sample" data-testid="load-sample">Reset example</button><button class="btn sm" id="use" data-testid="reread">Re-read</button><button class="min" aria-label="Collapse paragraphs" data-testid="collapse-paragraphs">–</button></div>
+      <div class="pb">
+        <textarea id="docs" aria-label="Paragraphs" data-testid="paragraphs" spellcheck="false"></textarea>
+        <div id="factsbox" hidden>
+          <p class="help">Read-only. RAG searches the paragraphs as they are; Bigger reads them line by line, in order (first said wins; a later clash is flagged). A fact told in the chat replaces a clashing one and can be deleted. <span id="factcount" data-testid="facts-count"></span></p>
+          <div class="legend"><span>✓ learned</span><span class="c">⚠ clash, not learned</span><span class="n">✗ could not read</span><span class="d">· already knew</span></div>
+          <ul class="facts" id="reportlist" data-testid="facts-list"></ul>
+        </div>
+      </div>
     </section>
-  </aside>
+    <section class="panel" id="p-tx" data-testid="panel-answer">
+      <div class="ph"><span class="tabs"><button class="tab on" id="tabsubj" data-testid="tab-subject">Answering subject</button><button class="tab" id="tabtx" data-testid="tab-transform">Transform JS</button></span><span class="sp"></span><label class="check help" id="txonrow" hidden><input type="checkbox" id="txon" checked data-testid="transform-on"> on each answer</label><button class="min" aria-label="Collapse answer panel" data-testid="collapse-answer">–</button></div>
+      <div class="pb">
+        <div id="subjbox" class="fill">
+          <textarea id="subj" aria-label="Answering subject: how Bigger words its answers" spellcheck="false" class="code" data-testid="subject-text"></textarea>
+          <div class="pf"><label class="help">When unsure <select id="subjmode" data-testid="subject-mode" aria-label="When unsure"><option value="ask">ask me</option><option value="understand">just understand (keep all readings)</option></select></label><span class="help" id="subjmsg" data-testid="subject-status" aria-live="polite"></span></div>
+        </div>
+        <div id="txbox" class="fill" hidden>
+          <textarea id="txcode" aria-label="Transform BRAG result JavaScript function" spellcheck="false" class="code" data-testid="transform-code"></textarea>
+          <div class="pf"><span class="help">Runs on every BRAG answer, sandboxed in your browser. Its output shows under the answer.</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Resize chat" tabindex="0" data-testid="splitter"></div>
   <main>
     <div class="score" id="score" data-testid="score"></div>
     <div class="chat" id="chat" data-testid="chat" aria-live="polite"></div>
     <div class="composer">
-      <form id="ask"><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask a question (end with ?) or tell Bigger a fact, e.g. The hat is on the box." aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
-      <div class="note">Runs in your browser. Both sides use the same answer step, chosen on the left: no LLM, a model in your browser, or your own API. Bigger answers from its facts with no LLM call. A line without a question mark is a fact for Bigger.</div>
+      <form id="ask"><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask (end with ?) or tell Bigger a fact" aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
+      <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
     </div>
   </main>
 </div>

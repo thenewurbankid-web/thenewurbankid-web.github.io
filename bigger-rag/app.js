@@ -7,7 +7,7 @@
   let chatLines = [], readMs = 0;
   function apply() {
     chunks = D.chunksOf($('docs').value); ix = D.index(chunks); const t0 = performance.now(); kb = D.teach($('docs').value, chatLines); readMs = performance.now() - t0;
-    $('doccount').textContent = `${chunks.length} passages`;
+    $('doccount').textContent = `${chunks.length}`; $('factn').textContent = `${kb.report.filter((r) => r.kept).length}`;
     const kept = kb.report.filter((r) => r.kept).length; $('factcount').textContent = `${kept} of ${kb.report.length} lines learned · reading took ${ms(readMs).time}`;
     const ul = $('reportlist'); ul.replaceChildren();
     for (const r of kb.report) {
@@ -21,7 +21,7 @@
       if (r.from === 'chat') { const x = el('button', 'del', '×'); x.title = 'Delete this fact'; x.setAttribute('aria-label', `Delete "${r.line}"`); x.onclick = () => { chatLines = chatLines.filter((c) => c !== r.line); relearn(`Deleted "${r.line}". Bigger re-read the paragraphs without it.`); }; li.append(x); } else li.append(el('span'));
       ul.append(li); }
   }
-  function reset() { apply(); score = { rag: blank(), big: blank(), ret: blank() }; renderScore(); intro(); }
+  function reset() { apply(); score = { rag: blank(), ret: blank(), dir: blank() }; renderScore(); intro(); }
   function relearn(note) { apply(); if (note) { const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'), el('div', null, note)); $('chat').append(t); t.scrollIntoView({ behavior: 'smooth', block: 'end' }); } }
   /* a line without a question mark is a fact for Bigger: it reads it, and says back what it learned or why it could not */
   function tell(line) {
@@ -38,26 +38,24 @@
 
   function intro() {
     const chat = $('chat'); chat.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
-    box.append(el('h2', null, 'Ask once, see both answers'));
-    box.append(el('p', null, 'Plain RAG searches the documents and reads the best sentence. RAG + Bigger runs the same search and reader, with Bigger in front:'));
-    const ol = el('ol'); for (const s of ['Bigger reads the paragraphs into facts. When its facts hold the answer, it answers straight away and no LLM tokens are spent.', 'Otherwise it widens the search with the groups it holds (a pig is an animal).', 'It reads each passage on top of its facts and drops the ones that clash (5 pigs when it read 3 first).', 'If the question has a word nothing mentions, it says it doesn\'t know instead of guessing.']) ol.append(el('li', null, s));
-    box.append(ol);
-    box.append(el('p', null, !isSample() ? 'Your own text is loaded. Ask a question about it below.' : S.blurb && !wrongFirst() ? S.blurb : wrongFirst() ? 'This is the same sample with the old, wrong and look-alike paragraphs moved to the top. Bigger keeps whatever it reads first, so watch it get these wrong:' : 'The sample has old, wrong and look-alike passages on purpose, and it puts the true lines first, which favours Bigger. Try a question, or run them all:'));
+    box.append(el('h2', null, 'RAG vs BRAG'));
+    box.append(el('p', null, 'Both sides first retrieve FACTS from the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template, rephrase or generate) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by its answering subject.'));
+    box.append(el('p', null, isSample() ? S.blurb : 'Your own text is loaded. Ask a question about it below.'));
     const chips = el('div', 'chips');
-    if (isSample()) { const all = el('button', 'btn', `Run all ${S.questions.length} sample questions`); all.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(all); const wf = el('button', 'btn ghost', wrongFirst() ? 'Back to the sample' : 'Try it with the wrong ones first'); wf.onclick = () => { $('docs').value = wrongFirst() ? S.docs : S.docsWrongFirst; chatLines = []; reset(); }; chips.append(wf);
+    if (isSample()) { const all = el('button', 'btn', `Run all ${S.questions.length} questions`); all.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(all);
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } }
     box.append(chips);
-    const fine = el('div', null); fine.append(el('p', null, 'Read this before trusting the score:'));
-    const caveats = el('ul'); caveats.style.textAlign = 'left'; caveats.style.display = 'inline-block';
-    for (const s of ['With "No LLM" both sides use a simple sentence picker, which is much weaker than real RAG. It can\'t add 4 + 2 or weigh two passages. For a fair baseline, pick an LLM on the left.',
-      'Bigger keeps whatever it reads first. With the true lines first (the sample) it wins; with the wrong lines first it confidently gives the wrong answer. Plain RAG doesn\'t depend on order.',
-      'Bigger answers "no" to a yes/no question about something it was never told (Is a cat an animal? → no). That "no" means "not told", not "false".',
-      'Bigger starts with about 65 school lessons (for example "rex is a dog") and can answer from those too. The "How it got this" panel shows where each fact came from.',
-      'Bigger only reads simple English and a small school vocabulary. Lines it can\'t read are skipped and shown in the facts list.']) caveats.append(el('li', null, s));
-    fine.append(caveats); fine.style.fontSize = '12.5px'; box.append(fine);
-    const ag = el('div', 'agent'); ag.append(el('p', null, 'Try it with Claude in Chrome (or any browser agent). Every box has a label, and the page offers tools (window.BRAG, and WebMCP where the browser has it). Ask Claude, for example:'));
-    const ex = el('ul'); for (const s of ['"Load the pets sample, run all its questions, and tell me which column got the most right."', '"Add a record for a dog named Pip in the park to the JSON, turn it into English, then ask: Where is Pip?"', '"Tell Bigger that Rover is in the park, ask Where is Rover?, then delete that fact again."', '"Turn on the transform so each answer comes back as one line with its sources."']) ex.append(el('li', null, s));
-    ex.style.textAlign = 'left'; ex.style.display = 'inline-block'; ag.append(ex); ag.style.fontSize = '12.5px'; box.append(ag);
+    const fine = el('details', 'fine'); fine.append(el('summary', null, 'Read before trusting the score'));
+    const caveats = el('ul');
+    for (const s of ['With no LLM, RAG answers with a simple sentence picker, which can\'t say yes or no. Pick an LLM (top right) for a fair baseline; both sides then get the same prompt.',
+      'Bigger keeps whatever it reads first; a later line that clashes is flagged, not learned. Plain RAG doesn\'t depend on order.',
+      'The answering subject decides the wording. Out of the box it says "I don\'t know" when it was not told (Is Atlas a service? It was told Atlas is a server, never that it is not a service). Edit its lines to change that, for example "When I was not told, I say no."',
+      'Bigger reads simple English only. Look-alike names with two words (Atlas Backup) are read loosely; see Bigger\'s facts.']) caveats.append(el('li', null, s));
+    fine.append(caveats); box.append(fine);
+    const ag = el('details', 'fine'); ag.append(el('summary', null, 'Use it with Claude in Chrome'));
+    ag.append(el('p', null, 'Every box has a label, and the page offers tools (window.BRAG, and WebMCP where the browser has it). Ask Claude, for example:'));
+    const ex = el('ul'); for (const s of ['"Run all the questions and tell me which side got the most right."', '"Add an asset named Pip, a phone in the office, to the table, turn it into English, then ask: Where is Pip?"', '"Change the answering subject so that when it was not told it says no, then ask: Is Atlas a service?"', '"Upload this CSV as the table and write the To English code with the LLM."']) ex.append(el('li', null, s));
+    ag.append(ex); box.append(ag);
     chat.append(box);
   }
 
@@ -74,40 +72,45 @@
   /* one turn at a time: a local model can only answer one question at once */
   let queue = Promise.resolve();
   const ask = (q) => { queue = queue.then(() => turn(q)).catch((e) => console.error(e)); return queue; };
-  async function side(cfg, passages, q) { // the answer step for one side: an LLM call, or the sentence picker when no LLM is chosen
-    if (!cfg) return null; if (!passages.length) return { text: null, inTok: 0, outTok: 0, ms: 0, skipped: true };
-    const r = await window.LLM.answer(cfg, passages, q); return { ...r, text: window.LLM.saysUnknown(r.text) ? null : r.text, raw: r.text };
+  /* the answer step, same prompt template for both sides; an LLM failure never loses the answer: it falls back to the no-LLM one */
+  async function side(cfg, facts, q, draft) {
+    if (!cfg || !facts.length) return null; const mode = $('llmmode').value;
+    try { const r = await window.LLM.answer(cfg, facts, q, mode, draft); return { ...r, mode, text: window.LLM.saysUnknown(r.text) ? null : r.text, raw: r.text }; }
+    catch (e) { return { error: e.message, mode, sent: { system: window.LLM.MODES[mode], user: window.LLM.prompt(facts, q, mode, draft) } }; }
   }
+  /* which LLM can answer right now: a browser model that is not loaded yet is skipped, never waited for */
+  function usableCfg() { const cfg = llmCfg(); if (cfg?.kind === 'webllm' && !window.LLM.webllmReady()) return { skip: 'The browser model is not loaded yet (press Load), so this turn ran without an LLM.' }; return cfg; }
+  /* each side's FACTS, the only thing its answer step sees: RAG = the passages retrieved by search; BRAG = the facts Bigger retrieved by logic */
+  const ragFacts = (p) => p.found.map((r) => r.chunk.text);
+  const bragFacts = (r) => (r.missing.length ? [] : r.lines);
   async function turn(q) {
-    q = q.trim(); if (!q || !kb) return; const chat = $('chat'); const cfg = llmCfg();
+    q = q.trim(); if (!q || !kb) return; const chat = $('chat'); const c0 = usableCfg(); const cfg = c0?.skip ? null : c0;
     chat.append(el('div', 'q', q));
-    const pair = el('div', 'pair'); const pc = card('Plain RAG', false), bc = card('RAG + Bigger', true), rc = card('BRAG', true, 'Proof'); pair.append(pc.el, bc.el, rc.el); chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    /* plain RAG: search, then the answer step */
-    let t = performance.now(); const p = D.plainRag(ix, q); let pLLM = null;
-    try { pLLM = await side(cfg, p.found.map((r) => r.chunk.text), q); } catch (e) { pLLM = { error: e.message }; }
+    const pair = el('div', 'pair'); const pc = card('RAG', false), rc = card('BRAG', true, 'Proof'); pair.append(pc.el, rc.el); chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const skipNote = c0?.skip ? { warn: c0.skip } : null;
+    /* RAG: search the paragraphs, then the answer step reads the passages */
+    let t = performance.now(); const p = D.plainRag(ix, q); const pF = ragFacts(p); const pLLM = await side(cfg, pF, q, p.answer);
     const pMs = performance.now() - t; const pClash = p.found.filter((r) => D.check(kb, r.chunk).clash).length;
-    const pAns = pLLM ? (pLLM.error ? null : pLLM.text) : p.answer; const pTok = pLLM ? (pLLM.inTok ?? 0) + (pLLM.outTok ?? 0) : p.tokens;
-    pc.set(pLLM?.error ? `LLM error: ${pLLM.error}` : pAns ?? (pLLM ? 'I don\'t know.' : null), pLLM?.error ? null : grade(q, pAns), [ms(pMs), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null], () => howRag(p, pLLM), pAns == null);
-    /* RAG + Bigger: Bigger first; the LLM only sees what Bigger could not answer, minus the passages that clash */
-    t = performance.now(); const b = D.biggerRag(ix, kb, q); let bLLM = null;
-    if (b.by === 'rag' && !b.missing.length) { try { bLLM = await side(cfg, b.found.map((r) => r.chunk.text), q); } catch (e) { bLLM = { error: e.message }; } }
-    const bMs = performance.now() - t;
-    const bAns = b.by === 'bigger' ? b.answer : bLLM ? (bLLM.error ? null : bLLM.text) : b.answer; const bTok = b.by === 'bigger' || b.missing.length ? 0 : bLLM ? (bLLM.inTok ?? 0) + (bLLM.outTok ?? 0) : b.tokens;
-    const status = b.by === 'bigger' ? 'answered from facts' : b.missing.length ? 'does not know' : 'found in documents';
-    const shown = b.by === 'bigger' ? cap(b.answer) : bLLM?.error ? `LLM error: ${bLLM.error}` : bAns ?? (b.missing.length ? `I don't know. No passage I kept mentions ${b.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.');
-    bc.set(shown, bLLM?.error ? null : grade(q, bAns), [ms(bMs), status, b.by === 'bigger' || b.missing.length ? '0 LLM tokens' : tokLine(bLLM, b.tokens), b.dropped?.length ? `${b.dropped.length} passages dropped` : null], () => howBig(b, bLLM), bAns == null);
-    /* BRAG (Bigger RAG): Bigger is the retriever; it pulls facts (and what follows from them) and composes the answer, or hands those facts to the LLM */
-    t = performance.now(); const r = D.biggerRetrieve(kb, q); let rLLM = null;
-    if (r.by === 'facts' && !r.missing.length && r.facts.length) { try { rLLM = await side(cfg, r.lines, q); } catch (e) { rLLM = { error: e.message }; } }
-    const rMs = performance.now() - t;
-    const rAns = r.by === 'bigger' ? r.answer : rLLM ? (rLLM.error ? null : rLLM.text) : r.answer; const rTok = r.by === 'bigger' || r.missing.length ? 0 : rLLM ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : r.tokens;
-    const rShown = r.by === 'bigger' ? cap(r.answer) : rLLM?.error ? `LLM error: ${rLLM.error}` : rAns ?? (r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.');
-    rc.set(rShown, rLLM?.error ? null : grade(q, rAns), [ms(rMs), r.by === 'bigger' ? 'composed from facts' : r.missing.length ? 'does not know' : `${r.facts.length} facts retrieved`, r.by === 'bigger' || r.missing.length ? '0 LLM tokens' : tokLine(rLLM, r.tokens)], () => proof(r, rLLM), rAns == null);
+    const pOk = pLLM && !pLLM.error; const pAns = pOk ? pLLM.text : p.answer; const pTok = pOk ? (pLLM.inTok ?? 0) + (pLLM.outTok ?? 0) : p.tokens;
+    pc.set(pAns ?? (pOk ? 'I don\'t know.' : null), grade(q, pAns), [ms(pMs), pOk ? `before the LLM: "${p.answer ?? 'none'}"` : null, tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
+    /* BRAG: Bigger retrieves facts and composes the answer; the same answer step then reads Bigger's answer and facts */
+    t = performance.now(); const r = D.biggerRetrieve(kb, q); r.missing ??= []; const w = r.missing.length ? null : worded(q); const rF = bragFacts(r); const knowsNot = r.by !== 'bigger' && /don't know/i.test(r.asked?.said ?? ''); const raw0 = r.missing.length || knowsNot ? null : w ? (w.said || (w.asks.length ? w.asks[0] : null)) : r.answer; const rLLM = await side(cfg, rF, q, raw0);
+    const rMs = performance.now() - t; const rOk = rLLM && !rLLM.error;
+    const raw = raw0; const rAns = rOk ? rLLM.text : raw; const rTok = rOk ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : Math.ceil(rF.join(' ').length / 4);
+    const rShown = rOk ? rLLM.text ?? 'I don\'t know.' : raw != null ? cap(raw) : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.';
+    rc.set(rShown, grade(q, rAns), [ms(rMs), r.by === 'bigger' ? 'composed from facts' : r.missing.length ? 'does not know' : `${r.facts.length} facts retrieved`, tokLine(rLLM, rTok), rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, skipNote], () => proof(r, rLLM, w), rAns == null, rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source })));
+    /* BRAG direct: Bigger's own phrasing, no LLM at all (0 tokens), always shown */
+    const dMs = r.ms ?? rMs; const dShown = raw != null ? cap(raw) : rShown; const dir = el('div', 'direct'); const dh = el('div', 'tag'); dh.append('BRAG direct, no LLM'); const dg = grade(q, raw); if (dg) dh.append(el('span', `badge ${dg}`, LABEL[dg])); dir.append(dh, el('div', 'dans', dShown));
+    const dm = el('div', 'meta'); dm.append(el('span', 'time', `⏱ ${ms(dMs).time}`), el('span', null, '0 LLM tokens')); if (r.because) dm.append(el('span', null, `because ${r.because}`)); dir.append(dm); if (w?.asks.length) for (const a of w.asks) dir.append(el('div', 'asks', `Bigger asks: ${a}`)); if (w?.guesses.length) for (const g of w.guesses) dir.append(el('div', 'reading', `Reading: ${g}`)); if (w) { const sl = el('div', 'subj-lines'); sl.textContent = `worded by the subject: ${w.applied.join(' ')}`; dir.append(sl); }
+    if (cfg) rc.el.querySelector('.cfacts').after(dir);
     lastTx = { question: q, answer: rAns ?? null, by: r.by, facts: r.facts.map((f) => ({ fact: f.s, source: f.source.kind === 'paragraph' ? `paragraph ${f.source.para}` : f.source.kind, because: f.source.because ?? f.because ?? null })) }; if ($('txon').checked) transformInto(rc.el, lastTx);
-    last = { q, plain: { answer: pAns }, guard: { answer: bAns, by: b.by }, brag: { answer: rAns, by: r.by, because: r.because ?? null, facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
-    tally(score.rag, pLLM?.error ? null : grade(q, pAns), pTok, pClash, pMs); tally(score.big, bLLM?.error ? null : grade(q, bAns), bTok, 0, bMs); tally(score.ret, rLLM?.error ? null : grade(q, rAns), rTok, 0, rMs); renderScore();
+    const llmOut = (x) => x ? (x.error ? { error: x.error, prompt: x.sent } : { text: x.raw, prompt: x.sent, tokens: (x.inTok ?? 0) + (x.outTok ?? 0) }) : null;
+    last = { q, rag: { answer: pAns, ownAnswer: p.answer, llm: llmOut(pLLM), facts: pF }, brag: { answer: rAns, direct: { answer: raw, ms: dMs, tokens: 0, subjectLines: w?.applied ?? [], asks: w?.asks ?? [], readings: w?.guesses ?? [], engineSaid: r.answer ?? null }, by: r.by, because: r.because ?? null, llm: llmOut(rLLM), facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
+    tally(score.rag, grade(q, pAns), pTok, pClash, pMs); tally(score.ret, grade(q, rAns), rTok, 0, rMs); tally(score.dir, dg, 0, 0, dMs); renderScore();
   }
-  const tokLine = (r, est) => r && !r.error ? (r.skipped ? '0 LLM tokens' : `${r.inTok ?? '?'} in + ${r.outTok ?? '?'} out tokens`) : `~${est} tokens an LLM would read`;
+  /* the exact prompt one side sent, for the proof */
+  const promptBox = (llm) => { const d = el('div', 'sent'); d.append(el('div', 'tag', `Exact prompt sent, mode "${llm.mode}" (same template on both sides)`)); d.append(el('pre', null, `SYSTEM: ${llm.sent.system}\n\nUSER: ${llm.sent.user}`)); return d; };
+  const tokLine = (r, est) => r && !r.error ? `${r.inTok ?? '?'} in + ${r.outTok ?? '?'} out tokens` : est ? `~${est} tokens an LLM would read` : '0 LLM tokens';
   const ms = (v) => ({ time: v < 1 ? `${v.toFixed(2)} ms` : v < 1000 ? `${v.toFixed(1)} ms` : `${(v / 1000).toFixed(2)} s` });
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   function tally(s, g, tokens, clashes, took) { s.ms += took; s.asked++; s.tokens += tokens; s.clashes += clashes; if (g) { s.graded++; s[g]++; } }
@@ -117,13 +120,14 @@
     const ans = el('div', 'ans none', 'Thinking…'); const m = el('div', 'meta'); c.append(ans, m);
     const d = el('details', `how${label === 'Proof' ? ' proof' : ''}`); d.append(el('summary', null, label)); c.append(d); let how = () => [];
     d.addEventListener('toggle', () => { if (d.open && d.children.length === 1) how().forEach((n) => d.append(n)); });
-    return { el: c, set(answer, g, meta, h, none = false) { how = h; if (label === 'Proof') d.open = true; if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
+    return { el: c, set(answer, g, meta, h, none = false, facts = null) { how = h; if (label === 'Proof') d.open = true; if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
       ans.className = `ans${answer == null || none ? ' none' : ''}`; ans.textContent = answer ?? 'No sentence found.';
-      for (const x of meta) if (x) m.append(typeof x === 'string' ? el('span', null, x) : x.time ? el('span', 'time', `⏱ ${x.time}`) : el('span', 'warn', x.warn)); } };
+      if (facts) { const fl = el('div', 'cfacts'); fl.append(el('div', 'tag', `Facts (${facts.length})`)); if (!facts.length) fl.append(el('div', 'fs', 'none')); for (const f of facts) { const row = el('div', 'cf'); row.append(el('span', null, f.s)); if (f.src) row.append(el('span', `chip ${f.src.kind.replace(' ', '-')}`, f.src.kind === 'paragraph' ? `¶${f.src.para}` : f.src.kind)); fl.append(row); } c.insertBefore(fl, d); }
+    for (const x of meta) if (x) m.append(typeof x === 'string' ? el('span', null, x) : x.time ? el('span', 'time', `⏱ ${x.time}`) : el('span', 'warn', x.warn)); } };
   }
   const pass = (r, drop, extra) => { const p = el('div', `pass${drop ? ' drop' : ''}`); p.append(el('div', 'tag', `passage ${r.chunk.id} · score ${r.score.toFixed(2)}${extra ? ' · ' + extra : ''}`)); p.append(el('div', 't', r.chunk.text)); return p; };
   function howRag(p, llm) {
-    const out = []; if (llm && !llm.error && !llm.skipped) out.push(el('div', null, `The LLM read these passages and wrote: "${llm.raw}" (${ms(llm.ms).time})`));
+    const out = []; if (llm && !llm.error) out.push(el('div', null, `The LLM read these passages and wrote: "${llm.raw}" (${ms(llm.ms).time})`)); if (llm?.sent) out.push(promptBox(llm));
     out.push(el('div', null, p.found.length ? `Top ${p.found.length} passages (BM25). The reader picked the best sentence from passage ${p.from}.` : 'No passage shares a word with the question.'));
     for (const r of p.found) { const c = D.check(kb, r.chunk); out.push(pass(r, c.clash, c.clash ? `clashes: ${c.why.map((w) => `"${w.was}" vs "${w.now}"`).join('; ')}` : '')); }
     return out;
@@ -143,17 +147,17 @@
   }
 
   /* the proof: every step a visitor can check by eye, top to bottom */
-  function proof(r, llm) {
+  function proof(r, llm, w) {
     const out = [];
     /* the turn as a sequence: who asked whom, and what came back */
     const seq = el('div', 'seq'); const msg = (a, b, text, cls = '') => { const row = el('div', `sq ${cls}`); row.append(el('span', 'sa', a), el('span', 'arrow', '→'), el('span', 'sa', b), el('span', 'sm', text)); seq.append(row); };
     msg('User', 'Bigger', `"${r.asked.question}"`);
     msg('Bigger', 'Facts', `look up ${D.terms(r.asked.question).length} words${r.extra.length ? ` + ${r.extra.length} group words` : ''}`);
     msg('Facts', 'Bigger', `${r.facts.length} facts${r.keptOut.length ? `, ${r.keptOut.length} kept out` : ''}`, 'back');
-    if (r.by === 'bigger') msg('Bigger', 'Answer', `composes "${r.answer}" (no LLM)`, 'end');
+    if (r.by === 'bigger') msg('Bigger', 'Answer', `composes "${r.answer}"`, 'end');
     else if (r.missing.length) msg('Bigger', 'Answer', `"I don't know" (no fact mentions ${r.missing.join(', ')})`, 'end');
-    else if (llm && !llm.error) { msg('Bigger', 'LLM', `${r.facts.length} facts + question`); msg('LLM', 'Answer', `"${llm.raw}"`, 'end'); }
-    else msg('Bigger', 'Answer', `best matching fact (no LLM chosen)`, 'end');
+    else msg('Bigger', 'Answer', `best matching fact`, 'end');
+    if (llm && !llm.error) { msg('Bigger', 'LLM', 'its answer + facts + question'); msg('LLM', 'Answer', `"${llm.raw}"`, 'end'); }
     out.push(seq);
     const step = (n, title, body) => { const s = el('div', 'step'); const h = el('div', 'sh'); h.append(el('span', 'sn', String(n)), el('span', null, title)); s.append(h); for (const b of body) s.append(b); out.push(s); };
     const words = D.terms(r.asked.question).join(', ');
@@ -166,12 +170,14 @@
     const n = r.keptOut.length ? 4 : 3;
     if (r.by === 'bigger') step(n, 'Answer, composed by Bigger', [el('div', 'pl', `${cap(r.answer)}`), (() => { const c = el('div', 'fs'); c.append('because: '); c.append(el('code', null, r.because)); return c; })(), el('div', 'fs', 'No LLM was called. Check it against the facts above.')]);
     else if (r.missing.length) step(n, 'No answer', [el('div', 'pl', `No fact mentions ${r.missing.join(', ')}, so Bigger does not guess.`)]);
-    else step(n, llm && !llm.error ? 'Answer, written by the LLM from these facts only' : 'Answer, the best matching fact', [el('div', 'pl', llm && !llm.error ? `"${llm.raw}" (${ms(llm.ms).time})` : r.answer ?? '(none)'), el('div', 'fs', 'Bigger could not compose this one itself; the facts above are everything the answer step saw.')]);
+    else step(n, 'Answer, the best matching fact', [el('div', 'pl', r.answer ?? '(none)'), el('div', 'fs', 'Bigger could not compose this one itself; the facts above are everything the answer step saw.')]);
+    if (w) step(n + 1, 'Worded by the answering subject (no LLM)', [el('div', 'pl', `Engine said "${r.answer}"; the subject says "${w.said || w.asks.join(' ')}"`), ...w.applied.map((l) => el('div', 'subj-lines', l))]);
+    if (llm?.sent) step(n + (w ? 2 : 1), llm.error ? `LLM wording failed: ${llm.error}` : 'Worded by the LLM, from the context above only', [...(llm.error ? [] : [el('div', 'pl', `"${llm.raw}" (${ms(llm.ms).time})`)]), promptBox(llm)]);
     return out;
   }
   function renderScore() {
     const box = $('score'); box.replaceChildren();
-    for (const [k, name] of [['rag', 'Plain RAG'], ['big', 'RAG + Bigger'], ['ret', 'BRAG']]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k !== 'rag') h.style.color = 'var(--bigger)'; side.append(h);
+    for (const [k, name] of [['rag', llmCfg() ? 'RAG + LLM' : 'RAG'], ['ret', llmCfg() ? 'BRAG + LLM' : 'BRAG'], ...(llmCfg() ? [['dir', 'BRAG direct (no LLM)']] : [])]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k !== 'rag') h.style.color = 'var(--bigger)'; side.append(h);
       if (!s.asked) { side.append(el('div', 'empty', 'Ask a question to start the score.')); box.append(side); continue; }
       const nums = el('div', 'nums'); const n = (cls, v, l) => { const d = el('div', cls); d.append(el('b', null, String(v))); d.append(document.createTextNode(l)); nums.append(d); };
       if (s.graded) { n('g', s.right, 'right'); n('w', s.wrong, 'wrong'); n('m', s.missed, 'missed'); } else n('', s.asked, 'asked');
@@ -183,16 +189,18 @@
   function llmCfg() { const k = $('llmkind').value; if (k === 'none') return null;
     if (k === 'webllm') return { kind: k, model: $('wlmodel').value, onProgress };
     return { kind: k, base: $('apibase').value.trim(), model: $('apimodel').value.trim(), key: $('apikey').value.trim() }; }
+  const llmName = () => { const k = $('llmkind').value; return k === 'none' ? 'No LLM' : `${k === 'webllm' ? $('wlmodel').value.split('-Instruct')[0] + (window.LLM.webllmReady() ? '' : ' (not loaded)') : $('apimodel').value || k} · ${$('llmmode').value}`; };
   function onProgress(f, text) { $('wlbar').style.width = `${Math.round(f * 100)}%`; $('wltext').textContent = text; }
   function showLLM() { const k = $('llmkind').value; $('wlbox').hidden = k !== 'webllm'; $('apibox').hidden = !(k === 'openai' || k === 'anthropic');
     if (k === 'openai' && (!$('apimodel').value || $('apimodel').value.startsWith('claude'))) { $('apibase').value ||= 'https://api.openai.com/v1'; $('apimodel').value = 'gpt-4o-mini'; }
     if (k === 'anthropic' && (!$('apimodel').value || !$('apimodel').value.startsWith('claude'))) $('apimodel').value = 'claude-haiku-4-5';
     $('apibaserow').hidden = k !== 'openai'; save(); }
-  function save() { const v = { kind: $('llmkind').value, wl: $('wlmodel').value, base: $('apibase').value, model: $('apimodel').value, remember: $('remember').checked, key: $('remember').checked ? $('apikey').value : '' };
+  function save() { $('llmsum').textContent = llmName(); const v = { kind: $('llmkind').value, mode: $('llmmode').value, wl: $('wlmodel').value, base: $('apibase').value, model: $('apimodel').value, remember: $('remember').checked, key: $('remember').checked ? $('apikey').value : '' };
     try { localStorage.setItem('bigger-rag-llm', JSON.stringify(v)); } catch {} }
-  for (const id of ['llmkind', 'wlmodel', 'apibase', 'apimodel', 'apikey', 'remember']) $(id).addEventListener('change', id === 'llmkind' ? showLLM : save);
-  $('wlload').onclick = async () => { $('wlload').disabled = true; try { await window.LLM.loadWebLLM($('wlmodel').value, onProgress); $('wltext').textContent = 'Model ready. Ask away.'; } catch (e) { $('wltext').textContent = e.message; } $('wlload').disabled = false; };
-  if (store) { $('llmkind').value = store.kind ?? 'none'; $('wlmodel').value = store.wl ?? $('wlmodel').value; $('apibase').value = store.base ?? ''; $('apimodel').value = store.model ?? ''; $('remember').checked = !!store.remember; $('apikey').value = store.key ?? ''; }
+  for (const id of ['llmkind', 'llmmode', 'wlmodel', 'apibase', 'apimodel', 'apikey', 'remember']) $(id).addEventListener('change', id === 'llmkind' ? showLLM : save);
+  $('wlload').onclick = async () => { $('wlload').disabled = true; try { const id = await window.LLM.loadWebLLM($('wlmodel').value, onProgress); $('wltext').textContent = `Ready: ${id}. Ask away.`; } catch (e) { $('wltext').textContent = `Could not load: ${e.message}`; $('wlbar').style.width = '0'; console.error(e); } $('wlload').disabled = false; save(); renderScore(); };
+  /* the LLM is off on every visit: the page answers instantly; settings other than the choice are remembered */
+  if (store) { $('llmmode').value = store.mode ?? 'rephrase'; $('wlmodel').value = store.wl ?? $('wlmodel').value; $('apibase').value = store.base ?? ''; $('apimodel').value = store.model ?? ''; $('remember').checked = !!store.remember; $('apikey').value = store.key ?? ''; }
   showLLM();
 
   /* ---------- JSON data, To English, Transform (sandboxed user JS) ---------- */
@@ -204,12 +212,31 @@
     out.className = `txout${r.ok ? '' : ' err'}`; out.textContent = r.ok ? (typeof r.r === 'string' ? r.r : JSON.stringify(r.r, null, 2)) : `Error: ${r.e}`;
     return r;
   }
+  /* a column's type, read from its name and values: PK (first *id column), FK (other *_id), number, date, enum (few repeated values), text */
+  function colType(c, i, vals) { const v = vals.filter((x) => x != null && x !== '');
+    if (/(^|_)id$/i.test(c)) return i === 0 ? 'pk' : 'fk';
+    if (v.length && v.every((x) => typeof x === 'number')) return 'number';
+    if (v.length && v.every((x) => /^\d{4}-\d\d-\d\d/.test(String(x)))) return 'date';
+    const d = new Set(v); if (v.length >= 4 && d.size <= Math.max(2, v.length / 2) && [...d].every((x) => String(x).length < 20)) return 'enum';
+    return 'text'; }
+  let sortBy = null;
   function renderData() {
-    if (!$('datajson').value.trim()) { $('datatable').replaceChildren(el('p', 'help', 'No table yet. Upload an Excel or CSV file, paste JSON in the JSON view, or pick the pets sample.')); return; }
-    let rows; try { rows = JSON.parse($('datajson').value); } catch (e) { $('datatable').textContent = `JSON error: ${e.message}`; return; }
-    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = el('table'); const h = el('tr'); for (const c of cols) h.append(el('th', null, c)); t.append(h);
-    for (const r of rows) { const tr = el('tr'); for (const c of cols) tr.append(el('td', null, r[c] == null ? '' : String(r[c]))); t.append(tr); }
-    $('datatable').replaceChildren(t);
+    if (!$('datajson').value.trim()) { $('datatable').replaceChildren(el('p', 'help', 'No table yet. Upload an Excel or CSV file, or paste JSON in the JSON view.')); $('datafoot').textContent = ''; return; }
+    let rows; try { rows = JSON.parse($('datajson').value); if (!Array.isArray(rows)) throw new Error('the JSON must be an array of rows'); } catch (e) { $('datatable').replaceChildren(el('p', 'help', `JSON error: ${e.message}`)); return; }
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const types = cols.map((c, i) => colType(c, i, rows.map((r) => r[c])));
+    let view = rows.map((r, i) => ({ r, i }));
+    if (sortBy) { const { c, dir } = sortBy; view.sort((a, b) => { const x = a.r[c], y = b.r[c]; return (x == null) - (y == null) || (x < y ? -1 : x > y ? 1 : 0) * dir; }); }
+    const t = el('table'); const h = el('tr'); h.append(el('th', 'rn', '#'));
+    cols.forEach((c, i) => { const th = el('th'); th.append(el('span', null, c + (sortBy?.c === c ? (sortBy.dir > 0 ? ' ▲' : ' ▼') : ''))); th.append(el('span', `ty ${types[i]}`, types[i] === 'pk' ? 'PK · id' : types[i] === 'fk' ? 'FK · id' : types[i]));
+      th.title = 'Sort'; th.onclick = () => { sortBy = sortBy?.c === c ? { c, dir: -sortBy.dir } : { c, dir: 1 }; renderData(); }; h.append(th); });
+    const thead = el('thead'); thead.append(h); t.append(thead); const tb = el('tbody');
+    for (const { r, i } of view) { const tr = el('tr'); tr.append(el('td', 'rn', String(i + 1)));
+      cols.forEach((c, k) => { const v = r[c]; const ty = types[k];
+        if (v == null || v === '') { tr.append(el('td', 'null', 'null')); return; }
+        if (ty === 'enum') { const td = el('td'); td.append(el('span', 'pill', String(v))); tr.append(td); return; }
+        tr.append(el('td', ty === 'pk' ? 'id' : ty === 'fk' ? 'fk' : ty === 'number' ? 'num' : ty === 'date' ? 'date' : null, ty === 'number' ? Number(v).toLocaleString('en-US') : String(v))); });
+      tb.append(tr); }
+    t.append(tb); $('datatable').replaceChildren(t); $('datafoot').textContent = `${rows.length} rows · ${cols.length} columns`;
   }
   const tab = (json) => { $('tabjson').classList.toggle('on', json); $('tabtable').classList.toggle('on', !json); $('datajson').hidden = !json; $('datatable').hidden = json; if (!json) renderData(); };
   $('tabtable').onclick = () => tab(false); $('tabjson').onclick = () => tab(true); $('datajson').addEventListener('change', renderData);
@@ -240,18 +267,37 @@
     } catch (e) { $('tomsg').textContent = `Error: ${e.message}`; return { ok: false, error: e.message }; } finally { $('towrite').disabled = false; }
   }
   $('towrite').onclick = () => writeCode('llm'); $('tostart').onclick = () => writeCode('starter');
-  function pickSample(id) { S = window.SAMPLES[id] ?? window.SAMPLES.farm; $('samplepick').value = id;
+  function pickSample(id) { S = window.SAMPLES[id] ?? window.SAMPLES.assets; $('samplepick').value = id; $('tname').textContent = S.table ?? (S.data ? id : 'none');
     $('datajson').value = S.data ? JSON.stringify(S.data, null, 2) : ''; $('tocode').value = S.data ? S.toEnglish : ''; $('tomsg').textContent = ''; $('upmsg').textContent = 'Read in your browser. Nothing is uploaded.';
     renderData(); $('docs').value = S.docs; chatLines = []; reset(); }
-  for (const [id, smp] of Object.entries(window.SAMPLES)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
+  for (const [id, smp] of Object.entries(window.SAMPLES).filter(([, x]) => x.data)) { const o = el('option', null, smp.title); o.value = id; $('samplepick').append(o); }
   $('samplepick').onchange = () => pickSample($('samplepick').value);
   $('txcode').value = window.Sandbox.TRANSFORM;
 
   $('ask').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); $('q').value = ''; if (!q) return; if (/\?\s*$/.test(q)) ask(q); else queue = queue.then(() => tell(q)); });
   $('use').onclick = reset;
   $('sample').onclick = () => pickSample($('samplepick').value);
-  $('toggle').onclick = () => { const a = $('app'); if (matchMedia('(max-width: 860px)').matches) a.classList.toggle('open'); else a.classList.toggle('closed'); };
-  pickSample('farm');
+  pickSample('assets');
+
+  /* the answering subject: plain lines ("When I was not told, I say I don't know.") that word Bigger's answer when the engine notices something */
+  const B = window.Bigger; let policies = B.answering.readPolicies(B.answering.lesson);
+  function readSubject() { policies = B.answering.readPolicies($('subj').value); const fb = policies.feedback ?? [];
+    $('subjmsg').textContent = `${policies.rules.length} rule${policies.rules.length === 1 ? '' : 's'} read, mode "${policies.mode}".${fb.length ? ` Not read: ${fb.join(' ')}` : ' Empty = the engine\'s plain answer.'}`; return { rules: policies.rules.map((x) => x.line), mode: policies.mode, feedback: fb }; }
+  /* runs the question once more to see the engine's signals, then lets the subject word it; null when no rule fired */
+  function worded(q) { if (!policies.rules.length) return null; const x = B.engine.execute(q, B.brain, kb.world.W); const a = B.answering.answer(x, policies, q);
+    return a.applied?.length ? { said: a.said ?? '', asks: a.asks ?? [], guesses: a.guesses ?? [], applied: [...new Set(a.applied)] } : null; }
+  $('subj').value = B.answering.lesson; $('subj').addEventListener('input', () => { readSubject(); $('subjmode').value = policies.mode; }); readSubject(); $('subjmode').value = policies.mode;
+  /* the Ask / Just understand switch is one line of the subject: switching it rewrites that line */
+  $('subjmode').onchange = () => { const line = $('subjmode').value === 'ask' ? 'When unsure, I ask.' : 'When unsure, I just understand.'; const t = $('subj').value.split('\n').filter((l) => !/^\s*when unsure, i /i.test(l)); $('subj').value = [...t, line].join('\n'); readSubject(); };
+
+  /* panels: tabs, collapse, and the splitter between the work grid and the chat */
+  const tabs2 = (a, b, boxA, boxB, after) => { const go = (second) => { $(a).classList.toggle('on', !second); $(b).classList.toggle('on', second); $(boxA).hidden = second; $(boxB).hidden = !second; after?.(second); }; $(a).onclick = () => go(false); $(b).onclick = () => go(true); return go; };
+  const showFacts = tabs2('tabpara', 'tabfacts', 'docs', 'factsbox'); const showTx = tabs2('tabsubj', 'tabtx', 'subjbox', 'txbox', (tx) => { $('txonrow').hidden = !tx; });
+  const fitRows = () => { const m = (id) => $(id).classList.contains('min'); $('work').style.gridTemplateRows = [['p-table', 'p-code'], ['p-para', 'p-tx']].map(([x, y]) => (m(x) && m(y) ? 'auto' : '1fr')).join(' '); };
+  for (const p of document.querySelectorAll('.panel')) { const b = p.querySelector('.min'); b.onclick = () => { p.classList.toggle('min'); b.textContent = p.classList.contains('min') ? '+' : '–'; b.setAttribute('aria-expanded', String(!p.classList.contains('min'))); fitRows(); }; }
+  { const sp = $('split'), app = $('app'); const set = (px) => { const w = Math.min(Math.max(px, 320), app.clientWidth - 420); app.style.setProperty('--chatw', `${w}px`); };
+    sp.onpointerdown = (e) => { sp.setPointerCapture(e.pointerId); sp.onpointermove = (m) => set(app.getBoundingClientRect().right - m.clientX); sp.onpointerup = () => { sp.onpointermove = null; }; };
+    sp.onkeydown = (e) => { const cur = $('app').querySelector('main').clientWidth; if (e.key === 'ArrowLeft') set(cur + 30); if (e.key === 'ArrowRight') set(cur - 30); }; }
 
   /* hooks for tools.js (browser agents such as Claude in Chrome): every section's action, with plain JSON results */
   const facts = () => kb.report.map((r) => ({ line: r.line, from: r.from, paragraph: r.para ?? null, learned: !!r.kept, clash: r.clash ?? null, saysBack: r.saysBack ?? [], newWords: r.newWords ?? [], replacedBy: r.replacedBy ?? null }));
@@ -274,14 +320,16 @@
     getToEnglishCode: () => $('tocode').value,
     setToEnglishCode: (code) => { $('tocode').value = code; return { ok: true }; },
     runToEnglish: async () => { const r = await toEnglish(); return r.ok ? { ok: true, paragraphs: $('docs').value, message: $('tomsg').textContent } : { ok: false, error: r.e ?? $('tomsg').textContent }; },
+    getSubject: () => ({ text: $('subj').value, ...readSubject() }),
+    setSubject: (text) => { $('subj').value = text; return readSubject(); },
     getTransformCode: () => $('txcode').value,
     setTransformCode: (code) => { $('txcode').value = code; return { ok: true }; },
     setTransformOn: (on) => { $('txon').checked = !!on; return { on: $('txon').checked }; },
     runTransform: async (payload) => (payload ?? lastTx) ? window.Sandbox.run($('txcode').value, payload ?? lastTx) : { ok: false, e: 'Ask a question first.' },
     getLast: () => last,
     getScore: () => score,
-    setAnswerWith: (o) => { if (o.kind) $('llmkind').value = o.kind; if (o.webllmModel) $('wlmodel').value = o.webllmModel; if (o.base != null) $('apibase').value = o.base; if (o.key != null) $('apikey').value = o.key; showLLM(); if (o.model) { $('apimodel').value = o.model; save(); } return { kind: $('llmkind').value, model: $('llmkind').value === 'webllm' ? $('wlmodel').value : $('apimodel').value }; },
-    loadWebLLM: async () => { await window.LLM.loadWebLLM($('wlmodel').value, onProgress); $('wltext').textContent = 'Model ready. Ask away.'; return { ready: true, model: $('wlmodel').value }; },
+    setAnswerWith: (o) => { if (o.kind) $('llmkind').value = o.kind; if (o.mode) $('llmmode').value = o.mode; if (o.webllmModel) $('wlmodel').value = o.webllmModel; if (o.base != null) $('apibase').value = o.base; if (o.key != null) $('apikey').value = o.key; showLLM(); if (o.model) { $('apimodel').value = o.model; save(); } save(); return { kind: $('llmkind').value, mode: $('llmmode').value, model: $('llmkind').value === 'webllm' ? $('wlmodel').value : $('apimodel').value }; },
+    loadWebLLM: async () => { try { const id = await window.LLM.loadWebLLM($('wlmodel').value, onProgress); $('wltext').textContent = `Ready: ${id}. Ask away.`; save(); return { ready: true, model: id }; } catch (e) { $('wltext').textContent = `Could not load: ${e.message}`; return { ready: false, error: e.message }; } },
   };
   window.dispatchEvent(new Event('brag-ready'));
 })();

@@ -15,7 +15,16 @@ Static code doing the labour: user JS that runs in the browser, sandboxed in a W
 
 ## Static Methods
 
-<MemberHeading id="run" depth="3" name="run" sig="run(code: string, input: *, ms?: number)" />
+<MemberHeading
+  id="run"
+  depth="3"
+  name="run"
+  sig="run(
+	code: string,
+	input: *,
+	ms?: number,
+): Promise.<{ok: boolean, r: *, e: ?string, ms: number}>"
+/>
 
 <MemberMeta badges="static" sourceHref="/bigger-rag/api/source/data-js/#L19" sourceLabel="data.js:19" />
 
@@ -29,4 +38,4 @@ Runs a JS function (given as source text) on an input, in a fresh Web Worker.
 
 **Returns**
 
--
+- `Promise.<{ok: boolean, r: *, e: ?string, ms: number}>`
