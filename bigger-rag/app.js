@@ -78,7 +78,7 @@
   async function turn(q) {
     q = q.trim(); if (!q || !kb) return; const chat = $('chat'); const cfg = llmCfg();
     chat.append(el('div', 'q', q));
-    const pair = el('div', 'pair'); const pc = card('Plain RAG', false), bc = card('RAG + Bigger', true), rc = card('RAG by Bigger', true, 'Proof'); pair.append(pc.el, bc.el, rc.el); chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const pair = el('div', 'pair'); const pc = card('Plain RAG', false), bc = card('RAG + Bigger', true), rc = card('BRAG', true, 'Proof'); pair.append(pc.el, bc.el, rc.el); chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
     /* plain RAG: search, then the answer step */
     let t = performance.now(); const p = D.plainRag(ix, q); let pLLM = null;
     try { pLLM = await side(cfg, p.found.map((r) => r.chunk.text), q); } catch (e) { pLLM = { error: e.message }; }
@@ -93,7 +93,7 @@
     const status = b.by === 'bigger' ? 'answered from facts' : b.missing.length ? 'does not know' : 'found in documents';
     const shown = b.by === 'bigger' ? cap(b.answer) : bLLM?.error ? `LLM error: ${bLLM.error}` : bAns ?? (b.missing.length ? `I don't know. No passage I kept mentions ${b.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.');
     bc.set(shown, bLLM?.error ? null : grade(q, bAns), [ms(bMs), status, b.by === 'bigger' || b.missing.length ? '0 LLM tokens' : tokLine(bLLM, b.tokens), b.dropped?.length ? `${b.dropped.length} passages dropped` : null], () => howBig(b, bLLM), bAns == null);
-    /* RAG by Bigger: Bigger is the retriever; it pulls facts (and what follows from them) and composes the answer, or hands those facts to the LLM */
+    /* BRAG (Bigger RAG): Bigger is the retriever; it pulls facts (and what follows from them) and composes the answer, or hands those facts to the LLM */
     t = performance.now(); const r = D.biggerRetrieve(kb, q); let rLLM = null;
     if (r.by === 'facts' && !r.missing.length && r.facts.length) { try { rLLM = await side(cfg, r.lines, q); } catch (e) { rLLM = { error: e.message }; } }
     const rMs = performance.now() - t;
@@ -166,7 +166,7 @@
   }
   function renderScore() {
     const box = $('score'); box.replaceChildren();
-    for (const [k, name] of [['rag', 'Plain RAG'], ['big', 'RAG + Bigger'], ['ret', 'RAG by Bigger']]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k !== 'rag') h.style.color = 'var(--bigger)'; side.append(h);
+    for (const [k, name] of [['rag', 'Plain RAG'], ['big', 'RAG + Bigger'], ['ret', 'BRAG']]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k !== 'rag') h.style.color = 'var(--bigger)'; side.append(h);
       if (!s.asked) { side.append(el('div', 'empty', 'Ask a question to start the score.')); box.append(side); continue; }
       const nums = el('div', 'nums'); const n = (cls, v, l) => { const d = el('div', cls); d.append(el('b', null, String(v))); d.append(document.createTextNode(l)); nums.append(d); };
       if (s.graded) { n('g', s.right, 'right'); n('w', s.wrong, 'wrong'); n('m', s.missed, 'missed'); } else n('', s.asked, 'asked');

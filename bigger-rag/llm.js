@@ -4,6 +4,10 @@
 //   openai  : any OpenAI-compatible endpoint (OpenAI, Groq, Together, OpenRouter, a local server...) with the visitor's key
 //   anthropic: Anthropic's Messages API with the visitor's key
 // Keys stay in this browser tab (and in localStorage only if the visitor ticks "remember"). Nothing is sent anywhere else.
+/**
+ * The answer step shared by all columns: no LLM, WebLLM in the browser, or the visitor's own API.
+ * @namespace LLM
+ */
 (() => {
   const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
   const SYSTEM = 'You answer questions using ONLY the passages given. Reply with one short sentence. If the passages do not contain the answer, reply exactly: I don\'t know.';
@@ -11,6 +15,13 @@
   const clean = (t) => String(t ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 
   let webllm = null, webllmModel = null;
+  /**
+   * Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by the browser.
+   * @memberof LLM
+   * @param {string} model e.g. "Qwen2.5-1.5B-Instruct-q4f16_1-MLC"
+   * @param {function(number, string)} [onProgress] progress 0..1 and a status line
+   * @returns {Promise<Object>} the WebLLM engine
+   */
   async function loadWebLLM(model, onProgress) {
     if (webllm && webllmModel === model) return webllm;
     if (!navigator.gpu) throw new Error('This browser has no WebGPU. Use Chrome or Edge on a desktop, or connect an API.');
@@ -20,6 +31,14 @@
     webllmModel = model; return webllm;
   }
 
+  /**
+   * The answer step: one call to the chosen LLM with the system prompt, the passages (or fact lines) and the question.
+   * @memberof LLM
+   * @param {Object} cfg {kind: 'webllm' | 'openai' | 'anthropic', model, base, key, onProgress}
+   * @param {string[]} passages what the model may use; nothing else
+   * @param {string} question
+   * @returns {Promise<{text: string, inTok: ?number, outTok: ?number, ms: number}>} real token usage as the provider reports it
+   */
   async function answer(cfg, passages, question) {
     const user = prompt(passages, question); const t0 = performance.now();
     if (cfg.kind === 'webllm') {

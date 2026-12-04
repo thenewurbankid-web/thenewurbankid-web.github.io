@@ -2,6 +2,29 @@
 // RAG + Bigger = the same search and reader, with Bigger in front: (1) Bigger answers exactly when it knows, (2) it widens the
 // search with the groups it holds (a pig is an animal), (3) it drops passages that clash with the facts it was told.
 // Bigger is used only through its own API (buildWorld, askKB, knows); its engine is not changed.
+/**
+ * BRAG (Bigger RAG) demo, the page API. Everything runs in the browser.
+ * @namespace RagDemo
+ */
+/**
+ * A passage: one paragraph of the user's text.
+ * @typedef {Object} Passage
+ * @property {number} id 1-based paragraph number
+ * @property {string} text the paragraph
+ * @property {string[]} sents its sentences
+ */
+/** @typedef {Object} Index BM25 index over passages: docs, document frequencies, average length. */
+/** @typedef {{chunk: Passage, score: number, hit: string[]}} Hit A passage found by search. */
+/** @typedef {{was: string, now: string}} Clash A held fact and what a line would change it to. */
+/**
+ * What Bigger holds after reading.
+ * @typedef {Object} Knowledge
+ * @property {Object} world Bigger's world (engine state) built from its lessons plus the lines it kept
+ * @property {Object[]} pack the lines it kept, in order
+ * @property {Object[]} report one row per line read: {line, from, para, kept, clash, saysBack, newWords, replaced, replacedBy, already}
+ * @property {string[]} told the facts it holds, said back as sentences
+ * @property {Set<string>} school facts it knew from its school lessons before reading
+ */
 (() => {
   const g = typeof window !== 'undefined' ? window : globalThis;
   const B = () => g.Bigger;
@@ -16,12 +39,26 @@
   const factsOf = (text) => sentences(text).map((s) => (/[.!?]$/.test(s) ? s : s + '.'));
 
   /* ---------- BM25 search ---------- */
+  /**
+   * Builds the BM25 index over the passages. Both RAG columns search this index.
+   * @memberof RagDemo
+   * @param {Passage[]} chunks passages from {@link RagDemo.chunksOf}
+   * @returns {Index}
+   */
   function index(chunks) {
     const docs = chunks.map((c) => { const t = terms(c.text); const tf = new Map(); for (const w of t) tf.set(w, (tf.get(w) ?? 0) + 1); return { c, tf, len: t.length }; });
     const df = new Map(); for (const d of docs) for (const w of d.tf.keys()) df.set(w, (df.get(w) ?? 0) + 1);
     const avg = docs.reduce((s, d) => s + d.len, 0) / Math.max(1, docs.length);
     return { docs, df, avg, N: docs.length };
   }
+  /**
+   * BM25 search. Returns the top passages for a weighted query.
+   * @memberof RagDemo
+   * @param {Index} ix the index
+   * @param {Array.<{term: string, weight: number}>} query stemmed terms with weights (Bigger's group words weigh 0.5)
+   * @param {number} [k=3] how many passages
+   * @returns {Hit[]}
+   */
   function search(ix, query, k = 3) { // query: [{term, weight}]
     const k1 = 1.2, b = 0.75;
     return ix.docs.map((d) => { let score = 0; const hit = [];
@@ -30,6 +67,14 @@
       return { chunk: d.c, score, hit }; }).filter((r) => r.score > 0).sort((a, b) => b.score - a.score).slice(0, k);
   }
   /* the reader, same on both sides: the sentence (from the passages found) that shares the most query weight */
+  /**
+   * The reader used when no LLM is chosen: the sentence, among the passages found, that shares the most query weight.
+   * The same reader serves every column.
+   * @memberof RagDemo
+   * @param {Hit[]} found passages
+   * @param {Array.<{term: string, weight: number}>} query
+   * @returns {?{sentence: string, chunk: number, score: number}}
+   */
   function read(found, query) {
     let best = null;
     for (const r of found) for (const s of r.chunk.sents) { const t = new Set(terms(s)); let sc = 0; for (const { term, weight } of query) if (t.has(term)) sc += weight; sc += r.score * 0.01;
@@ -41,6 +86,15 @@
   /* Bigger reads the paragraphs line by line, in order, into its facts (first said wins: a later line that would change a fact
      is not learned, it is flagged). Then it reads what the user said in the chat: the user's word wins, so a chat line that
      clashes replaces the paragraph lines behind the old fact. The facts list is read-only: it only changes through these two. */
+  /**
+   * Bigger reads the paragraphs line by line, in order, then the chat lines, into its facts.
+   * First said wins for paragraphs: a later line that would change a held fact is not learned and is flagged.
+   * A chat line wins over what it clashes with, and the paragraph lines behind the old fact are set aside.
+   * @memberof RagDemo
+   * @param {string} paraText the paragraphs (a blank line starts a new passage)
+   * @param {string[]} [chat=[]] fact lines the user typed in the chat
+   * @returns {Knowledge}
+   */
   function teach(paraText, chat = []) {
     const b = B(); const pack = []; const report = []; const lines = [...chunksOf(paraText).flatMap((c) => factsOf(c.text).map((line) => ({ line, from: 'paragraphs', para: c.id }))), ...chat.map((line) => ({ line, from: 'chat' }))];
     const ok0 = b.allowedWords(b.buildWorld(b.engine, b.brain, b.baseLessons, []), b.engineSource);
@@ -63,6 +117,14 @@
   /* a change is a CLASH when reading a line makes Bigger drop a fact it held (the cows move from the barn to the field), say the
      same fact with another number (3 pigs / 5 pigs) or flip can / can not. Not a clash: learning a closer kind ("a girl is a
      thing" becomes "a girl is a person"), or a change the line explains with an action Bigger read ("Ben gets 2 eggs": 4 -> 6). */
+  /**
+   * Whether reading a line changed a held fact. A clash is: a fact dropped, the same fact with another number, or can / can not flipped.
+   * Not a clash: a closer kind ("thing" to "person"), or a change explained by an action Bigger read ("gets 2 eggs").
+   * @memberof RagDemo
+   * @param {string[]} k0 facts held before (Bigger's told sentences)
+   * @param {string[]} now facts held after
+   * @returns {?Clash[]} null when nothing clashes
+   */
   function clashOf(k0, now) {
     const nowSet = new Set(now), had = new Set(k0); const added = now.filter((s) => !had.has(s));
     if (added.some((s) => / did "/.test(s))) return null;
@@ -83,12 +145,26 @@
     const noNot = (x) => x.filter((w) => w !== 'not').join(' ');
     return a.includes('not') !== c.includes('not') && noNot(a) === noNot(c);
   }
+  /**
+   * Reads one passage on top of the facts and reports whether any of it clashes.
+   * @memberof RagDemo
+   * @param {Knowledge} kb
+   * @param {Passage} chunk
+   * @returns {{clash: boolean, why: Clash[]}}
+   */
   function check(kb, chunk) { /* a passage, read on top of the facts: does any of it clash? */
     const b = B();
     const now = b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, [...kb.pack, ...chunk.sents.map((line) => ({ line, source: { layer: 3, name: `passage ${chunk.id}` } }))]).W).told;
     const why = clashOf(kb.told, now); return { clash: !!why, why: why ?? [] };
   }
   /* Bigger's groups widen the search: for each word of the question, the kind it belongs to and the things of that kind */
+  /**
+   * Bigger's groups widen a question: for each word, the kind it belongs to and the things of that kind.
+   * @memberof RagDemo
+   * @param {Knowledge} kb
+   * @param {string} question
+   * @returns {Array.<{term: string, why: string}>} e.g. {term: 'pig', why: 'pig is a animal'}
+   */
   function widen(kb, question) {
     const W = kb.world.W; const out = new Map(); const add = (w, why) => { const t = stem(w); if (!STOP.has(t) && !out.has(t)) out.set(t, why); };
     const words = (question.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !STOP.has(w));
@@ -100,12 +176,28 @@
   }
 
   /* ---------- the two sides ---------- */
+  /**
+   * Column 1, plain RAG: BM25 search, then the reader.
+   * @memberof RagDemo
+   * @param {Index} ix
+   * @param {string} question
+   * @returns {{answer: ?string, from: ?number, found: Hit[], tokens: number}} tokens: what an LLM would read (characters / 4)
+   */
   function plainRag(ix, question) {
     const q = terms(question).map((term) => ({ term, weight: 1 }));
     const found = search(ix, q); const best = read(found, q);
     const context = found.map((r) => r.chunk.text).join('\n\n') + '\n\nQuestion: ' + question;
     return { answer: best?.sentence ?? null, from: best?.chunk ?? null, found, tokens: found.length ? tokens(context) : 0 };
   }
+  /**
+   * Column 2, RAG + Bigger: Bigger answers if its facts hold the answer (CLEAR); otherwise it widens the query, the search runs,
+   * clashing passages are dropped, and words Bigger could not place must appear in what is kept, or the answer is "I don't know".
+   * @memberof RagDemo
+   * @param {Index} ix
+   * @param {Knowledge} kb
+   * @param {string} question
+   * @returns {Object} by: 'bigger' | 'rag', with answer, found, dropped, missing, tokens, ms
+   */
   function biggerRag(ix, kb, question) {
     const b = B(); const t0 = performance.now();
     const asked = b.askKB(b.engine, b.brain, kb.world, question, b.engineSource);
@@ -128,11 +220,28 @@
      "because". It ranks them by the question's words and Bigger's groups (widen), and that set of sentences is the augmentation.
      If Bigger can answer outright, the answer is composed from those facts and no LLM is called. */
   /* where a fact came from: the paragraph or chat line that said it, Bigger's school lessons, or worked out (follows) */
+  /**
+   * Where a retrieved fact came from: a paragraph (with its number), the chat, Bigger's school lessons, or worked out (with its because).
+   * @memberof RagDemo
+   * @param {Knowledge} kb
+   * @param {Object} f a fact {s, kind, because}
+   * @returns {Object} {kind, para, line, because}
+   */
   function sourceOf(kb, f) {
     if (f.kind === 'follows') return { kind: 'worked out', because: f.because };
     const r = kb.report.find((x) => x.kept && x.saysBack.includes(f.s)); if (r) return r.from === 'chat' ? { kind: 'chat', line: r.line } : { kind: 'paragraph', para: r.para, line: r.line };
     return kb.school.has(f.s) ? { kind: 'school' } : { kind: 'read' };
   }
+  /**
+   * Column 3, BRAG: Bigger is the retriever. It retrieves from what it holds (told facts and what follows from them),
+   * ranked by the question's words and its groups, each with its source. It composes the answer when it can (no LLM);
+   * otherwise those fact lines are the augmentation the answer step reads.
+   * @memberof RagDemo
+   * @param {Knowledge} kb
+   * @param {string} question
+   * @param {number} [k=6] how many facts
+   * @returns {Object} by: 'bigger' | 'facts', with answer, because, facts (each with source), keptOut, extra, lines, missing, tokens, ms
+   */
   function biggerRetrieve(kb, question, k = 6) {
     const b = B(); const t0 = performance.now();
     const asked = b.askKB(b.engine, b.brain, kb.world, question, b.engineSource);
@@ -151,5 +260,5 @@
     return { by: 'facts', asked, facts, extra, lines, keptOut, missing, answer: best?.sentence ?? null, tokens: facts.length && !missing.length ? tokens(lines.join('\n') + '\n\nQuestion: ' + question) : 0, ms: performance.now() - t0 };
   }
 
-  g.RagDemo = { biggerRetrieve, chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
+  g.RagDemo = { biggerRetrieve, search, read, widen, clashOf, sourceOf, chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
 })();

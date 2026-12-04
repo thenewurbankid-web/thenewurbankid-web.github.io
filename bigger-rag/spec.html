@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRAG specification</title>
+<meta name="description" content="BRAG (Bigger RAG) specification: Bigger, a taught-only knowledge engine, as the retriever and guard of a RAG pipeline.">
+<style>
+:root { --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --line: #3c3c3c; --text: #d4d4d4; --muted: #a0a0a0; --dim: #808080; --accent: #3794ff; --good: #4ec9b0; --warn: #d7ba7d; --bigger: #c586c0; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 18px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 3; }
+header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; } header h1 .b { color: var(--bigger); }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+.wrap { display: grid; grid-template-columns: 240px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
+nav.toc { position: sticky; top: 50px; align-self: start; padding: 28px 16px; font-size: 13.5px; max-height: calc(100vh - 50px); overflow: auto; }
+nav.toc b { display: block; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .7px; margin-bottom: 8px; }
+nav.toc ol { margin: 0; padding-left: 18px; color: var(--dim); } nav.toc li { margin: 4px 0; } nav.toc a { color: var(--text); }
+main { padding: 28px 28px 90px; min-width: 0; }
+.meta { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 13px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 10px 14px; }
+.meta b { color: var(--text); font-weight: 600; }
+h2 { font-size: 21px; margin: 46px 0 10px; font-weight: 600; padding-top: 6px; border-top: 1px solid var(--line); }
+h2 .n { color: var(--dim); font-weight: 400; margin-right: 8px; }
+h3 { font-size: 15.5px; margin: 24px 0 6px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+td:first-child { white-space: nowrap; }
+code { font-family: var(--mono); font-size: 13px; background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow: auto; font: 12.5px/1.55 var(--mono); }
+.diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; overflow-x: auto; text-align: center; }
+.diagram .mermaid { color: var(--muted); font-size: 12px; }
+.cap { color: var(--dim); font-size: 12.5px; margin-top: -6px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; } .box h3 { margin-top: 0; }
+.box ul { margin: 0; padding-left: 18px; }
+.ok { color: var(--good); } .warn { color: var(--warn); }
+ul.g li { margin: 6px 0; }
+@media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } nav.toc { position: static; max-height: none; border-bottom: 1px solid var(--line); } .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><h1><span class="b">BRAG</span> specification</h1><a href="./">Demo</a><a href="api/">API reference</a><a href="bigger.html">What is Bigger</a></header>
+<div class="wrap">
+<nav class="toc" aria-label="Contents"><b>Contents</b><ol>
+  <li><a href="#overview">Overview</a></li><li><a href="#goals">Goals and non-goals</a></li><li><a href="#terms">Concepts and terms</a></li>
+  <li><a href="#architecture">Architecture</a></li><li><a href="#data">Data model</a></li><li><a href="#curriculum">Subjects, lessons, curriculum</a></li>
+  <li><a href="#api">API</a></li><li><a href="#flows">Flows</a></li><li><a href="#trust">Accuracy and trust</a></li>
+  <li><a href="#limits">Limitations</a></li><li><a href="#open">Open questions</a></li></ol></nav>
+<main>
+<div class="meta"><span><b>Version</b> 0.1</span><span><b>Date</b> 4 December 2026</span><span><b>Status</b> Draft</span><span><b>Scope</b> Bigger, and BRAG (Bigger RAG)</span></div>
+
+<h2 id="overview"><span class="n">1</span>Overview</h2>
+<p><b>Bigger</b> is a small engine that knows only what it is taught, in plain English. It keeps everything it knows as sentences a person can read and correct, and it answers in three ways: CLEAR, GUESS or QUESTION, each with the chain it followed.</p>
+<p><b>BRAG</b> (Bigger RAG) uses Bigger in a retrieval pipeline in two ways:</p>
+<ul class="g">
+  <li><b>As a guard</b> (RAG + Bigger): it answers first when its facts hold the answer, widens the search with its groups, and drops passages that clash with its facts before the LLM reads them.</li>
+  <li><b>As the retriever</b> (BRAG): it retrieves facts and what follows from them, with their sources, and composes the answer itself or hands only those facts to the LLM.</li>
+</ul>
+
+<h2 id="goals"><span class="n">2</span>Goals and non-goals</h2>
+<div class="two">
+  <div class="box"><h3 class="ok">Goals</h3><ul>
+    <li>Answers that can be checked by eye: every fact has a source line, and every derived fact has a because.</li>
+    <li>No made-up answers. Unknown words and missing facts become a question.</li>
+    <li>Fewer LLM calls. The LLM is used only when Bigger can't compose the answer.</li>
+    <li>Knowledge changes only by teaching in plain English, never by training.</li>
+    <li>Runs on small hardware. The demo runs entirely in a browser.</li>
+  </ul></div>
+  <div class="box"><h3 class="warn">Non-goals</h3><ul>
+    <li>Open-ended English. The target is the English of a non-native speaker in grade 10.</li>
+    <li>Replacing the LLM for writing, inventing or summarising.</li>
+    <li>Replacing search over large or technical text. Bigger falls back to RAG there.</li>
+    <li>Learning silently from use. Nothing is learned from questions or from the LLM.</li>
+  </ul></div>
+</div>
+
+<h2 id="terms"><span class="n">3</span>Concepts and terms</h2>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>Line</td><td>One plain-English sentence, the unit of teaching. "The farm has 3 pigs."</td></tr>
+<tr><td>Fact (told)</td><td>What a line told Bigger, said back as a sentence: <code>Farm has 3 pigs.</code></td></tr>
+<tr><td>Fact (follows)</td><td>What Bigger works out from told facts by its chains, with a because: <code>Farm has an animal (because farm has a pig, and a pig is a kind of animal)</code>.</td></tr>
+<tr><td>Code</td><td>The reader: grammar and built-in words. Frozen behind a hash guard.</td></tr>
+<tr><td>Subject</td><td>A body of material with its words, names and question sources. Never edited at run time.</td></tr>
+<tr><td>Lesson</td><td>Plain-text lines that teach one concept. A lesson that passes becomes something a user can call on.</td></tr>
+<tr><td>Pack</td><td>A user's own knowledge, kept as its own layer on top of the school lessons.</td></tr>
+<tr><td>Understanding</td><td>What Bigger forms from what it read: groups found by Formal Concept Analysis, nested, self-tested, used only after a person confirms.</td></tr>
+<tr><td>Session</td><td>A scratch layer for one conversation. In the demo, the chat facts.</td></tr>
+<tr><td>Clash</td><td>A line that would drop a held fact, change its number, or flip can / can not.</td></tr>
+<tr><td>CLEAR / GUESS / QUESTION</td><td>The three reply kinds: follows from what was taught / rests on something not yet confirmed / can't answer, and says what is missing.</td></tr>
+<tr><td>Question source</td><td>Where Bigger asks when it meets something it doesn't know: its own facts, the user's API, a dictionary, a small model, and the user, in order.</td></tr>
+</table>
+
+<h2 id="architecture"><span class="n">4</span>Architecture</h2>
+<h3>4.1 Bigger</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart TB
+  subgraph CODE["Code (frozen): reader, grammar, built-in words"]
+    subgraph SUBJ["Subjects (never edited): school lessons, user packs"]
+      subgraph UND["Understanding (correctable): groups, nesting, self-tests, confirmed by you"]
+        SES["Session (scratch): chat facts, deletable"]
+      end
+    end
+  end
+  Q["Question sources: own facts, your API, dictionary, small model, you"] -. "unknown word" .-> UND
+  ASK(["Question or line"]) --> CODE
+  CODE --> R{"Reply"}
+  R --> C["CLEAR"]
+  R --> G["GUESS"]
+  R --> QQ["QUESTION"]
+</pre></div>
+<p class="cap">Each layer reads through the ones below it and never changes them. See it drawn live from real facts on <a href="bigger.html#brain">What is Bigger</a>.</p>
+<h3>4.2 BRAG: the three columns of the demo</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart LR
+  P[["Paragraphs"]] --> IX["BM25 index"]
+  P --> BR["Bigger reads line by line<br/>(first said wins, clashes flagged)"]
+  CH[["Chat lines"]] --> BR
+  BR --> F[("Facts: told + follows<br/>with sources")]
+  subgraph C1["Plain RAG"]
+    IX --> A1["top passages"] --> L1["answer step"]
+  end
+  subgraph C2["RAG + Bigger"]
+    F --> K2{"Bigger knows?"}
+    K2 -- yes --> D2["answer, 0 tokens"]
+    K2 -- no --> W2["widen query"] --> IX
+    IX --> X2["drop clashing passages"] --> L2["answer step"]
+  end
+  subgraph C3["BRAG"]
+    F --> K3{"Bigger knows?"}
+    K3 -- yes --> D3["composed answer + because"]
+    K3 -- no --> R3["retrieve facts by words + groups"] --> L3["answer step"]
+  end
+</pre></div>
+<p class="cap">The answer step is the same for every column: a sentence picker (no LLM), WebLLM in the browser, or the user's own API.</p>
+
+<h2 id="data"><span class="n">5</span>Data model</h2>
+<table>
+<tr><th>Record</th><th>Shape</th><th>Where</th></tr>
+<tr><td>Lesson line</td><td><code>{ line, source: { layer, name, by?, at?, id? } }</code></td><td>Subjects, packs, the demo's pack</td></tr>
+<tr><td>Understanding record</td><td><code>{ id, at, by: "dad" | "mommy", line, why? }</code>, or a take-back <code>{ id, at, by, takesBack, why }</code>. Append-only.</td><td><code>understanding.jsonl</code></td></tr>
+<tr><td>Pack record</td><td>Same as an understanding record, plus <code>cascade</code>: the sentences it added or dropped.</td><td><code>packs/&lt;name&gt;.jsonl</code></td></tr>
+<tr><td>Knows</td><td><code>{ told: string[], follows: { s, because }[] }</code></td><td>Computed from the world</td></tr>
+<tr><td>Reply</td><td><code>{ status: clear | guess | question, said, because, guesses[], asks[], sources[], failedWords[] }</code></td><td>Returned by ask / query</td></tr>
+<tr><td>Read report (demo)</td><td><code>{ line, from, para, kept, clash[], saysBack[], newWords[], replaced[], replacedBy?, already }</code></td><td>The facts list in the demo</td></tr>
+<tr><td>Subject files</td><td><code>lesson.txt</code> (lines), <code>subject.txt</code> (plain-text setup), <code>prompt.txt</code>, <code>sources.json</code></td><td>One folder per subject</td></tr>
+</table>
+
+<h2 id="curriculum"><span class="n">6</span>Subjects, lessons and curriculum</h2>
+<h3>6.1 Subjects</h3>
+<p>A subject holds material and the setup to use it: the words it adds, the names the user gives to things, the allowed words for questions, and its question sources. A subject is read, never edited. A wrong reading is fixed by teaching a new line, not by changing the subject.</p>
+<h3>6.2 Lessons</h3>
+<p>A lesson is plain text: school English, one fact per line, with comments for where each line came from. Bigger reads each line, says back what it understood, and is checked. A lesson that passes becomes a capability the user can call on, such as reciting a learned text.</p>
+<pre># WORD FORMS: one line per form, with where it was read
+Wings are more than one wing.
+# BABY FACTS
+An animal can eat.
+An animal can move.</pre>
+<h3>6.3 Curriculum</h3>
+<p>Lessons are ordered like school, each level resting on the ones before:</p>
+<div class="diagram"><pre class="mermaid">
+flowchart LR
+  B["Basic<br/>(preschool, built in)"] --> T["Thinking words"] --> E["English<br/>word forms, then patterns"] --> S["Space and shapes"] --> TI["Time"] --> M["Math"] --> SC["Science"] --> SS["Social studies<br/>(if needed)"]
+</pre></div>
+<p>Sources are school and children's material only (open curricula such as CKLA, children's dictionaries), never machine data sets. Levels are frozen as they pass, and frozen levels are extended, never edited. Paid subjects and lessons for Cockpit also exist and are not covered here.</p>
+
+<h2 id="api"><span class="n">7</span>API</h2>
+<h3>7.1 Page API (generated)</h3>
+<p>The demo's functions, documented in the code with JSDoc and generated into the <a href="api/">API reference</a>: <code>Bigger</code> (engine calls), <code>RagDemo</code> (search, reading, clash check, the three columns) and <code>LLM</code> (the answer step).</p>
+<h3>7.2 Bigger's command door</h3>
+<p>The same engine behind a command line, for people and agents:</p>
+<table>
+<tr><th>Command</th><th>Does</th></tr>
+<tr><td><code>tell "&lt;fact&gt;" --pack NAME</code></td><td>Bigger reads one fact into a pack and says back what changed. A line it can't read is refused, with its questions.</td></tr>
+<tr><td><code>query "&lt;question&gt;" --pack NAME [--json]</code></td><td>Answer split CLEAR / GUESS / QUESTION, with the because, source lines and failed words.</td></tr>
+<tr><td><code>helper "&lt;question&gt;" [--words]</code></td><td>Words of the question Bigger doesn't hold, with the closest words it does hold. <code>--words</code> lists all allowed words by group.</td></tr>
+<tr><td><code>words --pack NAME</code></td><td>Every word a question may use.</td></tr>
+<tr><td><code>ask "&lt;story&gt;"</code></td><td>Reads a short story and answers its question.</td></tr>
+<tr><td><code>teach "&lt;line&gt;"</code> / <code>takeback &lt;id&gt;</code></td><td>Adds a line to the understanding layer, or takes it back. Append-only.</td></tr>
+<tr><td><code>beliefs</code> / <code>review</code></td><td>Everything Bigger believes now, as sentences, and the changes still to check.</td></tr>
+<tr><td><code>vocab</code> / <code>check-lesson &lt;file&gt;</code></td><td>Every word Bigger knows, and which words of a draft lesson it doesn't know yet.</td></tr>
+</table>
+<h3>7.3 Question sources</h3>
+<p>Each subject names its sources in plain text. Bigger reads the text into <code>sources.json</code>, checks it, and says back any word it doesn't know.</p>
+<div class="two">
+<pre>Subject: word meanings.
+Call wiki "the dictionary".
+Call laya "the picker".
+Ask the dictionary first.
+Then ask the picker.
+Then ask me.</pre>
+<pre>{
+ "subject": "word-meanings",
+ "sources": [
+  { "id": "wiki", "kind": "module" },
+  { "id": "laya", "kind": "module" },
+  { "id": "you",  "kind": "user" }
+ ]
+}</pre></div>
+<p>Source kinds are <code>module</code> (code), <code>static</code>, <code>http</code> (the user's API) and <code>user</code>. They are asked in order. Every answer is a GUESS until the user confirms it, and only fact lines come back.</p>
+
+<h2 id="flows"><span class="n">8</span>Flows</h2>
+<h3>8.1 A question in BRAG</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant B as Bigger
+  participant F as Facts and understanding
+  participant R as Retriever
+  participant L as LLM
+  U->>B: question
+  B->>F: look up words + groups
+  F-->>B: facts, each with source and because
+  alt Bigger knows (CLEAR)
+    B-->>U: composed answer + because (no LLM)
+  else a word nothing mentions
+    B-->>U: "I don't know", names the word
+  else RAG + Bigger
+    B->>R: widened query
+    R-->>B: passages
+    B->>F: read each passage on top of the facts
+    F-->>B: clashes, so drop those passages
+    B->>L: kept passages + question
+    L-->>U: answer from what it was given
+  else BRAG
+    B->>L: retrieved facts + question
+    L-->>U: answer from those facts only
+  end
+</pre></div>
+<h3>8.2 Teaching a line</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant B as Bigger
+  participant S as Question sources
+  participant UL as Understanding
+  U->>B: "A dog can walk."
+  B->>B: grammar reads the line
+  opt a new word
+    B->>S: meaning of "walk"?
+    S-->>B: meanings, one picked (GUESS)
+    B->>U: confirm the meaning?
+    U-->>B: right
+  end
+  B-->>U: says back: "A dog can walk." + what follows
+  B->>UL: lay out against qualities, form groups
+  UL->>UL: self-test, narrow on failure
+  UL->>U: new group "to check"
+  U-->>UL: Right, so it is used from now on
+</pre></div>
+
+<h2 id="trust"><span class="n">9</span>Accuracy and trust</h2>
+<ul class="g">
+  <li><b>Source on every fact.</b> A told fact points to the line that said it (paragraph number or chat). A derived fact carries its because.</li>
+  <li><b>First said wins, the user has the last word.</b> A later line that changes a held fact is flagged and not learned. A chat correction replaces it, visibly, and can be deleted.</li>
+  <li><b>No answer from nothing.</b> If a word of the question appears in no fact or kept passage, the reply is a question.</li>
+  <li><b>Clashing text never reaches the LLM</b> in RAG + Bigger. In BRAG the LLM sees only retrieved facts.</li>
+  <li><b>Nothing above can change what is below.</b> The code is guarded, subjects are read-only, and understanding is append-only with take-backs.</li>
+  <li><b>Understanding is not used until confirmed.</b> Answers resting on unconfirmed groups are GUESSES.</li>
+  <li><b>Measured in the open.</b> The demo shows the score, tokens and time per turn for every column, and the sample's weak spots are listed on the page.</li>
+</ul>
+
+<h2 id="limits"><span class="n">10</span>Limitations</h2>
+<ul class="g">
+  <li>Bigger reads simple English and a small vocabulary. Long or technical text mostly falls through to plain RAG.</li>
+  <li>It can misread a line (in the sample, "Tom's farm" is read as the same farm). Misreadings are visible in the facts list.</li>
+  <li>"First said wins" depends on the order of the text. Putting the wrong lines first flips the result. The demo has a button to show this.</li>
+  <li>When the answer step is the sentence picker, it can choose a weak sentence. With an LLM it depends on the model.</li>
+  <li>The demo's sample is small and written to show each kind of failure. It is not a benchmark.</li>
+</ul>
+
+<h2 id="open"><span class="n">11</span>Open questions</h2>
+<ol>
+  <li>How should trust be ordered by source rather than by position, for example by date or by owner?</li>
+  <li>When should a clash become a question to the user instead of "first said wins"?</li>
+  <li>How should two things with the same name (Nell's farm and Tom's farm) be told apart?</li>
+  <li>What is the right benchmark: an open question-answering set within Bigger's vocabulary, against plain RAG with a strong retriever and the same LLM?</li>
+  <li>Which session facts should become a pack, and who confirms that?</li>
+</ol>
+</main>
+</div>
+<script src="vendor/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad: true, theme: 'dark', securityLevel: 'strict', themeVariables: { background: '#252526', primaryColor: '#2d2d30', primaryBorderColor: '#c586c0', primaryTextColor: '#d4d4d4', lineColor: '#808080', fontSize: '13px', fontFamily: '-apple-system, Segoe UI, Inter, sans-serif' } });
+</script>
+</body>
+</html>
