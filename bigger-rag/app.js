@@ -326,7 +326,8 @@
   /* v2: a line only from a synonym; the definition kept apart (older saves picked words from definitions, "Snow means from": dropped) */
   let webLines = (() => { try { return JSON.parse(localStorage.getItem('bigger-web-words') ?? '[]').filter((x) => x.v === 2); } catch { return []; } })();
   const saveWeb = () => { try { localStorage.setItem('bigger-web-words', JSON.stringify(webLines)); } catch { /* private mode */ } };
-  const webText = () => webLines.map((x) => x.line).filter(Boolean).join('\n');
+  /* only synonym lines you ACCEPTED are read: an unconfirmed one never rewrites your question ("rap" stays "rap") */
+  const webText = () => webLines.filter((x) => x.ok && x.line).map((x) => x.line).join('\n');
   /* word by word until it resolves, simplest path first: a new word is looked up and I keep its SIMPLEST definition (fewest words
      I don't know); the words of it that I don't know are looked up next, the simplest definitions' words first, until every word
      reaches words I know. WEB_MAX lookups is only a safety net. All of it stays unconfirmed. */
@@ -399,10 +400,10 @@
     if (notes.some((x) => x.line || x.definition)) { saveWeb(); readSubject(); buildSuggester(); renderWeb(); }
     return notes; }
   function renderWeb() { const box = $('weblearned'); if (!box) return; box.replaceChildren(); if (!webLines.length) { box.hidden = true; return; } box.hidden = false;
-    box.append(el('div', 'wlh', `Learned from the web (${webLines.length}). A synonym line is used, and marked, until you accept it. A definition is only quoted when I don't know.`));
+    box.append(el('div', 'wlh', `Learned from the web (${webLines.length}). A synonym is only a suggestion until you accept it: your question is never reworded with it. A definition is only quoted when I don't know.`));
     for (const x of webLines) { const row = el('div', `wlr${x.ok ? ' ok' : ''}`); row.dataset.testid = 'web-word'; row.append(el('code', null, x.line ?? `${cap(x.word)}: ${x.definition}`), el('span', 'src', `${x.line ? '' : 'definition, quoted, not read as facts · '}${x.parent ? `a word in "${x.parent}" · ` : ''}${x.ok ? 'accepted' : 'unconfirmed'} · from ${x.source}`));
       if (x.definition) row.title = `${x.source}: ${x.definition}`;
-      if (!x.ok) { const a = el('button', 'btn sm', 'Accept'); a.dataset.testid = 'web-accept'; a.onclick = () => { x.ok = true; saveWeb(); renderWeb(); }; row.append(a); }
+      if (!x.ok) { const a = el('button', 'btn sm', 'Accept'); a.dataset.testid = 'web-accept'; a.onclick = () => { x.ok = true; saveWeb(); readSubject(); buildSuggester(); renderWeb(); }; row.append(a); }
       const rm = el('button', 'btn sm ghost', 'Remove'); rm.dataset.testid = 'web-remove'; rm.onclick = () => { webLines = webLines.filter((y) => y !== x); saveWeb(); readSubject(); buildSuggester(); renderWeb(); }; row.append(rm); box.append(row); } }
   async function turn(line, mood = 'question', sides = ['rag', 'brag', 'dir']) {
     line = line.trim(); if (!line || !kb) return; asked.add(line); const c0 = usableCfg(); const cfg = c0?.skip ? null : c0;
@@ -450,7 +451,8 @@
     const chainOf2 = (w) => { const out = []; const walk = (p) => { for (const y of webLines.filter((z) => z.parent === p)) { out.push(y.word); walk(y.word); } }; walk(w); return out; };
     const defLines = raw == null ? webLines.filter((x) => x.definition && !x.parent && new RegExp(`(^|[^a-z'])${x.word}(?![a-z'])`, 'i').test(line)).map((x) => `${x.source} says (unconfirmed): ${x.phrase ? `${x.title}${x.fits?.length ? ` (fits what you taught: ${x.fits.join(', ')})` : ''}` : `${cap(x.word)}${x.pos ? ` (${x.pos})` : ''}`}: ${x.definition.replace(/([^.!?])$/, '$1.')}${chainOf2(x.word).length ? ` (I looked up the words in it too: ${chainOf2(x.word).join(', ')}.)` : ''}`) : [];
     const meantLines = raw == null ? more.means.filter(([a]) => new RegExp(`(^|[^a-z'])${a}(?![a-z'])`, 'i').test(line)).map(([a, b]) => { const wl = webLines.find((x) => x.word === a); return `${cap(a)} means ${b}${wl ? ` (from ${wl.source}${wl.ok ? '' : ', unconfirmed'})` : ''}.`; }) : [];
-    const heldNote = `${meantLines.length ? ` All I hold about it: ${meantLines.join(' ')}` : ''}${defLines.length ? ` ${defLines.join(' ')}` : ''}`;
+    const suggestLines = raw == null ? webLines.filter((x) => x.line && !x.ok && new RegExp(`(^|[^a-z'])${x.word}(?![a-z'])`, 'i').test(line)).map((x) => `${cap(x.word)} might mean ${x.line.replace(/^.*? means /i, '').replace(/\.$/, '')} (a synonym from ${x.source}, unconfirmed; accept it under Words to use it).`) : [];
+    const heldNote = `${suggestLines.length ? ` ${suggestLines.join(' ')}` : ''}${meantLines.length ? ` All I hold about it: ${meantLines.join(' ')}` : ''}${defLines.length ? ` ${defLines.join(' ')}` : ''}`;
     const said0 = raw != null ? `${guess}${why ?? (guess && rs?.so ? `${dot(raw)} ${rs.so}` : cap(raw))}` : listed ? `I don't know (${listed.why}).` : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
     const usedWeb = webFacts.filter((f) => (r.facts ?? []).some((x) => x.source?.line === f.line || String(x.s ?? '').toLowerCase().includes(tokenOf(f.phrase).toLowerCase())));
     const webNote = usedWeb.length && raw != null && webDoes().say ? ` (from Wikidata, unconfirmed: ${[...new Set(usedWeb.map((f) => f.url))].join(' ')})` : '';
