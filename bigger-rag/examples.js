@@ -8,6 +8,7 @@
 When I was not told, I say no.
 When nobody told me what someone is, I ask.
 When two lines clash, I ask which is right.
+When I was told a reason, I say it with because.
 When a place changes, I ask which is right.
 When a name does not fit, I ask if it is another one.
 Someone I was told about is not real.
@@ -22,22 +23,25 @@ When asked to list X, I name every X.
 When asked to name X, I name every X.`;
 
   /* ---- the Everyday basics subject: read first, before the BRAG subject, by every example. Visitors edit it too. ---- */
-  window.BASICS_SUBJECT = `# Everyday basics: short words people use, taught once for every example.
-Cant means can not.
+  window.BASICS_SUBJECT = `# Everyday basics: small lines, one idea each. Bigger reads them before every question.
+# Short words
+n't means not.
+nt after is, are, was, were, do, does, did, has, have, could, would or should means not.
 Can't means can not.
-Doesnt means does not.
-Isnt means is not.
-Whats means what is.
-Wheres means where is.
-When asked to please X, I hear X.
-When asked can you X, I hear X.
-When asked could you X, I hear X.
-When asked to tell me X, I hear X.
-When asked to explain X, I give my reasons.
-When asked why X, I give my reasons.
-When a word is new to me, I answer without it and say so.
-When told X because Y, I learn X and Y.
-A line that starts with explain, why, tell or please is a request.`;
+Won't means will not.
+'m means am.
+'re means are.
+'s after that, who, what, where or how means is.
+An apostrophe can be left out.
+# Polite asks
+A polite word asks for what comes after it.
+Please, can you, could you, would you, tell me, show me, do you know and I want to know are polite words.
+# Reasons
+Why asks for my reasons.
+Explain asks for my reasons.
+How come asks for my reasons.
+# New words
+When a word is new to me, I answer without it and say so.`;
 
   /* ---- small helpers for the answer keys ---- */
   const yes = (q, b) => (b ? { q, right: ['yes'], wrong: ['no', 'not'] } : { q, right: ['no', 'not'], wrong: ['yes'] });

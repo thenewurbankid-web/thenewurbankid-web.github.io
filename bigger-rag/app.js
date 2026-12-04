@@ -27,8 +27,6 @@
   function relearn(note) { apply(); if (note) { const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'), el('div', null, note)); toBigger(t); } }
   /* a line without a question mark is a fact for Bigger: it reads it, and says back what it learned or why it could not */
   function tell(line) {
-    const parts = more.because ? line.split(/\s*,?\s+because\s+/i).filter(Boolean) : [line];
-    if (parts.length > 1) { const n = el('div', 'told'); n.append(el('div', 'who', 'Bigger'), el('div', null, `I learn "because" lines as two lines: ${parts.map((x) => `"${x}"`).join(' and ')}. I don't keep the reason as a link yet.`)); toBigger(el('div', 'q', line), n); for (const x of parts) tell(x); return; }
     line = line.trim().replace(/([^.!])$/, '$1.'); const qb = el('div', 'q', line); qb.append(el('span', 'mood', ' · told to Bigger'));
     chatLines = [...chatLines.filter((c) => c !== line), line]; apply();
     const r = kb.report.filter((x) => x.from === 'chat' && x.line === line).at(-1); const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'));
@@ -41,14 +39,21 @@
   const wrongFirst = () => $('docs').value.trim() === S.docsWrongFirst.trim();
 
   /* three chat windows side by side, each its own chat: RAG + LLM, BRAG + LLM, BRAG direct */
-  const LANES = [{ id: 'rag', name: 'RAG', sub: 'search, then the LLM', big: false }, { id: 'brag', name: 'BRAG + LLM', sub: 'Bigger\'s facts, then the LLM', big: true }, { id: 'dir', name: 'BRAG direct', sub: 'Bigger alone, no LLM, 0 tokens', big: true }];
+  const LANES = [{ id: 'rag', name: 'RAG', sub: 'search, then the LLM', big: false }, { id: 'brag', name: 'BRAG + LLM', sub: 'Bigger\'s facts, then the LLM', big: true }, { id: 'dir', name: 'BRAG, no LLM', sub: 'Bigger alone, 0 tokens', big: true }];
   const laneBody = (id) => document.querySelector(`.lane[data-lane="${id}"] .lb`);
   function makeLanes() { const box = $('chat'); box.replaceChildren();
     for (const L of LANES) { const lane = el('div', `lane${L.big ? ' big' : ''}`); lane.dataset.lane = L.id; lane.dataset.testid = `chat-${L.id}`;
-      const h = el('div', 'lh'); h.append(el('b', null, L.name), el('span', null, L.sub)); const b = el('div', 'lb'); b.append(el('div', 'empty', L.id === 'brag' && !llmCfg() ? 'Pick an LLM under "Answer step" (top right) to run this window. With no LLM it shows Bigger\'s own answer.' : 'Ask below, or in the bar above to ask all three.'));
+      const h = el('div', 'lh'); h.append(el('b', null, L.name), el('span', null, L.sub));
+      /* the LLM settings live in the chat: a model chip in each LLM window opens them right there */
+      if (L.id !== 'dir') { const chip = el('button', 'mchip', 'Model: No LLM ▾'); chip.type = 'button'; chip.dataset.testid = `model-chip-${L.id}`; chip.title = 'LLM settings for the LLM windows'; chip.onclick = () => openCfg(L.id); h.append(chip); } const b = el('div', 'lb'); b.append(el('div', 'empty', L.id === 'brag' && !llmCfg() ? 'Pick a model with the Model chip above to run this window. Bigger\'s own answer is in BRAG, no LLM.' : 'Ask below, or in the bar above to ask all three.'));
       const f = el('div', 'lf'); const form = el('form'); const inp = el('input'); inp.placeholder = `Ask ${L.name} only`; inp.setAttribute('aria-label', `Ask ${L.name} only`); inp.dataset.testid = `chat-input-${L.id}`; const go = el('button', 'btn sm', 'Send'); go.type = 'submit';
       form.append(inp, go); form.onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); inp.value = ''; if (v) send(v, $('qmode').value, [L.id]); }; f.append(form);
-      lane.append(h, b, f); box.append(lane); } }
+      const cfgBox = el('div', 'lcfg'); cfgBox.hidden = true; lane.append(h, cfgBox, b, f); box.append(lane); } paintChips(); }
+  function openCfg(id) { const body = $('llmbody'); const box = document.querySelector(`.lane[data-lane="${id}"] .lcfg`); const open = box.hidden || !box.contains(body);
+    for (const x of document.querySelectorAll('.lcfg')) x.hidden = true; if (open) { box.append(body); box.hidden = false; } }
+  function paintChips() { const k = $('llmkind').value; const name = k === 'none' ? 'No LLM' : k === 'webllm' ? `${$('wlmodel').value.split('-Instruct')[0].replace('Qwen2.5-', 'Qwen ')} in browser${window.LLM.webllmReady() ? '' : ' (not loaded)'}` : `Your API key · ${$('apimodel').value || k}`;
+    for (const c of document.querySelectorAll('.mchip')) { c.textContent = `Model: ${name} ▾`; c.classList.toggle('on', k !== 'none'); }
+    const mh = $('modehint'); if (mh) mh.textContent = $('llmmode').value === 'rephrase' ? 'Each window first answers without the LLM (RAG: its closest sentence; BRAG: Bigger\'s answer). The LLM only rewords that answer, using the same facts.' : 'The LLM gets the question and the facts its window found, and writes the answer.'; }
   function intro() {
     if (!document.querySelector('.lane')) makeLanes();
     const hero = $('hero'); hero.replaceChildren(); const box = el('div', 'intro'); box.id = 'about'; hero.append(box);
@@ -67,17 +72,17 @@
       for (const x of S.examples) { const b = el('button', 'ex'); b.dataset.testid = 'example'; b.append(el('b', null, x.q), el('span', null, x.shows)); b.onclick = () => ask(x.q); tr.append(b); }
       box.append(tr); }
     const how = el('details', 'fine'); how.append(el('summary', null, 'How it works'));
-    how.append(el('p', null, 'Both sides first retrieve FACTS from the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template, rephrase or generate) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by the BRAG subject.'));
-    how.append(el('p', null, 'Cards: an answerer never writes values. It returns {answer, card, ids, fields}; code fills the values from the table by ID, and an ID or field that is not in the table shows as an error. BRAG direct picks by code from Bigger\'s reasoning chain; with an LLM, both sides get the same pick prompt with their facts, each fact tagged with the row IDs it names.'));
+    how.append(el('p', null, 'RAG and BRAG first find FACTS in the same paragraphs. RAG: the passages a search finds. BRAG: the facts Bigger finds by logic, after reading the paragraphs into what it knows. Then the same answer step (one prompt template: the LLM writes the answer from facts, or rewords the answer) turns each side\'s facts into an answer. BRAG also answers directly, with no LLM, worded by the BRAG subject.'));
+    how.append(el('p', null, 'Cards: an answerer never writes values. It returns {answer, card, ids, fields}; code fills the values from the table by ID, and an ID or field that is not in the table shows as an error. BRAG with no LLM picks by code from Bigger\'s reasoning chain; with an LLM, both sides get the same pick prompt with their facts, each fact tagged with the row IDs it names.'));
     how.append(el('p', null, 'Two subjects are used for every example, both plain lines you can edit: Everyday basics (short words like "cant", polite wrappers like "tell me", and "why" or "explain", which ask for Bigger\'s reasons) and the BRAG subject (how Bigger listens and answers). Your AI can suggest basics lines; Bigger reads each one and you accept the ones it can read.'));
     how.append(el('p', null, 'Each window is its own chat. While it works, one line shows the current step; click it to open every step, tagged Bigger, LLM, Search or Code. Bigger\'s steps are its own English: the facts it holds, its "because", and its answer.')); moreBox.append(how);
     if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
-      const run = el('button', 'btn sm', `Run all ${S.questions.length}`); run.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(run);
+      const run = el('button', 'btn sm', `Run all ${S.questions.length}`); run.onclick = () => { fast++; for (const x of S.questions) ask(x.q); queue = queue.then(() => { fast--; }); }; chips.append(run);
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); moreBox.append(all); }
     const fine = el('details', 'fine'); fine.append(el('summary', null, 'What the score does and does not mean'));
     const caveats = el('ul');
-    for (const s of ['Measured offline with Qwen2.5-1.5B (generate mode, same prompt both sides) on the 34 questions: BRAG direct 34/34 at 0 tokens, with reasons. RAG + 1.5B LLM 18/34; the full table in the prompt 21/34; BRAG facts + LLM 19/34. These examples are written in simple school English on purpose, to show a large vocabulary is not always needed.',
-      'With no LLM, RAG answers with a simple sentence picker, which can\'t say yes or no. Pick an LLM (top right) for a fair baseline; both sides then get the same prompt.',
+    for (const s of ['Measured offline with Qwen2.5-1.5B (the LLM writes the answer from facts, the same prompt for RAG and BRAG) on the 34 questions: BRAG with no LLM 34/34 at 0 tokens, with reasons. RAG + 1.5B LLM 18/34; the full table in the prompt 21/34; BRAG facts + LLM 19/34. These examples are written in simple school English on purpose, to show a large vocabulary is not always needed.',
+      'With no LLM, RAG answers with a simple sentence picker, which can\'t say yes or no. Pick a model with the Model chip in an LLM window for a fair baseline; RAG and BRAG then get the same prompt.',
       'The examples and questions were written for this demo, in the simple English Bigger reads. The answer keys are computed from the tables. A "no" about places or rules also counts "I don\'t know" as right.',
       'Two lines that clash are both held and flagged; asked about them, Bigger asks which is right. Order does not decide it. A place told twice is noticed too, and Bigger asks which is right.',
       'By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can\'t read and shows them.',
@@ -85,7 +90,7 @@
     fine.append(caveats); moreBox.append(fine);
     const ag = el('details', 'fine'); ag.append(el('summary', null, 'Use it with Claude in Chrome'));
     ag.append(el('p', null, 'Every box has a label, and the page offers tools (window.BRAG, and WebMCP where the browser has it). Ask Claude, for example:'));
-    const ex = el('ul'); for (const s of ['"Run all the questions and tell me which side got the most right."', '"Add an asset named Pip, a phone in the office, to the table, turn it into English, then ask: Where is Pip?"', '"Change the answering subject so that when it was not told it says no, then ask: Is Atlas a service?"', '"Upload this CSV as the table and write the To English code with the LLM."']) ex.append(el('li', null, s));
+    const ex = el('ul'); for (const s of ['"Run all the questions and tell me which window got the most right."', '"Add an asset named Pip, a phone in the office, to the table, turn it into English, then ask: Where is Pip?"', '"Change the answering subject so that when it was not told it says no, then ask: Is Atlas a service?"', '"Upload this CSV as the table and write the To English code with the LLM."']) ex.append(el('li', null, s));
     ag.append(ex); moreBox.append(ag);
   }
 
@@ -143,32 +148,57 @@
      Each reply shows up as soon as it is ready; its reasoning sits in a closed "Reasoning" section. */
   const pause = (msv) => new Promise((ok) => setTimeout(ok, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : msv));
   /* types a short answer in, a few characters at a time (answers made without an LLM are ready at once; this is only display) */
-  async function typeIn(c, text) { for (let i = 1; i <= text.length; i += 3) { c.stream(text.slice(0, i)); await pause(12); } c.stream(text); }
+  /* display pace of the thinking line, ms per step (0 = instant); runs of many questions are always instant */
+  let fast = 0; const pace = () => (fast ? 0 : Number($('pace')?.value ?? 0));
+  async function typeIn(c, text) { if (!pace()) { c.stream(text); return; } for (let i = 1; i <= text.length; i += 3) { c.stream(text.slice(0, i)); await pause(12); } c.stream(text); }
   /* the page reads a few more kinds of subject lines (the engine is not changed): "Cant means can not.", "When asked to tell me X,
      I hear X.", "When asked why X, I give my reasons." and "When a word is new to me, I answer without it and say so." */
   let more = { means: [], hear: [], reasons: [], withoutNew: false, used: [] }; let lastAsked = null;
-  function readMore(text) { const out = { means: [], hear: [], reasons: [], withoutNew: false, used: [] };
-    for (const raw of String(text).split('\n')) { const t = raw.trim(); let m;
-      if ((m = /^([a-z']+(?: [a-z']+){0,2}) means ([a-z' ]+?)\.?$/i.exec(t)) && !/\bx\b/i.test(m[1])) { out.means.push([m[1].toLowerCase(), m[2].toLowerCase()]); out.used.push(t); }
-      else if ((m = /^when asked (?:to )?([a-z' ]+?) x, i hear x\.?$/i.exec(t))) { out.hear.push(m[1].toLowerCase()); out.used.push(t); }
-      else if ((m = /^when asked (?:to )?([a-z' ]+?) x, i give my reasons\.?$/i.exec(t))) { out.reasons.push(m[1].toLowerCase()); out.used.push(t); }
-      else if (/^when a word is new to me, i answer without it and say so\.?$/i.test(t)) { out.withoutNew = true; out.used.push(t); }
-      else if (/^when told x because y, i learn x and y\.?$/i.test(t)) { out.because = true; out.used.push(t); } }
+  function readMore(text) { const out = { means: [], endings: [], polite: [], politeOn: false, noApos: false, hear: [], reasons: [], withoutNew: false, used: [] };
+    const list = (x) => x.toLowerCase().split(/\s*,\s*|\s+(?:or|and)\s+/).map((w) => w.trim()).filter(Boolean);
+    for (const raw of String(text).split('\n')) { const t = raw.trim(); let m; const use = () => out.used.push(t);
+      /* short words: "n't means not." (an ending, any word Bigger knows before it), "'s after it or who means is.", "Can't means can not." */
+      if ((m = /^('[a-z]+|n't|nt) after (.+?) means ([a-z' ]+?)\.?$/i.exec(t))) { out.endings.push([m[1].toLowerCase(), m[3].toLowerCase(), list(m[2])]); use(); }
+      else if ((m = /^('[a-z]+|n't) means ([a-z' ]+?)\.?$/i.exec(t))) { out.endings.push([m[1].toLowerCase(), m[2].toLowerCase(), null]); use(); }
+      else if (/^an apostrophe can be left out\.?$/i.test(t)) { out.noApos = true; use(); }
+      else if ((m = /^([a-z']+(?: [a-z']+){0,2}) means ([a-z' ]+?)\.?$/i.exec(t)) && !/\bx\b/i.test(m[1])) { out.means.push([m[1].toLowerCase(), m[2].toLowerCase()]); use(); }
+      /* polite asks: the concept, then the words */
+      else if (/^a polite word asks for what comes after it\.?$/i.test(t)) { out.politeOn = true; use(); }
+      else if ((m = /^(.+?) (?:are|is a) polite words?\.?$/i.exec(t))) { out.polite.push(...list(m[1])); use(); }
+      /* reasons: "Why asks for my reasons." */
+      else if ((m = /^(.+?) asks? for my reasons\.?$/i.exec(t))) { out.reasons.push(...list(m[1])); use(); }
+      /* the older long shapes still read */
+      else if ((m = /^when asked (?:to )?([a-z' ]+?) x, i hear x\.?$/i.exec(t))) { out.hear.push(m[1].toLowerCase()); use(); }
+      else if ((m = /^when asked (?:to )?([a-z' ]+?) x, i give my reasons\.?$/i.exec(t))) { out.reasons.push(m[1].toLowerCase()); use(); }
+      else if (/^when a word is new to me, i answer without it and say so\.?$/i.test(t)) { out.withoutNew = true; use(); } }
+    if (out.politeOn) out.hear.push(...out.polite);
+    out.hear.sort((a, b) => b.length - a.length); out.reasons.sort((a, b) => b.length - a.length);
     return out; }
+  /* short words to long ones, by the basics: whole words first ("can't"), then endings ("n't" after a word Bigger knows) */
+  let knownWords = new Set();
+  function expandWords(t) { const drop = (x) => x.replace(/'/g, '');
+    return t.replace(/[A-Za-z']+/g, (word) => { const lw = word.toLowerCase();
+      for (const [a, b] of more.means) if (lw === a || (more.noApos && a.includes("'") && lw === drop(a))) return b;
+      /* without its apostrophe, an ending is read only after the words its line names ("there" is not "the are") */
+      for (const [end, b, after] of more.endings) for (const f of more.noApos && after ? [end, drop(end)] : [end]) { if (!lw.endsWith(f) || lw.length === f.length) continue; const stem = lw.slice(0, -f.length);
+        if (after ? after.includes(stem) : knownWords.has(stem)) return `${stem} ${b}`; }
+      return word; }); }
   /* one line -> the one question Bigger asks, and whether the visitor wants the reasons. Every step follows a subject line. */
   function hearLine(line, mood) {
-    let t = line; for (const [a, b] of more.means) t = t.replace(new RegExp(`(^|[^a-z'])${a.replace(/'/g, "'?")}(?![a-z'])`, 'gi'), `$1${b}`);
-    const notes = t !== line ? [`"${line}" read as "${t}"`] : []; let q = null, reasons = null, m2 = mood;
+    let t = expandWords(line); for (const [a, b] of more.means.filter(([a]) => a.includes(' '))) t = t.replace(new RegExp(`(^|[^a-z'])${a}(?![a-z'])`, 'gi'), `$1${b}`);
+    const notes = t !== line ? [`"${line}" read as "${t}"`] : []; let q = null, reasons = null, m2 = mood, whyQ = null;
     for (let part of t.split(/(?<=[.?!])\s+/).map((x) => x.trim()).filter(Boolean)) {
       for (let d = 0; d < 6; d++) { const k = B.listening.kindOf(part, hearing); const low = part.toLowerCase();
         const wrap = more.hear.find((w) => low.startsWith(`${w} `)); if (wrap) { part = part.slice(wrap.length).trim(); continue; }
         const verb = more.reasons.find((w) => low === w || low.startsWith(`${w} `) || low.startsWith(`${w}?`) || low.startsWith(`${w}.`));
         if (k.kind === 'request' || verb) {
-          if (verb) { reasons = verb; const X = part.slice(verb.length).trim().replace(/^(it|that|this|so)?\s*[.?!]*$/i, ''); if (X && !q) { q = X; m2 = 'question'; } break; } }
+          if (verb) { reasons = reasons ?? 'that'; const X = part.slice(verb.length).trim().replace(/^(it|that|this|so)?\s*[.?!]*$/i, '');
+            /* "explain why ...": the next words may ask for reasons too */ if (X && more.reasons.some((w) => X.toLowerCase().startsWith(`${w} `))) { part = X; continue; }
+            if (X && !q) { q = X; m2 = 'question'; reasons = 'why'; whyQ = `why ${X.replace(/[.?!\s]+$/, '')}?`; } break; } }
         if (!q) { q = part; m2 = k.kind === 'request' ? 'request' : 'question'; } else if (k.kind !== 'request') notes.push(`one question at a time, so "${part}" waits`); break; } }
     if (!q && reasons && lastAsked) q = lastAsked; if (!q) q = t;
     const heard = q !== line || reasons ? `"${q.replace(/[.!?\s]*$/, '?')}"${reasons ? ', and you want my reasons' : ''}` : null;
-    return { q, mood: m2, reasons, heard: [heard, ...notes].filter(Boolean).join('; ') || null, note: heard ? `heard as ${heard}` : null }; }
+    return { q, mood: m2, reasons, whyQ, heard: [heard, ...notes].filter(Boolean).join('; ') || null, note: heard ? `heard as ${heard}` : null }; }
   /* Bigger's own reasons: the fact it worked out and the engine's own "because" (its English), or the told line it used */
   function reasonsOf(r, rows) { if (r.by !== 'bigger') return null;
     const names = (x) => String(x).replace(/[a-z][a-z' ]*/gi, (w) => w).replace(/\b([a-z]+)\b/g, (w) => rows.find((y) => [String(y.name).toLowerCase(), String(y.name).toLowerCase().replace(/s$/, '')].includes(w))?.name.split(' ')[0] ?? w);
@@ -178,16 +208,16 @@
     if (told) return { so: told.source.line, because: `I was told "${told.source.line}"${told.source.para ? ` (sentence ${told.source.para})` : ''}` };
     return { so: null, because: names(r.because) }; }
   async function turn(line, mood = 'question', sides = ['rag', 'brag', 'dir']) {
-    line = line.trim(); if (!line || !kb) return; const c0 = usableCfg(); const cfg = c0?.skip ? null : c0;
+    line = line.trim(); if (!line || !kb) return; asked.add(line); const c0 = usableCfg(); const cfg = c0?.skip ? null : c0;
     /* how the line was heard, by the subject's listening lines: one question per line, "explain it" asks for the reasons */
     const h = hearLine(line, mood); let q = h.q; mood = h.mood; lastAsked = q;
     const on = (id) => sides.includes(id) && laneBody(id);
     const scrollLane = (id) => { const b = laneBody(id); if (b) b.scrollTop = b.scrollHeight; };
-    const qbs = sides.filter(on).map((id) => { const b = laneBody(id); b.querySelector('.empty')?.remove(); const qb = el('div', 'q', line); b.append(qb); if (h.note) qb.append(el('span', 'mood', ` · ${h.note}`)); return qb; });
+    const qbs = sides.filter(on).filter((id) => id !== 'brag' || cfg).map((id) => { const b = laneBody(id); b.querySelector('.empty')?.remove(); const qb = el('div', 'q', line); b.append(qb); if (h.note) qb.append(el('span', 'mood', ` · ${h.note}`)); return qb; });
     const skipNote = c0?.skip ? { warn: c0.skip } : null; const mode = $('llmmode').value;
     const pending = (name, big, id) => { const c = card(name, big); c.lane = id; if (on(id)) { laneBody(id).append(c.el); scrollLane(id); } return c; };
     const done = (c) => { c.el.classList.remove('pending'); scrollLane(c.lane); };
-    if (!cfg && on('brag') && !laneBody('brag').querySelector('.nollm')) { const n = el('div', 'told nollm'); n.append(el('div', 'who', 'BRAG + LLM'), el('div', null, 'No LLM chosen, so this window has nothing to run. Pick one under "Answer step" (top right). Bigger\'s own answer is in BRAG direct.')); laneBody('brag').append(n); scrollLane('brag'); }
+    if (!cfg && on('brag') && !laneBody('brag').querySelector('.nollm')) { const n = el('div', 'told nollm'); n.append(el('div', 'who', 'BRAG + LLM'), el('div', null, 'No LLM chosen, so this window waits. Pick a model with the Model chip above. Bigger\'s own answer is in BRAG, no LLM.')); laneBody('brag').append(n); scrollLane('brag'); }
     const dc = pending('Bigger', true, 'dir'), rc = cfg && on('brag') ? pending('Bigger → LLM', true, 'brag') : null, pc = pending(cfg ? 'Search → LLM' : 'Search', false, 'rag');
     if (!on('rag')) pc.skip = true;
 
@@ -198,9 +228,12 @@
        question its lesson line names ("find X" -> "Where is X?") or a list of every X Bigger holds. Asking never changes what Bigger holds. */
     const heard = mood === 'request' ? B.listening.listen(q, hearing, { world: kb.world.W, run: (x) => { const e = B.engine.execute(x, B.brain, kb.world.W); const a = B.answering.answer(e, policies, x); return { said: a.applied?.length ? a.said : e.said, why: e.why, asks: a.asks ?? [] }; } }) : null;
     const bq = heard?.asked ?? `${q.replace(/[.!?\s]+$/, '')}?`; let bqUsed = bq; const listed = heard && !heard.asked ? heard : null;
-    const r = D.biggerRetrieve(kb, bq); r.missing ??= []; if (listed) r.missing = [];
+    let r = D.biggerRetrieve(kb, bq); r.missing ??= []; if (listed) r.missing = [];
+    /* "why ...": a reason Bigger was told comes first (engine step 31); otherwise the reasons are its own chain */
+    let toldWhy = null; if (h.whyQ) { const rw = D.biggerRetrieve(kb, h.whyQ); if (rw.by === 'bigger' && rw.answer) { toldWhy = h.whyQ; r = rw; r.missing ??= []; h.reasons = null; } }
     if (heard) for (const qb of qbs) qb.append(el('span', 'mood', ` · request${heard.asked ? `, asked as "${heard.asked}"` : ''}, never taught`));
     const made = new Set(r.facts.filter((f) => f.source?.kind === 'read').map((f) => f.s)); if (made.size) { r.facts = r.facts.filter((f) => !made.has(f.s)); r.lines = (r.lines ?? []).filter((x) => !made.has(x)); if (made.has(r.answer)) r.answer = null; } let skipped = [];
+    if (toldWhy) bqUsed = toldWhy;
     if (r.missing.length && !listed && more.withoutNew) { const bq2 = bq.replace(new RegExp(`\\b(${r.missing.map((x) => x.replace(/[^a-z0-9']/gi, '')).join('|')})\\b`, 'gi'), ' ').replace(/\s+/g, ' ').replace(/\s+\?/, '?'); const r2 = D.biggerRetrieve(kb, bq2); r2.missing ??= [];
       if (!r2.missing.length && (r2.by === 'bigger')) { skipped = r.missing; Object.assign(r, r2); bqUsed = bq2; } }
     const w = r.missing.length || listed ? null : worded(bqUsed); const rF = bragFacts(r); const rFind = performance.now() - t;
@@ -218,20 +251,22 @@
     const said = raw != null ? `${guess}${why ?? (guess && rs?.so ? `${dot(raw)} ${rs.so}` : cap(raw))}` : listed ? `I don't know (${listed.why}).` : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
     const bFacts = rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source }));
     const chainOf = (because) => String(because ?? '').split(':')[0].replace(/\s*->\s*thing\b/, '').replace(/->/g, '→');
-    const bragSteps = async (c) => { const say = async (text, who = 'bigger', ms0 = 70) => { c.step(text, who); await pause(ms0); };
+    /* the thinking line is a replay at reading speed (display only; the real time is shown when done). One line per
+       understanding step; the detail (each fact) goes straight into the opened chain without a pause. */
+    const bragSteps = async (c) => { const say = async (text, who = 'bigger') => { c.step(text, who); await pause(pace()); }; const note = (text) => c.step(text, 'bigger', true);
       if (h.heard) await say(`I heard: ${h.heard}`);
       if (heard) await say(`A request (${heard.because}).${heard.asked ? ` I ask: ${heard.asked}` : ''}`);
-      await say(`I look for what I hold about: ${D.terms(bqUsed).join(', ') || '(no words)'}.`, 'bigger', 90);
-      for (const f of r.facts) await say(`I hold: ${f.s}`, 'bigger', 45);
-      for (const x of r.keptOut) await say(`I keep out: ${x.line}`, 'bigger', 45);
+      await say(`I look for what I hold about: ${D.terms(bqUsed).join(', ') || '(no words)'}.`);
+      for (const f of r.facts) note(`I hold: ${f.s}`); for (const x of r.keptOut) note(`I keep out: ${x.line}`);
+      await say(`I hold ${r.facts.length} fact${r.facts.length === 1 ? '' : 's'} about it${r.keptOut.length ? `, and keep ${r.keptOut.length} out` : ''}.`);
       if (skipped.length) await say(`I was not taught ${skipped.map((x) => `"${x}"`).join(', ')}, so I read the question without it.`);
       if (r.missing.length) await say(`I hold nothing about ${r.missing.map((x) => `"${x}"`).join(', ')}, so I do not guess.`);
-      if (r.by === 'bigger') { await say(`Because ${rs?.because ?? r.because}.`, 'bigger', 90); await say(`So: ${rs?.so ?? r.answer}`, 'bigger', 90); }
+      if (r.by === 'bigger') { await say(`Because ${rs?.because ?? r.because}.`); await say(`So: ${rs?.so ?? r.answer}`); }
       else if (!r.missing.length) await say(knowsNot ? 'Nobody told me that.' : 'I can not work it out; the closest fact I hold is the answer.');
-      if (w) await say(`My subject says: ${w.applied.join(' ')}`, 'bigger', 90); };
+      if (w) await say(`My subject says: ${w.applied.join(' ')}`); };
 
     /* BRAG direct: no LLM, 0 tokens */
-    const dg = asksBack ? 'asks' : grade(q, raw);
+    const dg = asksBack ? 'asks' : grade(line, raw);
     const runDirect = async () => { await bragSteps(dc); dc.step('Filling the card from the table by ID', 'code'); await typeIn(dc, said); dc.stop(rFind);
       dc.set(said, dg, [ms(rFind), '0 LLM tokens', r.by === 'bigger' ? `because ${r.because}` : r.missing.length ? 'does not know' : `${r.facts.length} facts`, ...(w?.asks ?? []).map((x) => ({ warn: `Bigger asks: ${x}` })), ...(w?.guesses ?? []).map((x) => `reading: ${x}`), w ? `worded by: ${w.applied.join(' ')}` : null, cfg ? null : skipNote], () => proof(r, null, w), raw == null, bFacts);
       const dPick = listedSaid ? { answer: said, card: 'list', ids: C.idsIn(listedSaid, rows), fields: C.pickByCode(r, null, q, rows).fields } : C.pickByCode(r, raw ?? null, q, rows); cardFor(dc, dPick, null, r.by === 'bigger' ? chainOf(r.because).split(' → ').map((x) => x.replace(/^in /, '').trim()).filter((x) => x && !/\s(can|has)\s/.test(x)).map((x) => rows.find((y) => [String(y.name).toLowerCase(), String(y.name).toLowerCase().replace(/s$/, '')].includes(x))?.name ?? x) : [], 'code (no LLM)', 'direct');
@@ -240,32 +275,33 @@
     /* the answer step for each side, streamed; both sides in parallel (the browser model takes one at a time) */
     let pLLM = null, rLLM = null, pAns = p.answer, rAns = raw, pMs = pFind, rMs = rFind;
     const ask1 = async (c, facts, draft) => { if (!cfg || !facts.length || c.skip) return null; c.tok.up = Math.ceil((window.LLM.MODES[mode].length + facts.join(' ').length + line.length) / 4);
-      c.step(`${mode === 'rephrase' ? 'Rephrasing' : 'Writing the answer'} from ${facts.length} ${c === pc ? 'passages' : 'facts'} with ${cfg.model || cfg.kind}`, 'llm');
+      c.step(`${mode === 'rephrase' ? 'Rewording the answer' : 'Writing the answer'} from ${facts.length} ${c === pc ? 'passages' : 'facts'} with ${cfg.model || cfg.kind}`, 'llm');
       const x = await side(cfg, C.tag(facts, rows), line, draft, (text) => { c.stream(text); c.tok.down = Math.ceil(text.length / 4); }, rules);
       if (x && !x.error) { if (x.inTok != null) c.tok.up = x.inTok; if (x.outTok != null) c.tok.down = x.outTok; c.step(x.pick ? `Picked card "${x.pick.card}", IDs ${x.pick.ids.join(', ') || 'none'}, fields ${x.pick.fields.join(', ') || 'none'}` : `Wrote: ${x.raw}`, 'llm'); } else if (x?.error) c.step(`Failed: ${x.error}`, 'llm'); return x; };
-    const runRag = async () => { const t1 = performance.now(); pc.step(`Searching the sentences · ${p.how}`, 'search'); await pause(100);
-      for (const x of p.found) { pc.step(`Found (score ${x.score.toFixed(2)}): ${x.chunk.text}`, 'search'); await pause(60); }
+    const runRag = async () => { const t1 = performance.now(); pc.step(`Searching the sentences · ${p.how}`, 'search'); await pause(pace());
+      for (const x of p.found) pc.step(`Found (score ${x.score.toFixed(2)}): ${x.chunk.text}`, 'search', true);
+      pc.step(`Found ${p.found.length} similar passage${p.found.length === 1 ? '' : 's'}`, 'search'); await pause(pace());
       pLLM = await ask1(pc, pF, p.answer); pMs = pFind + (pLLM?.ms ?? 0);
       const ok = pLLM && !pLLM.error; pAns = ok ? pLLM.text : p.answer; const shown = pAns ?? (ok ? 'I don\'t know.' : null);
-      if (!ok) { pc.step(p.answer ? `Picked the closest sentence: ${p.answer}` : 'No sentence fits', 'search'); await pause(100); if (shown) await typeIn(pc, shown); }
+      if (!ok) { pc.step(p.answer ? `Picked the closest sentence: ${p.answer}` : 'No sentence fits', 'search'); await pause(pace()); if (shown) await typeIn(pc, shown); }
       pc.stop(ok ? pMs : pFind);
-      pc.set(shown, grade(q, pAns), [ms(ok ? pMs : pFind), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, pLLM?.perr ? { warn: `LLM card JSON: ${pLLM.perr}` } : null, ok ? `before the LLM: "${p.answer ?? 'none'}"` : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
+      pc.set(shown, grade(line, pAns), [ms(ok ? pMs : pFind), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, pLLM?.perr ? { warn: `LLM card JSON: ${pLLM.perr}` } : null, ok ? `before the LLM: "${p.answer ?? 'none'}"` : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
       if (ok) { pc.step('Filling the card from the table by ID', 'code'); cardFor(pc, pLLM.pick, idsOf(pF), [], 'the LLM, from passages', 'rag'); } done(pc); };
     const runBrag = async () => { if (!rc) return; const t1 = performance.now(); await bragSteps(rc);
       rLLM = await ask1(rc, rF, raw); rMs = rFind + (rLLM?.ms ?? 0);
       const ok = rLLM && !rLLM.error; rAns = ok ? rLLM.text : raw; const shown = ok ? rLLM.text ?? 'I don\'t know.' : said; if (!ok) await typeIn(rc, shown);
       rc.stop(rMs);
-      rc.set(shown, !ok && asksBack ? 'asks' : grade(q, rAns), [ms(rMs), tokLine(rLLM, Math.ceil(rF.join(' ').length / 4)), `${rF.length} facts`, rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, rLLM?.perr ? { warn: `LLM card JSON: ${rLLM.perr}` } : null, ok ? `before the LLM: "${raw ?? 'I don\'t know'}"` : null], () => proof(r, rLLM, w), rAns == null, bFacts);
+      rc.set(shown, !ok && asksBack ? 'asks' : grade(line, rAns), [ms(rMs), tokLine(rLLM, Math.ceil(rF.join(' ').length / 4)), `${rF.length} facts`, rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, rLLM?.perr ? { warn: `LLM card JSON: ${rLLM.perr}` } : null, ok ? `before the LLM: "${raw ?? 'I don\'t know'}"` : null], () => proof(r, rLLM, w), rAns == null, bFacts);
       rc.step('Filling the card from the table by ID', 'code'); if (ok) cardFor(rc, rLLM.pick, idsOf(rF), [], 'the LLM, from Bigger\'s facts', 'brag'); else cardFor(rc, C.pickByCode(r, raw ?? null, q, rows), null, [], 'code (no LLM)', 'brag'); done(rc); };
     if (cfg?.kind === 'webllm') { await Promise.all([runDirect(), runRag().then(runBrag)]); } else await Promise.all([runDirect(), runRag(), runBrag()]);
 
     const llmOut = (x) => x ? (x.error ? { error: x.error, prompt: x.sent } : { text: x.raw, prompt: x.sent, tokens: (x.inTok ?? 0) + (x.outTok ?? 0) }) : null;
     const pTok = pLLM && !pLLM.error ? (pLLM.inTok ?? 0) + (pLLM.outTok ?? 0) : p.tokens; const rTok = rLLM && !rLLM.error ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : Math.ceil(rF.join(' ').length / 4);
     last = { q: line, asked: q, reasons: h.reasons, skipped, mood, cards, search: p.how, rag: { answer: pAns, ownAnswer: p.answer, llm: llmOut(pLLM), facts: pF, ms: pMs }, brag: { answer: rAns, ms: rMs, direct: { answer: raw, ms: rFind, tokens: 0, subjectLines: w?.applied ?? [], asks: w?.asks ?? [], readings: w?.guesses ?? [], engineSaid: r.answer ?? null }, by: r.by, because: r.because ?? null, llm: llmOut(rLLM), facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
-    if (on('rag')) tally(score.rag, grade(q, pAns), pTok, pClash, pMs); if (rc || (!cfg && on('dir'))) tally(score.ret, !(rLLM && !rLLM.error) && asksBack ? 'asks' : grade(q, rAns), rTok, 0, rMs); if (on('dir')) tally(score.dir, dg, 0, 0, rFind); renderScore();
+    if (on('rag')) tally(score.rag, grade(line, pAns), pTok, pClash, pMs); if (rc || (!cfg && on('dir'))) tally(score.ret, !(rLLM && !rLLM.error) && asksBack ? 'asks' : grade(line, rAns), rTok, 0, rMs); if (on('dir')) tally(score.dir, dg, 0, 0, rFind); renderScore();
   }
   /* the exact prompt one side sent, for the proof */
-  const promptBox = (llm) => { const d = el('div', 'sent'); d.append(el('div', 'tag', `Exact prompt sent, mode "${llm.mode}" (same template on both sides)`)); d.append(el('pre', null, `SYSTEM: ${llm.sent.system}\n\nUSER: ${llm.sent.user}`)); return d; };
+  const promptBox = (llm) => { const d = el('div', 'sent'); d.append(el('div', 'tag', `Exact prompt sent, mode "${llm.mode}" (the same template for RAG and BRAG)`)); d.append(el('pre', null, `SYSTEM: ${llm.sent.system}\n\nUSER: ${llm.sent.user}`)); return d; };
   const tokLine = (r, est) => r && !r.error ? `${r.inTok ?? '?'} in + ${r.outTok ?? '?'} out tokens` : est ? `~${est} tokens an LLM would read` : '0 LLM tokens';
   const ms = (v) => ({ time: v < 1 ? `${v.toFixed(2)} ms` : v < 1000 ? `${v.toFixed(1)} ms` : `${(v / 1000).toFixed(2)} s` });
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
@@ -292,9 +328,10 @@
       ui(node, pick, filled, who) { ans.after(node); const b = el('div', 'pickbox'); b.append(el('div', 'tag', `Card picked by ${who}: card, IDs and fields only. Values were filled by code from the table, by ID.`), el('pre', null, JSON.stringify(pick, null, 1)));
         if (filled.errors.length) b.append(el('div', 'warn', `${filled.errors.length} error${filled.errors.length > 1 ? 's' : ''}: ${filled.errors.join('; ')}`)); else b.append(el('div', 'fs', 'Every ID and field exists in the table.'));
         d.insertBefore(b, inner); },
-      step(text, whoBy = 'bigger') { doneStep(); cur = el('div', 'st run'); cur.append(el('span', 'sti', '•'), el('span', `who2 ${whoBy}`, whoBy), el('span', null, text)); steps.append(cur); steps.scrollTop = steps.scrollHeight; if (!live.classList.contains('done')) verb.textContent = text; },
+      step(text, whoBy = 'bigger', quiet = false) { if (quiet) { const d0 = el('div', 'st ok sub'); d0.append(el('span', 'sti', '·'), el('span', `who2 ${whoBy}`, whoBy), el('span', null, text)); steps.append(d0); return; }
+        doneStep(); cur = el('div', 'st run'); cur.append(el('span', 'sti', '•'), el('span', `who2 ${whoBy}`, whoBy), el('span', null, text)); steps.append(cur); steps.scrollTop = steps.scrollHeight; if (!live.classList.contains('done')) verb.textContent = text; },
       stream(text) { ans.className = 'ans'; ans.textContent = text; },
-      stop(realMs) { doneStep(); clearInterval(timer); live.classList.add('done'); spin.textContent = '✓'; verb.textContent = `Done · ${steps.children.length} steps, click to see them`; paint(realMs ?? performance.now() - t0); },
+      stop(realMs) { doneStep(); clearInterval(timer); live.classList.add('done'); spin.textContent = '✓'; verb.textContent = `${steps.children.length} steps`; const real = realMs ?? performance.now() - t0; tick.textContent = `· ${fmt(real)} real${tok.up || tok.down ? ` · ↑ ${k(tok.up)} ↓ ${k(tok.down)}` : ''}`; live.title = `Show every step. Real time ${fmt(real)}${pace() ? '; the line was replayed slowly so you can read it' : ''}.`; },
       set(answer, g, meta, h, none = false, facts = null) { how = h; if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
       ans.className = `ans${answer == null || none ? ' none' : ''}`; ans.textContent = answer ?? 'No sentence found.';
       const notes = el('div', 'notes');
@@ -354,7 +391,7 @@
   }
   function renderScore() {
     const box = $('score'); box.replaceChildren();
-    for (const [k, name] of [['rag', llmCfg() ? 'RAG + LLM' : 'RAG'], ['ret', llmCfg() ? 'BRAG + LLM' : 'BRAG'], ...(llmCfg() ? [['dir', 'BRAG direct (no LLM)']] : [])]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k !== 'rag') h.style.color = 'var(--bigger)'; side.append(h);
+    for (const [k, name] of [['rag', llmCfg() ? 'RAG + LLM' : 'RAG'], ['ret', llmCfg() ? 'BRAG + LLM' : 'BRAG'], ...(llmCfg() ? [['dir', 'BRAG, no LLM']] : [])]) { const s = score[k]; const side = el('div', 'side'); const h = el('h3', null, name); if (k !== 'rag') h.style.color = 'var(--bigger)'; side.append(h);
       if (!s.asked) { side.append(el('div', 'empty', 'Ask a question to start the score.')); box.append(side); continue; }
       const nums = el('div', 'nums'); const n = (cls, v, l) => { const d = el('div', cls); d.append(el('b', null, String(v))); d.append(document.createTextNode(l)); nums.append(d); };
       if (s.graded) { n('g', s.right, 'right'); n('w', s.wrong, 'wrong'); n('m', s.missed, 'missed'); } else n('', s.asked, 'asked');
@@ -368,11 +405,12 @@
     return { kind: k, base: $('apibase').value.trim(), model: $('apimodel').value.trim(), key: $('apikey').value.trim() }; }
   const llmName = () => { const k = $('llmkind').value; return k === 'none' ? 'No LLM' : `${k === 'webllm' ? $('wlmodel').value.split('-Instruct')[0] + (window.LLM.webllmReady() ? '' : ' (not loaded)') : $('apimodel').value || k} · ${$('llmmode').value}`; };
   function onProgress(f, text) { $('wlbar').style.width = `${Math.round(f * 100)}%`; $('wltext').textContent = text; }
+  $('llmclose').onclick = () => { for (const x of document.querySelectorAll('.lcfg')) x.hidden = true; };
   function showLLM() { const k = $('llmkind').value; $('wlbox').hidden = k !== 'webllm'; $('apibox').hidden = !(k === 'openai' || k === 'anthropic');
     if (k === 'openai' && (!$('apimodel').value || $('apimodel').value.startsWith('claude'))) { $('apibase').value ||= 'https://api.openai.com/v1'; $('apimodel').value = 'gpt-4o-mini'; }
     if (k === 'anthropic' && (!$('apimodel').value || !$('apimodel').value.startsWith('claude'))) $('apimodel').value = 'claude-haiku-4-5';
     $('apibaserow').hidden = k !== 'openai'; save(); }
-  function save() { $('llmsum').textContent = llmName(); const v = { kind: $('llmkind').value, mode: $('llmmode').value, wl: $('wlmodel').value, base: $('apibase').value, model: $('apimodel').value, remember: $('remember').checked, key: $('remember').checked ? $('apikey').value : '' };
+  function save() { $('llmsum').textContent = llmName(); paintChips(); const v = { kind: $('llmkind').value, mode: $('llmmode').value, wl: $('wlmodel').value, base: $('apibase').value, model: $('apimodel').value, remember: $('remember').checked, key: $('remember').checked ? $('apikey').value : '' };
     try { localStorage.setItem('bigger-rag-llm', JSON.stringify(v)); } catch {} }
   for (const id of ['llmkind', 'llmmode', 'wlmodel', 'apibase', 'apimodel', 'apikey', 'remember']) $(id).addEventListener('change', id === 'llmkind' ? showLLM : save);
   $('wlload').onclick = async () => { $('wlload').disabled = true; try { const id = await window.LLM.loadWebLLM($('wlmodel').value, onProgress); $('wltext').textContent = `Ready: ${id}. Ask away.`; } catch (e) { $('wltext').textContent = `Could not load: ${e.message}`; $('wlbar').style.width = '0'; console.error(e); } $('wlload').disabled = false; save(); renderScore(); };
@@ -452,11 +490,14 @@
   $('samplepick').onchange = () => pickSample($('samplepick').value);
   $('txcode').value = window.Sandbox.TRANSFORM;
 
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('ask').requestSubmit(); } });
   $('ask').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); $('q').value = ''; if (!q) return; send(q); });
   /* Ask or Tell, chosen by the visitor next to the chat box (default Ask). Ask: a question, or a request ("Show the coats in
      the loft.") run as a search; never taught. Tell: the line is taught to Bigger as a fact. */
   function send(line, how = $('qmode').value, sides) {
-    const kind = how === 'tell' ? 'something to learn' : B.listening.kindOf(line, hearing).kind;
+    /* a line that starts with a polite word or a reasons word (Everyday basics) is asked, never told */
+    const low = expandWords(line).toLowerCase().trim(); const asks = [...more.hear, ...more.reasons].some((w) => low === w || low.startsWith(`${w} `) || low.startsWith(`${w}?`));
+    const kind = how === 'tell' ? 'something to learn' : asks ? 'question' : B.listening.kindOf(line, hearing).kind;
     if (kind === 'something to learn' && how !== 'ask') { queue = queue.then(() => tell(line)); return 'tell'; }
     const mood = kind === 'request' ? 'request' : 'question'; ask(line, mood, sides); return mood; }
   $('use').onclick = reset;
@@ -478,15 +519,51 @@
     const nReq = Object.keys(hearing.requests).length;
     $('subjmsg').textContent = `${policies.rules.length} answering rule${policies.rules.length === 1 ? '' : 's'}, ${hearing.rules.length + (hearing.otherwise ? 1 : 0)} listening rules, ${nReq} request${nReq === 1 ? '' : 's'} read, ${more.used.length} read by the page, mode "${policies.mode}".${unread.length ? ` Not read: ${unread.map((l) => `"${l}"`).join(', ')}` : ''}`;
     return { rules: policies.rules.map((x) => x.line), page: more.used, listening: [...hearing.rules.map((x) => x.line), hearing.otherwise?.line, ...Object.values(hearing.requests).map((x) => x.line)].filter(Boolean), mode: policies.mode, feedback: unread }; }
+  /* ---------- live feedback while a subject is edited: what Bigger now reads, and which answers change ---------- */
+  /* one basics line, said back as what Bigger understands from it */
+  function sayLine(line) { const m = readMore(line); if (!m.used.length) return null;
+    if (m.means.length) return `I read "${m.means[0][0]}" as "${m.means[0][1]}".`;
+    if (m.endings.length) { const [e, b, after] = m.endings[0]; return after ? `After ${after.join(', ')}, I read "${e}" as "${b}".` : `A word I know with "${e}" at the end: I read the word, then "${b}".`; }
+    if (m.noApos) return 'I read a word the same with or without its apostrophe.';
+    if (m.politeOn) return 'When a line starts with a polite word, I answer what comes after it.';
+    if (m.polite.length) return `Polite words: ${m.polite.join(', ')}.`;
+    if (m.reasons.length) return `"${m.reasons.join('", "')}" asks for my reasons: I answer and say why.`;
+    if (m.hear.length) return `I skip "${m.hear[0]}" and answer what comes after it.`;
+    if (m.withoutNew) return 'A word I was not taught: I answer without it and say so.';
+    return null; }
+  /* the answer Bigger (no LLM) gives a line, quickly, without drawing anything */
+  function quickSay(line) { const h = hearLine(line, 'question'); let bq = `${h.q.replace(/[.!?\s]+$/, '')}?`; let r = D.biggerRetrieve(kb, bq); r.missing ??= [];
+    if (h.whyQ) { const rw = D.biggerRetrieve(kb, h.whyQ); if (rw.by === 'bigger' && rw.answer) { r = rw; r.missing ??= []; bq = h.whyQ; h.reasons = null; } }
+    if (r.missing.length) return "I don't know.";
+    const w = worded(bq); const raw = w ? (w.said || w.asks?.[0] || null) : r.answer; if (raw == null) return "I don't know.";
+    const rs = h.reasons ? reasonsOf(r, records() ?? []) : null; if (!rs) return cap(raw); return h.reasons === 'why' && rs.so ? `${rs.so} Because ${rs.because}.` : `${cap(raw).replace(/([^.!?])$/, '$1.')}${rs.so ? ` ${rs.so}` : ''} Because ${rs.because}.`; }
+  /* run fn with another subject text read in, then put the current one back */
+  function withSubject(text, fn) { const keep = [policies, hearing, more]; policies = B.answering.readPolicies(text); hearing = B.listening.readListening(text); more = readMore(text);
+    try { return fn(); } finally { [policies, hearing, more] = keep; } }
+  const asked = new Set(); // every line asked this visit: they are checked again when a subject changes
+  const base = { basics: null, subj: null };
+  function feedback(which) { if (!kb) return; const box = $(which === 'basics' ? 'basicsdiff' : 'subjdiff'); const now = $(which).value; const was = base[which] ?? now;
+    box.replaceChildren(); const lines = (t) => t.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    const gone = lines(was).filter((l) => !lines(now).includes(l)), added = lines(now).filter((l) => !lines(was).includes(l));
+    const said = (l) => (which === 'basics' ? sayLine(l) : linesRead(l).used.has(l) ? `I follow: ${l}` : null) ?? `I can not read this line yet: "${l}"`;
+    if (added.length || gone.length) { box.append(el('div', 'dh', 'What changed in what Bigger understands'));
+      for (const l of added) box.append(el('div', `add`, `+ ${said(l)}`)); for (const l of gone) box.append(el('div', 'del', `− no longer: ${said(l)}`)); }
+    const other = which === 'basics' ? $('subj').value : $('basics').value; const full = (t) => (which === 'basics' ? `${t}\n${other}` : `${other}\n${t}`);
+    const probes = [...new Set([...(isSample() ? S.questions.map((x) => x.q) : []), ...asked])].slice(0, 60);
+    if (added.length || gone.length) { const diff = []; for (const q of probes) { const a = withSubject(full(was), () => quickSay(q)), b2 = withSubject(full(now), () => quickSay(q)); if (a !== b2) diff.push([q, a, b2]); }
+      box.append(el('div', 'dh', diff.length ? `Answers that change (${diff.length} of ${probes.length} questions checked)` : `No answer changes (${probes.length} questions checked)`));
+      for (const [q, a, b2] of diff.slice(0, 8)) { const d = el('div', 'chg'); d.append(`"${q}": `, el('i', null, `was "${a}"`), ` → now "${b2}"`); box.append(d); } }
+    const all = el('details'); all.append(el('summary', null, `What Bigger reads in these lines (${lines(now).length})`)); for (const l of lines(now)) all.append(el('div', null, said(l))); box.append(all); }
+  for (const id of ['basics', 'subj']) { $(id).addEventListener('focus', () => { base[id] = $(id).value; }); let tmo = null; $(id).addEventListener('input', () => { clearTimeout(tmo); tmo = setTimeout(() => feedback(id), 350); }); }
   /* runs the question once more to see the engine's signals, then lets the subject word it; null when no rule fired */
   function worded(q) { if (!policies.rules.length) return null; const x = B.engine.execute(q, B.brain, kb.world.W); const a = B.answering.answer(x, policies, q);
     return a.applied?.length ? { said: a.said ?? '', asks: a.asks ?? [], guesses: a.guesses ?? [], applied: [...new Set(a.applied)] } : null; }
   $('basics').value = window.BASICS_SUBJECT ?? ''; $('basics').addEventListener('input', () => { readSubject(); if (kb) { buildSuggester(); renderWords(); } });
   $('basicsreset').onclick = () => { $('basics').value = window.BASICS_SUBJECT ?? ''; readSubject(); if (kb) buildSuggester(); };
   /* teach the basics with your AI: it only writes lines; Bigger reads each one; you accept the ones it can read */
-  const BASICS_AI = 'You write lines for a small reader called Bigger. Reply with lines only, one per line, no numbering, no other text. Use only these shapes:\n<word> means <words>.\nWhen asked <words> X, I hear X.\nWhen asked <word> X, I give my reasons.\nA line that starts with <word>, <word> or <word> is a request.\nWrite at most 6 lines, in simple English.';
+  const BASICS_AI = 'You write lines for a small reader called Bigger. Reply with lines only, one per line, no numbering, no other text. Teach the idea, not examples: one short line per idea. Use only these shapes:\n<word> means <words>.\n<ending like n\'t or \'s> means <words>.\n<words>, <words> and <words> are polite words.\n<word> asks for my reasons.\nWrite at most 4 lines, in simple English.';
   $('basicsform').onsubmit = async (e) => { e.preventDefault(); const want = $('basicsask').value.trim(); const box = $('basicssug'); if (!want) return; const cfg = llmCfg();
-    box.replaceChildren(); if (!cfg) { box.append(el('p', 'help', 'Pick an LLM under "Answer step" (top right) first: the browser model, or your own API key. Or write the line by hand on the left.')); return; }
+    box.replaceChildren(); if (!cfg) { box.append(el('p', 'help', 'Pick a model with the Model chip in an LLM chat window first: the browser model, or your own API key. Or write the line by hand on the left.')); return; }
     $('basicsgo').disabled = true; box.append(el('p', 'help', 'Asking your AI…'));
     try { const r = await window.LLM.complete(cfg, BASICS_AI, `Teach Bigger this: ${want}\n\nLines it already has:\n${$('basics').value}`, 220);
       const lines = r.text.split('\n').map((l) => l.replace(/^[-*\d.)\s]+/, '').trim()).filter((l) => l && !l.startsWith('#')).slice(0, 8); const { used } = linesRead(lines.join('\n'));
@@ -513,7 +590,7 @@
   function buildSuggester() {
     const words = new Set(); for (const w of B.allowedWords(kb.world, B.engineSource)) words.add(w); for (const l of [...B.baseLessons.map((x) => x.line), ...kb.report.filter((x) => x.kept).map((x) => x.line)]) for (const w of l.toLowerCase().match(/[a-z']+/g) ?? []) words.add(w);
     caseOf = new Map(); for (const m of `${$('docs').value} ${JSON.stringify(records() ?? [])}`.matchAll(/\b[A-Z][a-z']+\b/g)) if (!caseOf.has(m[0].toLowerCase())) caseOf.set(m[0].toLowerCase(), m[0]);
-    for (const l of more.used) for (const w of l.toLowerCase().match(/[a-z']+/g) ?? []) words.add(w); // the subject's everyday basics
+    knownWords = new Set(words); for (const l of more.used) for (const w of l.toLowerCase().match(/[a-z']+/g) ?? []) words.add(w); // the subject's everyday basics
     for (const r of records() ?? []) for (const v of Object.values(r)) for (const w of String(v ?? '').toLowerCase().match(/[a-z']+/g) ?? []) words.add(w);
     const lines = [...$('docs').value.split(/\n+/), ...chatLines, ...B.baseLessons.map((l) => l.line)];
     sug = window.Suggest.suggester({ lines, words: [...words] });
@@ -539,7 +616,7 @@
   function renderWords() { if (!kb || !$('wordsd').open) { if (kb) $('wordcount').textContent = `(${worldWords().length + more.means.length}) · click to open`; return; }
     const q = $('wordq').value.trim().toLowerCase(); const groups = new Map();
     for (const x of worldWords()) { const g = FROM(x.from); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x.n); }
-    groups.set('Everyday basics', [...more.means.map(([a, b]) => `${a} = ${b}`), ...more.hear.map((w) => `${w} …`), ...more.reasons.map((w) => `${w} … (reasons)`)]);
+    groups.set('Everyday basics', [...more.means.map(([a, b]) => `${a} = ${b}`), ...more.endings.map(([e, b]) => `…${e} = ${b}`), ...more.hear.map((w) => `${w} … (polite)`), ...more.reasons.map((w) => `${w} … (reasons)`)]);
     const order = [...groups.keys()].sort((a, b) => (a.startsWith('This') ? -1 : b.startsWith('This') ? 1 : a.startsWith('Told') ? -1 : b.startsWith('Told') ? 1 : a.localeCompare(b)));
     const list = $('wordlist'); list.replaceChildren(); let n = 0;
     for (const g of order) { const ws = [...new Set(groups.get(g))].sort().filter((w) => !q || w.includes(q)); n += ws.length; if (!ws.length) continue;
@@ -573,7 +650,7 @@
   $('wordsd').addEventListener('toggle', renderWords); $('wordq').addEventListener('input', renderWords);
   $('mapall').onclick = () => { mapRoots(); for (const nd of $('wordmap').querySelectorAll(':scope > .mn')) openBranch(nd, nd.dataset.w, 4); };
   $('mapnone').onclick = mapRoots;
-  const apply0 = apply; apply = function () { apply0(); buildSuggester(); showDocsSug(); $('wordmap').replaceChildren(); renderWords(); };
+  const apply0 = apply; apply = function () { apply0(); buildSuggester(); showDocsSug(); $('wordmap').replaceChildren(); renderWords(); feedback('basics'); feedback('subj'); };
   pickSample('search');
   if (S.examples) ask(S.examples[0].q); // the page opens on a worked example, without scrolling
 
@@ -586,7 +663,7 @@
     setParagraphs: (text) => { $('docs').value = text; chatLines = []; reset(); return { passages: chunks.length, facts: facts().filter((f) => f.learned).length }; },
     reread: () => { reset(); return { passages: chunks.length, facts: facts().filter((f) => f.learned).length }; },
     facts,
-    ask: async (q) => { const before = last; await ask(q, B.listening.kindOf(q, hearing).kind === 'request' ? 'request' : 'question'); return last === before ? null : last; },
+    ask: async (q) => { const before = last; fast++; try { await ask(q, B.listening.kindOf(q, hearing).kind === 'request' ? 'request' : 'question'); } finally { fast--; } return last === before ? null : last; },
     tell: async (line) => { await (queue = queue.then(() => tell(line))); const t = line.trim().replace(/([^.!])$/, '$1.'); const r = facts().filter((f) => f.from === 'chat' && f.line === t).at(-1); const said = [...([...document.querySelectorAll('.lane[data-lane="dir"] .told')].at(-1)?.children ?? [])].slice(1).map((x) => x.textContent).join(' '); return { ...(r ?? { line: t, learned: false }), bigger: said }; },
     chatFacts: () => [...chatLines],
     deleteChatFact: (line) => { const n = chatLines.length; chatLines = chatLines.filter((c) => c !== line && c !== line.trim().replace(/([^.!])$/, '$1.')); if (chatLines.length === n) return { deleted: false }; relearn(`Deleted "${line}". Bigger re-read the paragraphs without it.`); return { deleted: true }; },

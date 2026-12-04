@@ -277,7 +277,15 @@ body:not(.adv) #p-code { display: none !important; }
 .lane .lh b { font-size: 13px; } .lane .lh span { font-size: 11.5px; color: var(--dim); }
 .lane .lb { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .lane .lf { border-top: 1px solid var(--line); padding: 8px; } .lane .lf form { display: flex; gap: 6px; } .lane .lf input { flex: 1; min-width: 0; }
-.lane .card.reply { max-width: 100%; min-width: 0; }
+.lane .card.reply { align-self: flex-start; max-width: 88%; min-width: 0; background: #2b2b2e; border: 0; border-radius: 16px 16px 16px 4px; padding: 9px 13px; gap: 3px; box-shadow: none; }
+.lane .card.reply .who { font-size: 10.5px; letter-spacing: .06em; opacity: .75; }
+.lane .card.reply .ans { font-size: 14.5px; line-height: 1.45; font-style: normal; }
+.lane .card.reply .live { font-size: 11px; color: var(--dim); gap: 6px; }
+.lane .card.reply .meta { font-size: 11px; opacity: .7; } .lane .card.reply .meta .time { border: 0; padding: 0; background: none; }
+.lane .card.reply details.how summary { font-size: 11.5px; color: var(--dim); }
+.lane .card.reply .ui { border: 0; background: rgba(255,255,255,.04); border-radius: 10px; padding: 6px 8px; margin-top: 4px; }
+.lane .told { align-self: flex-start; max-width: 88%; background: #33293a; border: 0; border-radius: 16px 16px 16px 4px; padding: 9px 13px; }
+.lane .q { border-radius: 16px 16px 4px 16px; }
 .lane .q { max-width: 90%; }
 .lane .empty { color: var(--dim); font-size: 12.5px; margin: auto; text-align: center; max-width: 260px; }
 /* the thinking line: one line while working; click it to open the whole chain */
@@ -296,6 +304,28 @@ body:not(.adv) #p-code { display: none !important; }
 .mn { margin-left: 14px; } .mn > .mr { display: flex; gap: 6px; align-items: baseline; font-family: var(--mono); } .mn .tw { background: none; border: 0; color: var(--text); cursor: pointer; padding: 0; font: inherit; } .mn .tw.has::before { content: '▸ '; color: var(--dim); } .mn.open > .mr .tw.has::before { content: '▾ '; }
 .mn .rel { color: var(--dim); font-size: 11.5px; } .mn .br { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 0; } .mn .hit > .mr .tw { color: var(--bigger); }
 @media (max-width: 1000px) { .words2 { grid-template-columns: 1fr; } }
+.st.sub { padding-left: 14px; opacity: .8; font-size: 11.5px; }
+.lane .lh .mchip { margin-left: auto; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+.lane .lh .mchip.on { border-color: #4fc1ff; color: #4fc1ff; } .lane .lh { flex-wrap: wrap; }
+.lane .lcfg { border-bottom: 1px solid var(--line); background: var(--bg); max-height: 60%; overflow: auto; } .lane .lcfg .popbody { position: static; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; box-shadow: none; border: 0; width: auto; }
+.lcfg select, .lcfg input:not([type=checkbox]), #composer select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; max-width: 100%; box-sizing: border-box; }
+.lcfg label:not(.check) { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); } .lcfg .row { display: flex; gap: 6px; }
+#composer .sugg:empty, #sugq:empty { display: none; }
+.diffbox { font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; } .diffbox:empty { display: none; }
+.diffbox .dh { color: var(--muted); font-weight: 600; margin-top: 4px; } .diffbox .add { color: #4ec9b0; } .diffbox .del { color: #f48771; } .diffbox .chg { color: var(--text); }
+.diffbox .chg i { color: var(--dim); font-style: normal; } .diffbox details summary { cursor: pointer; color: var(--accent); } .diffbox details div { color: var(--muted); padding-left: 10px; }
+.cfgh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .cfgh .help { flex: 1; }
+#composer select#pace { max-width: 170px; }
+#composer form { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+#composer #q { flex: 1; min-height: 76px; resize: vertical; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px 14px; font: 15px/1.45 inherit; font-family: inherit; }
+#composer #q:focus { border-color: var(--accent); outline: none; } #composer form select, #composer form button { align-self: start; height: 40px; }
+@media (max-width: 1000px) { #composer form { grid-template-columns: 1fr 1fr; } #composer #q { grid-column: 1 / -1; } }
+/* replies: a plain answer bubble, extra content in its own bubble, status above and details below as small lines */
+.lane .card.reply { background: none; border: 0; padding: 0; max-width: 92%; gap: 4px; box-shadow: none; }
+.lane .card.reply .ans { align-self: flex-start; background: #2b2b2e; border-radius: 16px 16px 16px 4px; padding: 9px 13px; }
+.lane .card.reply.bg .ans { background: #33293a; }
+.lane .card.reply .ui { align-self: flex-start; max-width: 100%; background: #26262a; border: 0; border-radius: 4px 16px 16px 16px; padding: 7px 10px; margin: 0; }
+.lane .card.reply .who { padding-left: 4px; } .lane .card.reply .live { padding-left: 4px; } .lane .card.reply .meta, .lane .card.reply details.how { padding-left: 4px; }
 #s-more .intro { margin: 0; max-width: 900px; }
 .basics { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; min-height: 260px; } #basics { min-height: 260px; resize: vertical; }
 .aiside { display: flex; flex-direction: column; gap: 8px; } .aiside form { display: flex; gap: 6px; } .aiside input { flex: 1; min-width: 0; }
@@ -311,21 +341,22 @@ body:not(.adv) #p-code { display: none !important; }
   <h1><span class="b">BRAG</span> <span class="vs">Bigger RAG</span></h1>
   <div class="extabs" id="extabs" role="tablist" aria-label="Example" data-testid="examples"></div>
   <label class="check help advt"><input type="checkbox" id="advanced" data-testid="show-code"> Show the code</label>
-  <details class="llm pop" id="llmpop">
-    <summary data-testid="answer-step-toggle">Answer step: <b id="llmsum">No LLM</b></summary>
-    <div class="popbody">
-      <label>Who writes the answer
-      <select id="llmkind" data-testid="answer-with" aria-label="Who writes the answer">
-        <option value="none">No LLM (instant)</option>
+  <div id="llmpop" hidden><span id="llmsum" hidden>No LLM</span>
+    <div class="popbody" id="llmbody" data-testid="llm-settings">
+      <div class="cfgh"><b>LLM settings</b><span class="help">Both LLM windows use the same model and mode, so the comparison is fair.</span><button class="btn sm" id="llmclose" type="button" data-testid="llm-settings-close">Close</button></div>
+      <label>Model
+      <select id="llmkind" data-testid="answer-with" aria-label="Model">
+        <option value="none">No LLM (the LLM windows wait)</option>
         <option value="openai">My API: OpenAI-compatible</option>
         <option value="anthropic">My API: Anthropic</option>
         <option value="webllm">Browser model (WebLLM, experimental)</option>
       </select></label>
-      <label>Mode, the same for both sides
-      <select id="llmmode" data-testid="llm-mode" aria-label="LLM mode">
-        <option value="generate">Generate: answer the question from the side's facts</option>
-        <option value="rephrase">Rephrase: reword the side's own answer, using its facts only</option>
+      <label>What the LLM does
+      <select id="llmmode" data-testid="llm-mode" aria-label="What the LLM does">
+        <option value="generate">LLM writes the answer from facts</option>
+        <option value="rephrase">LLM rewords the answer</option>
       </select></label>
+      <div class="help" id="modehint">The LLM gets the question and the facts its window found, and writes the answer.</div>
       <label>RAG search
       <select id="ragsearch" data-testid="rag-search" aria-label="RAG search">
         <option value="bm25">Keyword search (BM25, instant)</option>
@@ -349,7 +380,7 @@ body:not(.adv) #p-code { display: none !important; }
         <p class="help">The key goes only from your browser to that API. This page has no server.</p>
       </div>
     </div>
-  </details>
+  </div>
   <nav><a href="spec.html">Spec</a> <a href="api/">API</a> <a href="bigger.html">What is Bigger</a> <a href="how-it-works.html">Bigger in RAG</a></nav>
 </header>
 <div class="page" id="app">
@@ -358,13 +389,13 @@ body:not(.adv) #p-code { display: none !important; }
     <div class="shd"><span class="sk">01 / Ask</span><h2>Same question, three chat windows</h2>
       <p>Each window is its own chat. RAG searches for similar sentences; BRAG lets Bigger find facts by logic; an LLM, when you pick one, only words the answer and picks a card. <span class="key"><i class="k-big"></i>Bigger</span> <span class="key"><i class="k-llm"></i>LLM</span> <span class="key"><i class="k-srch"></i>Search</span> <span class="key"><i class="k-code"></i>Code</span></p></div>
     <div class="try" id="tryrow"></div>
+    <div class="score" id="score" data-testid="score"></div>
     <div class="composer" id="composer">
       <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
-      <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact" aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
+      <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><select id="pace" aria-label="Thinking line speed" data-testid="think-pace" title="How fast the thinking line replays Bigger's steps. Display only: the real time is shown when done."><option value="750">Think: reading speed</option><option value="250">Think: fast</option><option value="0">Think: instant</option></select><textarea id="q" rows="3" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact. Enter sends; Shift+Enter is a new line." aria-label="Question"></textarea><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
       <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
       <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
     </div>
-    <div class="score" id="score" data-testid="score"></div>
     <div class="lanes" id="chat" data-testid="chat" aria-live="polite"></div>
   </section>
   <section class="sec" id="s-data">
@@ -404,6 +435,7 @@ body:not(.adv) #p-code { display: none !important; }
         <div id="subjbox" class="fill">
           <textarea id="subj" aria-label="Answering subject: how Bigger words its answers" spellcheck="false" class="code" data-testid="subject-text"></textarea>
           <div class="pf"><label class="help adv-only">When unsure <select id="subjmode" data-testid="subject-mode" aria-label="When unsure"><option value="ask">ask me</option><option value="understand">just understand (keep all readings)</option></select></label><span class="help" id="subjmsg" data-testid="subject-status" aria-live="polite"></span></div>
+          <div class="diffbox" id="subjdiff" data-testid="subject-feedback" aria-live="polite"></div>
         </div>
         <div id="txbox" class="fill" hidden>
           <textarea id="txcode" aria-label="Transform BRAG result JavaScript function" spellcheck="false" class="code" data-testid="transform-code"></textarea>
@@ -419,12 +451,13 @@ body:not(.adv) #p-code { display: none !important; }
         <div class="basics">
           <textarea id="basics" aria-label="Everyday basics subject" spellcheck="false" class="code" data-testid="basics-text"></textarea>
           <div class="aiside">
-            <label class="help" for="basicsask">Teach with your AI (the LLM under "Answer step")</label>
+            <label class="help" for="basicsask">Teach with your AI (the model you picked with the Model chip)</label>
             <form id="basicsform"><input id="basicsask" data-testid="basics-ask" placeholder='e.g. "wont", "gimme", or "how come" asks why'><button class="btn sm" type="submit" id="basicsgo" data-testid="basics-suggest">Suggest lines</button></form>
             <div id="basicssug" class="sugbox" data-testid="basics-suggestions" aria-live="polite"><p class="help">Your AI only writes lines. Bigger reads each one; you accept the ones it can read.</p></div>
           </div>
         </div>
         <div class="pf"><span class="help" id="basicsmsg" data-testid="basics-status" aria-live="polite"></span></div>
+        <div class="diffbox" id="basicsdiff" data-testid="basics-feedback" aria-live="polite"></div>
       </div>
     </section>
     <section class="panel" id="p-words" data-testid="panel-words">
