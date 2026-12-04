@@ -27,6 +27,8 @@
   function relearn(note) { apply(); if (note) { const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'), el('div', null, note)); toBigger(t); } }
   /* a line without a question mark is a fact for Bigger: it reads it, and says back what it learned or why it could not */
   function tell(line) {
+    const parts = more.because ? line.split(/\s*,?\s+because\s+/i).filter(Boolean) : [line];
+    if (parts.length > 1) { const n = el('div', 'told'); n.append(el('div', 'who', 'Bigger'), el('div', null, `I learn "because" lines as two lines: ${parts.map((x) => `"${x}"`).join(' and ')}. I don't keep the reason as a link yet.`)); toBigger(el('div', 'q', line), n); for (const x of parts) tell(x); return; }
     line = line.trim().replace(/([^.!])$/, '$1.'); const qb = el('div', 'q', line); qb.append(el('span', 'mood', ' · told to Bigger'));
     chatLines = [...chatLines.filter((c) => c !== line), line]; apply();
     const r = kb.report.filter((x) => x.from === 'chat' && x.line === line).at(-1); const t = el('div', 'told'); t.append(el('div', 'who', 'Bigger'));
@@ -150,7 +152,8 @@
       if ((m = /^([a-z']+(?: [a-z']+){0,2}) means ([a-z' ]+?)\.?$/i.exec(t)) && !/\bx\b/i.test(m[1])) { out.means.push([m[1].toLowerCase(), m[2].toLowerCase()]); out.used.push(t); }
       else if ((m = /^when asked (?:to )?([a-z' ]+?) x, i hear x\.?$/i.exec(t))) { out.hear.push(m[1].toLowerCase()); out.used.push(t); }
       else if ((m = /^when asked (?:to )?([a-z' ]+?) x, i give my reasons\.?$/i.exec(t))) { out.reasons.push(m[1].toLowerCase()); out.used.push(t); }
-      else if (/^when a word is new to me, i answer without it and say so\.?$/i.test(t)) { out.withoutNew = true; out.used.push(t); } }
+      else if (/^when a word is new to me, i answer without it and say so\.?$/i.test(t)) { out.withoutNew = true; out.used.push(t); }
+      else if (/^when told x because y, i learn x and y\.?$/i.test(t)) { out.because = true; out.used.push(t); } }
     return out; }
   /* one line -> the one question Bigger asks, and whether the visitor wants the reasons. Every step follows a subject line. */
   function hearLine(line, mood) {
@@ -478,7 +481,7 @@
   /* runs the question once more to see the engine's signals, then lets the subject word it; null when no rule fired */
   function worded(q) { if (!policies.rules.length) return null; const x = B.engine.execute(q, B.brain, kb.world.W); const a = B.answering.answer(x, policies, q);
     return a.applied?.length ? { said: a.said ?? '', asks: a.asks ?? [], guesses: a.guesses ?? [], applied: [...new Set(a.applied)] } : null; }
-  $('basics').value = window.BASICS_SUBJECT ?? ''; $('basics').addEventListener('input', () => { readSubject(); if (kb) buildSuggester(); });
+  $('basics').value = window.BASICS_SUBJECT ?? ''; $('basics').addEventListener('input', () => { readSubject(); if (kb) { buildSuggester(); renderWords(); } });
   $('basicsreset').onclick = () => { $('basics').value = window.BASICS_SUBJECT ?? ''; readSubject(); if (kb) buildSuggester(); };
   /* teach the basics with your AI: it only writes lines; Bigger reads each one; you accept the ones it can read */
   const BASICS_AI = 'You write lines for a small reader called Bigger. Reply with lines only, one per line, no numbering, no other text. Use only these shapes:\n<word> means <words>.\nWhen asked <words> X, I hear X.\nWhen asked <word> X, I give my reasons.\nA line that starts with <word>, <word> or <word> is a request.\nWrite at most 6 lines, in simple English.';
@@ -502,7 +505,7 @@
   /* panels: tabs and collapse */
   const tabs2 = (a, b, boxA, boxB, after) => { const go = (second) => { $(a).classList.toggle('on', !second); $(b).classList.toggle('on', second); $(boxA).hidden = second; $(boxB).hidden = !second; after?.(second); }; $(a).onclick = () => go(false); $(b).onclick = () => go(true); return go; };
   const showFacts = tabs2('tabpara', 'tabfacts', 'docs', 'factsbox'); const showTx = tabs2('tabsubj', 'tabtx', 'subjbox', 'txbox', (tx) => { $('txonrow').hidden = !tx; });
-  for (const p of document.querySelectorAll('.panel')) { const b = p.querySelector('.min'); b.onclick = () => { p.classList.toggle('min'); b.textContent = p.classList.contains('min') ? '+' : '–'; b.setAttribute('aria-expanded', String(!p.classList.contains('min'))); }; }
+  for (const p of document.querySelectorAll('.panel')) { const b = p.querySelector('.min'); if (!b) continue; b.onclick = () => { p.classList.toggle('min'); b.textContent = p.classList.contains('min') ? '+' : '–'; b.setAttribute('aria-expanded', String(!p.classList.contains('min'))); }; }
 
   /* phone-style autocomplete (no LLM): next words from the taught lines (sentences, chat, school lessons), half-typed words
      completed from the words Bigger knows plus the table's names and values; words Bigger can't read are named under the box */
@@ -530,7 +533,47 @@
     return show;
   }
   const showDocsSug = wireSuggest($('docs'), $('sugdocs'), $('unkdocs')); const showQSug = wireSuggest($('q'), $('sugq'), $('unkq'));
-  const apply0 = apply; apply = function () { apply0(); buildSuggester(); showDocsSug(); };
+  /* the words Bigger knows, grouped by where each came from, and a map of how they link (opened as needed) */
+  const FROM = (f) => (f === 'paragraphs' ? 'This example (the sentences)' : f === 'chat' ? 'Told in the chat' : /^subject /.test(f ?? '') ? `School lesson: ${f.slice(8)}` : f ? `Base: ${f}` : 'Base lessons');
+  const worldWords = () => [...kb.world.W.w.values()].filter((x) => typeof x.n === 'string' && !x.archived && !x.n.includes('#') && /^[a-z][a-z' -]*$/.test(x.n));
+  function renderWords() { if (!kb || !$('wordsd').open) { if (kb) $('wordcount').textContent = `(${worldWords().length + more.means.length}) · click to open`; return; }
+    const q = $('wordq').value.trim().toLowerCase(); const groups = new Map();
+    for (const x of worldWords()) { const g = FROM(x.from); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x.n); }
+    groups.set('Everyday basics', [...more.means.map(([a, b]) => `${a} = ${b}`), ...more.hear.map((w) => `${w} …`), ...more.reasons.map((w) => `${w} … (reasons)`)]);
+    const order = [...groups.keys()].sort((a, b) => (a.startsWith('This') ? -1 : b.startsWith('This') ? 1 : a.startsWith('Told') ? -1 : b.startsWith('Told') ? 1 : a.localeCompare(b)));
+    const list = $('wordlist'); list.replaceChildren(); let n = 0;
+    for (const g of order) { const ws = [...new Set(groups.get(g))].sort().filter((w) => !q || w.includes(q)); n += ws.length; if (!ws.length) continue;
+      const d = el('details'); d.open = !!q || g.startsWith('This'); d.append(el('summary', null, `${g} (${ws.length})`)); const box = el('div', 'ws');
+      for (const w of ws) { const b = el('button', 'w', w); b.type = 'button'; if (kb.world.W.w.has(w)) { b.title = 'Show in the word map'; b.onclick = () => showInMap(w); } else b.disabled = !b.title; box.append(b); }
+      d.append(box); list.append(d); }
+    $('wordcount').textContent = `(${n}${q ? ` matching "${q}"` : ''})`; if (!$('wordmap').children.length) mapRoots(); }
+  /* one word's links, read from what Bigger holds */
+  function linksOf(w) { const W = kb.world.W, x = W.w.get(w); if (!x) return []; const out = []; const all = worldWords();
+    if (x.kind && x.kind !== 'thing') out.push(['a kind of', x.kind]);
+    for (const y of all) if (y.kind === w) out.push(['kind', y.n]);
+    if (x.at) out.push([`is ${x.at.rel}`, x.at.n]); for (const y of all) if (y.at?.n === w) out.push([`${y.at.rel} it`, y.n]);
+    for (const c of x.can ?? []) out.push(['can', c]); for (const c of x.cannot ?? []) out.push(['can not', c]);
+    for (const h of x.has ?? []) out.push([`has${h.count != null ? ` ${h.count}` : ''}`, h.n]);
+    for (const [a, b] of more.means) if (b.split(' ').includes(w)) out.push(['said as', a]);
+    return out; }
+  function mapNode(w, rel = null) { const node = el('div', 'mn'); const row = el('div', 'mr'); const has = linksOf(w).length > 0;
+    if (rel) row.append(el('span', 'rel', rel)); const t = el('button', `tw${has ? ' has' : ''}`, w); t.type = 'button'; row.append(t);
+    if (has) { const br = el('button', 'br', '⊞'); br.type = 'button'; br.title = 'Open this whole branch'; br.onclick = () => openBranch(node, w, 3); row.append(br); }
+    node.append(row); node.dataset.w = w; t.onclick = () => toggleNode(node, w); return node; }
+  function toggleNode(node, w, force) { const open = force ?? !node.classList.contains('open'); node.classList.toggle('open', open); node.querySelector(':scope > .kids')?.remove();
+    if (open) { const kids = el('div', 'kids'); for (const [rel, v] of linksOf(w)) kids.append(mapNode(v, rel)); node.append(kids); } }
+  function openBranch(node, w, depth, seen = new Set()) { if (depth < 0 || seen.has(w)) return; seen.add(w); toggleNode(node, w, true);
+    for (const k of node.querySelectorAll(':scope > .kids > .mn')) if (linksOf(k.dataset.w).length) openBranch(k, k.dataset.w, depth - 1, seen); }
+  /* the top of the map: the example's own kinds with nothing above them */
+  function mapRoots() { const m = $('wordmap'); m.replaceChildren(); const mine = worldWords().filter((x) => x.from === 'paragraphs' || x.from === 'chat');
+    const tops = [...new Set(mine.map((x) => { let y = x, k = 0; while (y.kind && y.kind !== 'thing' && kb.world.W.w.get(y.kind) && k++ < 20) y = kb.world.W.w.get(y.kind); return y.n; }))].filter((w) => !kb.world.W.w.get(w)?.at).sort();
+    for (const w of tops) m.append(mapNode(w)); if (!tops.length) m.append(el('p', 'help', 'No words from this example yet.')); }
+  function showInMap(w) { const m = $('wordmap'); m.replaceChildren(); const node = mapNode(w); node.classList.add('hit'); m.append(node); toggleNode(node, w, true);
+    const back = el('button', 'btn sm', 'Back to the top words'); back.onclick = mapRoots; m.prepend(back); }
+  $('wordsd').addEventListener('toggle', renderWords); $('wordq').addEventListener('input', renderWords);
+  $('mapall').onclick = () => { mapRoots(); for (const nd of $('wordmap').querySelectorAll(':scope > .mn')) openBranch(nd, nd.dataset.w, 4); };
+  $('mapnone').onclick = mapRoots;
+  const apply0 = apply; apply = function () { apply0(); buildSuggester(); showDocsSug(); $('wordmap').replaceChildren(); renderWords(); };
   pickSample('search');
   if (S.examples) ask(S.examples[0].q); // the page opens on a worked example, without scrolling
 

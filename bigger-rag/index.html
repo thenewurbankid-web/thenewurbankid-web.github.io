@@ -287,6 +287,15 @@ body:not(.adv) #p-code { display: none !important; }
 .st .who2 { font: 10px var(--mono); text-transform: uppercase; letter-spacing: .05em; padding: 0 5px; border-radius: 4px; border: 1px solid currentColor; flex: none; align-self: flex-start; margin-top: 2px; }
 .who2.bigger { color: var(--bigger); } .who2.llm { color: #4fc1ff; } .who2.search { color: #a0a0a0; } .who2.code { color: #4ec9b0; }
 .live .verb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .live { min-width: 0; }
+#p-words summary { cursor: pointer; list-style: none; } #p-words summary::before { content: '▸ '; color: var(--dim); } #p-words details[open] summary::before { content: '▾ '; }
+.words2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; padding: 10px; } .wl, .wm { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#wordlist, #wordmap { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); font-size: 12.5px; }
+#wordlist details { margin: 2px 0 6px; } #wordlist summary { cursor: pointer; color: var(--muted); } #wordlist .ws { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#wordlist .w { font: 12px var(--mono); padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--text); cursor: pointer; } #wordlist .w:hover { border-color: var(--bigger); }
+.wmh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .wmh .sp { flex: 1; }
+.mn { margin-left: 14px; } .mn > .mr { display: flex; gap: 6px; align-items: baseline; font-family: var(--mono); } .mn .tw { background: none; border: 0; color: var(--text); cursor: pointer; padding: 0; font: inherit; } .mn .tw.has::before { content: '▸ '; color: var(--dim); } .mn.open > .mr .tw.has::before { content: '▾ '; }
+.mn .rel { color: var(--dim); font-size: 11.5px; } .mn .br { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 0; } .mn .hit > .mr .tw { color: var(--bigger); }
+@media (max-width: 1000px) { .words2 { grid-template-columns: 1fr; } }
 #s-more .intro { margin: 0; max-width: 900px; }
 .basics { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; min-height: 260px; } #basics { min-height: 260px; resize: vertical; }
 .aiside { display: flex; flex-direction: column; gap: 8px; } .aiside form { display: flex; gap: 6px; } .aiside input { flex: 1; min-width: 0; }
@@ -417,6 +426,14 @@ body:not(.adv) #p-code { display: none !important; }
         </div>
         <div class="pf"><span class="help" id="basicsmsg" data-testid="basics-status" aria-live="polite"></span></div>
       </div>
+    </section>
+    <section class="panel" id="p-words" data-testid="panel-words">
+      <details id="wordsd"><summary class="ph"><h2>Words Bigger knows <small id="wordcount" data-testid="word-count"></small></h2></summary>
+        <div class="words2">
+          <div class="wl"><input id="wordq" data-testid="word-search" placeholder="Search a word" aria-label="Search the words Bigger knows"><div id="wordlist" data-testid="word-list"></div></div>
+          <div class="wm"><div class="wmh"><b>Word map</b><span class="help">Click a word to open its links. ⊞ opens a whole branch.</span><span class="sp"></span><button class="btn sm" id="mapall" data-testid="map-expand-all">Expand all</button><button class="btn sm" id="mapnone" data-testid="map-collapse-all">Collapse all</button></div><div id="wordmap" data-testid="word-map"></div></div>
+        </div>
+      </details>
     </section>
     <section class="panel" id="p-code" data-testid="panel-to-english">
       <div class="ph"><h2><span class="num">2</span>Table → sentences <small>JS</small></h2><button class="btn ghost sm adv-only" id="tostart" data-testid="to-english-starter">Starter</button><button class="btn ghost sm adv-only" id="towrite" data-testid="to-english-write-llm">Write with LLM</button><button class="btn sm" id="torun" data-testid="to-english-run">Run →</button><button class="min" aria-label="Collapse code" data-testid="collapse-to-english">–</button></div>

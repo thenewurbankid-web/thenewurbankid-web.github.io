@@ -36,6 +36,7 @@ When asked to tell me X, I hear X.
 When asked to explain X, I give my reasons.
 When asked why X, I give my reasons.
 When a word is new to me, I answer without it and say so.
+When told X because Y, I learn X and Y.
 A line that starts with explain, why, tell or please is a request.`;
 
   /* ---- small helpers for the answer keys ---- */
