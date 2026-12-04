@@ -64,7 +64,7 @@ main { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
 .card .who { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
 .card.bg .who .name { color: var(--bigger); }
 .badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; text-transform: none; letter-spacing: 0; font-weight: 500; }
-.badge.right { color: var(--good); } .badge.wrong { color: var(--bad); } .badge.missed { color: var(--warn); } .badge.info { color: var(--muted); } .badge.clear { color: var(--bigger); }
+.badge.right { color: var(--good); } .badge.wrong { color: var(--bad); } .badge.asks, .badge.missed { color: var(--warn); } .badge.info { color: var(--muted); } .badge.clear { color: var(--bigger); }
 .ans { font-size: 15.5px; color: var(--text); }
 .ans.none { color: var(--muted); font-style: italic; }
 .meta { font-size: 12px; color: var(--dim); display: flex; gap: 12px; flex-wrap: wrap; }
@@ -246,6 +246,8 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
 .flow .f2 .fn:first-child { border-color: var(--accent); } .flow .f2 .fn:last-child { border-color: var(--bigger); }
 .intro .lead { margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
 .how3 { margin: 0 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); } .how3 b { color: var(--text); }
+#qmode { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; font: inherit; }
+.q .mood { font-size: 11px; opacity: .75; }
 .extabs { display: flex; gap: 4px; } .extabs button { background: var(--panel2); border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; }
 .extabs button.on { color: var(--text); border-color: var(--accent); }
 </style>
@@ -267,8 +269,8 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
       </select></label>
       <label>Mode, the same for both sides
       <select id="llmmode" data-testid="llm-mode" aria-label="LLM mode">
-        <option value="rephrase">Rephrase: reword the side's own answer, using its facts only</option>
         <option value="generate">Generate: answer the question from the side's facts</option>
+        <option value="rephrase">Rephrase: reword the side's own answer, using its facts only</option>
       </select></label>
       <label>RAG search
       <select id="ragsearch" data-testid="rag-search" aria-label="RAG search">
@@ -325,8 +327,8 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
         <textarea id="docs" aria-label="Sentences" data-testid="paragraphs" spellcheck="false"></textarea>
         <div class="unk" id="unkdocs" data-testid="unknown-words-paragraphs" aria-live="polite"></div>
         <div id="factsbox" hidden>
-          <p class="help">Read-only. RAG searches the paragraphs as they are; Bigger reads them line by line, in order (first said wins; a later clash is flagged). A fact told in the chat replaces a clashing one and can be deleted. <span id="factcount" data-testid="facts-count"></span></p>
-          <div class="legend"><span>✓ learned</span><span class="c">⚠ clash, not learned</span><span class="n">✗ could not read</span><span class="d">· already knew</span></div>
+          <p class="help">Read-only. RAG searches the paragraphs as they are; Bigger reads them line by line; two lines that clash are both held and flagged, and Bigger asks which is right. A fact told in the chat replaces a clashing one and can be deleted. <span id="factcount" data-testid="facts-count"></span></p>
+          <div class="legend"><span>✓ learned</span><span class="c">⚠ clash: both held, Bigger asks</span><span class="n">✗ could not read</span><span class="d">· already knew</span></div>
           <ul class="facts" id="reportlist" data-testid="facts-list"></ul>
         </div>
       </div>
@@ -352,7 +354,7 @@ body:not(.adv) .work { grid-template-columns: 1fr; grid-template-rows: minmax(0,
     <div class="chat" id="chat" data-testid="chat" aria-live="polite"></div>
     <div class="composer">
       <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
-      <form id="ask"><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask (end with ?) or tell Bigger a fact" aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
+      <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><input id="q" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact" aria-label="Question"><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
       <div class="unk" id="unkq" data-testid="unknown-words-chat" aria-live="polite"></div>
       <select id="samplepick" aria-label="Example" data-testid="sample-pick" hidden></select>
     </div>

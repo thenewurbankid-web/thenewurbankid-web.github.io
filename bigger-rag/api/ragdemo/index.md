@@ -81,7 +81,7 @@ The reader used when no LLM is chosen: the sentence, among the passages found, t
 
 <MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L98" sourceLabel="rag.js:98" />
 
-Bigger reads the paragraphs line by line, in order, then the chat lines, into its facts. First said wins for paragraphs: a later line that would change a held fact is not learned and is flagged. A chat line wins over what it clashes with, and the paragraph lines behind the old fact are set aside.
+Bigger reads the paragraphs line by line, in order, then the chat lines, into its facts. A paragraph line that clashes with a held fact is held too and flagged; the engine notices the clash (step 23). A chat line wins over what it clashes with, and the paragraph lines behind the old fact are set aside.
 
 **Parameters**
 
@@ -94,7 +94,7 @@ Bigger reads the paragraphs line by line, in order, then the chat lines, into it
 
 <MemberHeading id="clashof" depth="3" name="clashOf" sig="clashOf(k0: Array.<string>, now: Array.<string>): Array.<Clash>" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L128" sourceLabel="rag.js:128" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L131" sourceLabel="rag.js:131" />
 
 Whether reading a line changed a held fact. A clash is: a fact dropped, the same fact with another number, or can / can not flipped. Not a clash: a closer kind ("thing" to "person"), or a change explained by an action Bigger read ("gets 2 eggs").
 
@@ -109,7 +109,7 @@ Whether reading a line changed a held fact. A clash is: a fact dropped, the same
 
 <MemberHeading id="check" depth="3" name="check" sig="check(kb: Knowledge, chunk: Passage): Object" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L155" sourceLabel="rag.js:155" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L158" sourceLabel="rag.js:158" />
 
 Reads one passage on top of the facts and reports whether any of it clashes.
 
@@ -132,7 +132,7 @@ Reads one passage on top of the facts and reports whether any of it clashes.
 ): Array.<{term: string, why: string}>"
 />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L168" sourceLabel="rag.js:168" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L171" sourceLabel="rag.js:171" />
 
 Bigger's groups widen a question: for each word, the kind it belongs to and the things of that kind.
 
@@ -147,7 +147,7 @@ Bigger's groups widen a question: for each word, the kind it belongs to and the 
 
 <MemberHeading id="plainrag" depth="3" name="plainRag" sig="plainRag(ix: Index, question: string): Object" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L186" sourceLabel="rag.js:186" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L189" sourceLabel="rag.js:189" />
 
 Column 1, plain RAG: BM25 search, then the reader.
 
@@ -162,7 +162,7 @@ Column 1, plain RAG: BM25 search, then the reader.
 
 <MemberHeading id="biggerrag" depth="3" name="biggerRag" sig="biggerRag(ix: Index, kb: Knowledge, question: string): Object" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L201" sourceLabel="rag.js:201" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L204" sourceLabel="rag.js:204" />
 
 Column 2, RAG + Bigger: Bigger answers if its facts hold the answer (CLEAR); otherwise it widens the query, the search runs, clashing passages are dropped, and words Bigger could not place must appear in what is kept, or the answer is "I don't know".
 
@@ -178,7 +178,7 @@ Column 2, RAG + Bigger: Bigger answers if its facts hold the answer (CLEAR); oth
 
 <MemberHeading id="sourceof" depth="3" name="sourceOf" sig="sourceOf(kb: Knowledge, f: Object): Object" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L230" sourceLabel="rag.js:230" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L233" sourceLabel="rag.js:233" />
 
 Where a retrieved fact came from: a paragraph (with its number), the chat, Bigger's school lessons, or worked out (with its because).
 
@@ -202,7 +202,7 @@ Where a retrieved fact came from: a paragraph (with its number), the chat, Bigge
 ): Object"
 />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L245" sourceLabel="rag.js:245" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/rag-js/#L248" sourceLabel="rag.js:248" />
 
 Column 3, BRAG: Bigger is the retriever. It retrieves from what it holds (told facts and what follows from them), ranked by the question's words and its groups, each with its source. It composes the answer when it can (no LLM); otherwise those fact lines are the augmentation the answer step reads.
 

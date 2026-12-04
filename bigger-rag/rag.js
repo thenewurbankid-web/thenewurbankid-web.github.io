@@ -83,12 +83,12 @@
   }
 
   /* ---------- Bigger ---------- */
-  /* Bigger reads the paragraphs line by line, in order, into its facts (first said wins: a later line that would change a fact
-     is not learned, it is flagged). Then it reads what the user said in the chat: the user's word wins, so a chat line that
+  /* Bigger reads the paragraphs line by line, in order, into its facts (every line is read; a line that clashes with a held fact
+     is held too and flagged, so the engine notices the clash, step 23). Then it reads what the user said in the chat: the user's word wins, so a chat line that
      clashes replaces the paragraph lines behind the old fact. The facts list is read-only: it only changes through these two. */
   /**
    * Bigger reads the paragraphs line by line, in order, then the chat lines, into its facts.
-   * First said wins for paragraphs: a later line that would change a held fact is not learned and is flagged.
+   * A paragraph line that clashes with a held fact is held too and flagged; the engine notices the clash (step 23).
    * A chat line wins over what it clashes with, and the paragraph lines behind the old fact are set aside.
    * @memberof RagDemo
    * @param {string} paraText the paragraphs (a blank line starts a new passage)
@@ -108,7 +108,10 @@
       if (from === 'chat' && added.length && clash) { /* the user's correction wins: take out the lines that said the old fact */
         for (const c of clash) for (const old of report) if (old.kept && old.saysBack.includes(c.was)) { old.kept = false; old.replacedBy = line; const i = pack.findIndex((e) => e.line === old.line); if (i >= 0) pack.splice(i, 1); r.replaced.push(c); }
         r.clash = null; }
-      r.kept = added.length > 0 && !r.clash; r.already = !added.length && !unknown.length;
+      r.already = !added.length && !unknown.length && !r.clash;
+      /* engine step 23: a clashing line is read too, so the engine holds both and NOTICES the clash; what to say then is
+         the BRAG subject's ("When two lines clash, I ask which is right."). Order no longer decides the answer. */
+      r.kept = added.length > 0 || !!r.clash; if (r.clash) r.bothHeld = true;
       if (r.kept) pack.push(entry(line, from)); report.push(r);
     }
     const world = b.buildWorld(b.engine, b.brain, b.baseLessons, pack);

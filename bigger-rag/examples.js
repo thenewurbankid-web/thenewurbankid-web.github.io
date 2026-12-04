@@ -9,7 +9,16 @@ When I was not told, I say no.
 When nobody told me what someone is, I ask.
 When two lines clash, I ask which is right.
 When a name does not fit, I ask if it is another one.
-Someone I was told about is not real.`;
+Someone I was told about is not real.
+# How Bigger listens: which lines are questions, requests, or something to learn.
+A line that ends with a question mark is a question.
+A line that starts with what, who, where, which, how, is, are, can, does, do, did or has is a question.
+A line that starts with show, find, list or name is a request.
+Any other line is something to learn.
+When asked to find X, I ask: Where is X?
+When asked to show X, I ask: What is X?
+When asked to list X, I name every X.
+When asked to name X, I name every X.`;
 
   /* ---- small helpers for the answer keys ---- */
   const yes = (q, b) => (b ? { q, right: ['yes'], wrong: ['no', 'not'] } : { q, right: ['no', 'not'], wrong: ['yes'] });

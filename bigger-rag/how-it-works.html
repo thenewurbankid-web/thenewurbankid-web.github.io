@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How Bigger works inside RAG</title>
-<meta name="description" content="High-level design of RAG + Bigger: where Bigger sits in a RAG pipeline, what each part does, what is trusted, and the trade-offs.">
+<meta name="description" content="High-level design of BRAG: RAG and Bigger compared on the same sentences, three replies per question, cards filled from the table by ID, what is trusted, and the trade-offs.">
 <style>
 :root { --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --line: #3c3c3c; --text: #d4d4d4; --muted: #a0a0a0; --dim: #808080; --accent: #3794ff; --good: #4ec9b0; --warn: #d7ba7d; --bad: #f48771; --bigger: #c586c0; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 * { box-sizing: border-box; }
@@ -44,56 +44,54 @@ ol.steps b { font-weight: 600; }
 <body>
 <header><h1>How <span class="b">Bigger</span> works inside RAG</h1><a href="bigger.html">What is Bigger</a>&nbsp;&nbsp;<a href="./">The demo</a></header>
 <main>
-<p class="lead"><b>Bigger doesn't replace RAG. It sits in front of it.</b> RAG is good at finding text. It isn't good at knowing which text is true, and it sends every question to an LLM. Bigger is a small engine that only knows what it has read in plain English. It answers exactly when it knows, makes the search better when it doesn't, and keeps clashing text away from the LLM.</p>
+<p class="lead"><b>The demo puts RAG and BRAG side by side on the same sentences.</b> RAG searches for sentences that look like the question. BRAG has Bigger read the sentences line by line into facts, and then find the facts for a question by logic. Bigger is a small engine that only knows what it is taught in plain English. Neither side writes values: each one picks a card and row IDs, and code reads the values from the table.</p>
 
 <h2>The sequence</h2>
 <figure>
-<svg viewBox="0 0 860 556" width="100%" role="img" aria-label="Sequence diagram: the user asks Bigger; Bigger looks up its facts; if it knows it answers with no LLM; otherwise it widens the query, the retriever returns passages, Bigger drops passages that clash with its facts, and the LLM answers from the kept passages; if a word is not mentioned anywhere, Bigger says it does not know.">
+<svg viewBox="0 0 860 556" width="100%" role="img" aria-label="Sequence diagram: the user asks a question. Three replies run in parallel. RAG searches the sentences and an LLM picks a card, row IDs and fields. BRAG plus LLM gives the LLM the facts Bigger found by logic, and the LLM picks. BRAG direct picks by code from Bigger's reasoning chain, with no LLM. Cards.fill reads the values from the table by row ID and shows the three replies.">
 <defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a0a0a0"/></marker></defs>
 <rect x="8" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3c3c3c"/><text x="70" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">User</text>
 <line x1="70" y1="44" x2="70" y2="546" stroke="#3c3c3c" stroke-dasharray="4 4"/>
-<rect x="148" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#c586c0"/><text x="210" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">Bigger</text>
+<rect x="148" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3c3c3c"/><text x="210" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">RAG search</text>
 <line x1="210" y1="44" x2="210" y2="546" stroke="#3c3c3c" stroke-dasharray="4 4"/>
-<rect x="298" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#c586c0"/><text x="360" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">Facts / understanding</text>
+<rect x="298" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#c586c0"/><text x="360" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">Bigger</text>
 <line x1="360" y1="44" x2="360" y2="546" stroke="#3c3c3c" stroke-dasharray="4 4"/>
-<rect x="448" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3c3c3c"/><text x="510" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">Retriever (search)</text>
+<rect x="448" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3794ff"/><text x="510" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">LLM (optional)</text>
 <line x1="510" y1="44" x2="510" y2="546" stroke="#3c3c3c" stroke-dasharray="4 4"/>
-<rect x="588" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3794ff"/><text x="650" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">LLM</text>
+<rect x="588" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3c3c3c"/><text x="650" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">Cards.fill (code)</text>
 <line x1="650" y1="44" x2="650" y2="546" stroke="#3c3c3c" stroke-dasharray="4 4"/>
-<rect x="718" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3c3c3c"/><text x="780" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">Answer</text>
+<rect x="718" y="10" width="124" height="34" rx="6" fill="#2d2d30" stroke="#3c3c3c"/><text x="780" y="32" fill="#d4d4d4" font-size="12.5" text-anchor="middle">Table</text>
 <line x1="780" y1="44" x2="780" y2="546" stroke="#3c3c3c" stroke-dasharray="4 4"/>
 <line x1="70" y1="70" x2="204" y2="70" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
 <text x="140.0" y="64" fill="#d4d4d4" font-size="11.5" text-anchor="middle">question</text>
-<line x1="210" y1="104" x2="354" y2="104" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
-<text x="285.0" y="98" fill="#d4d4d4" font-size="11.5" text-anchor="middle">look up words + groups</text>
-<line x1="360" y1="138" x2="216" y2="138" stroke="#808080" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#sa)"/>
-<text x="285.0" y="132" fill="#808080" font-size="11.5" text-anchor="middle">facts, with "because"</text>
-<rect x="10" y="158" width="840" height="20" fill="#252526"/><text x="18" y="172" fill="#d7ba7d" font-size="12" font-weight="600">A. Bigger knows</text>
-<line x1="210" y1="206" x2="774" y2="206" stroke="#4ec9b0" stroke-width="1.5" marker-end="url(#sa)"/>
-<text x="495.0" y="200" fill="#4ec9b0" font-size="11.5" text-anchor="middle">composed answer + because (0 LLM tokens)</text>
-<rect x="10" y="226" width="840" height="20" fill="#252526"/><text x="18" y="240" fill="#d7ba7d" font-size="12" font-weight="600">B. Bigger does not know yet</text>
-<line x1="210" y1="274" x2="504" y2="274" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
-<text x="360.0" y="268" fill="#d4d4d4" font-size="11.5" text-anchor="middle">widened query</text>
-<line x1="510" y1="308" x2="216" y2="308" stroke="#808080" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#sa)"/>
-<text x="360.0" y="302" fill="#808080" font-size="11.5" text-anchor="middle">passages</text>
-<line x1="210" y1="342" x2="354" y2="342" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
-<text x="285.0" y="336" fill="#d4d4d4" font-size="11.5" text-anchor="middle">read each passage on top of the facts</text>
-<line x1="360" y1="376" x2="216" y2="376" stroke="#808080" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#sa)"/>
-<text x="285.0" y="370" fill="#808080" font-size="11.5" text-anchor="middle">clashes found → drop those passages</text>
-<line x1="210" y1="410" x2="644" y2="410" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
-<text x="430.0" y="404" fill="#d4d4d4" font-size="11.5" text-anchor="middle">kept passages (or retrieved facts) + question</text>
+<line x1="70" y1="104" x2="354" y2="104" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
+<text x="285.0" y="98" fill="#d4d4d4" font-size="11.5" text-anchor="middle">the same question</text>
+<rect x="10" y="158" width="840" height="20" fill="#252526"/><text x="18" y="172" fill="#d7ba7d" font-size="12" font-weight="600">A. RAG (+ LLM when one is chosen)</text>
+<line x1="210" y1="206" x2="504" y2="206" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
+<text x="360.0" y="200" fill="#d4d4d4" font-size="11.5" text-anchor="middle">top passages + question</text>
+<line x1="510" y1="240" x2="644" y2="240" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
+<text x="580.0" y="234" fill="#d4d4d4" font-size="11.5" text-anchor="middle">pick: card, IDs, fields</text>
+<rect x="10" y="260" width="840" height="20" fill="#252526"/><text x="18" y="274" fill="#d7ba7d" font-size="12" font-weight="600">B. BRAG + LLM (only when an LLM is chosen)</text>
+<line x1="360" y1="308" x2="504" y2="308" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
+<text x="435.0" y="302" fill="#d4d4d4" font-size="11.5" text-anchor="middle">facts found by logic</text>
+<line x1="510" y1="342" x2="644" y2="342" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
+<text x="580.0" y="336" fill="#d4d4d4" font-size="11.5" text-anchor="middle">pick: card, IDs, fields</text>
+<rect x="10" y="362" width="840" height="20" fill="#252526"/><text x="18" y="376" fill="#d7ba7d" font-size="12" font-weight="600">C. BRAG direct (no LLM)</text>
+<line x1="360" y1="410" x2="644" y2="410" stroke="#4ec9b0" stroke-width="1.5" marker-end="url(#sa)"/>
+<text x="505.0" y="404" fill="#4ec9b0" font-size="11.5" text-anchor="middle">pick by code from the reasoning chain (0 tokens)</text>
 <line x1="650" y1="444" x2="774" y2="444" stroke="#a0a0a0" stroke-width="1.5" marker-end="url(#sa)"/>
-<text x="715.0" y="438" fill="#d4d4d4" font-size="11.5" text-anchor="middle">answer from what it was given</text>
-<rect x="10" y="464" width="840" height="20" fill="#252526"/><text x="18" y="478" fill="#d7ba7d" font-size="12" font-weight="600">C. A word nothing mentions</text>
-<line x1="210" y1="512" x2="774" y2="512" stroke="#4ec9b0" stroke-width="1.5" marker-end="url(#sa)"/>
-<text x="495.0" y="506" fill="#4ec9b0" font-size="11.5" text-anchor="middle">"I don&#39;t know"</text>
+<text x="715.0" y="438" fill="#d4d4d4" font-size="11.5" text-anchor="middle">read by row ID</text>
+<line x1="780" y1="478" x2="656" y2="478" stroke="#808080" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<text x="715.0" y="472" fill="#808080" font-size="11.5" text-anchor="middle">values, or an error</text>
+<line x1="650" y1="512" x2="76" y2="512" stroke="#808080" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#sa)"/>
+<text x="360.0" y="506" fill="#808080" font-size="11.5" text-anchor="middle">three replies, each with its card, scored right / wrong / missed</text>
 </svg>
-<figcaption>One question, three outcomes. Dashed arrows are replies. Only the LLM step costs tokens, and in case A it never runs. BRAG in the demo skips the search and gives the LLM Bigger's retrieved facts instead of passages.</figcaption>
+<figcaption>One question, three replies in parallel. Dashed arrows are replies. Only the LLM steps cost tokens, and they run only when an LLM is chosen. With no LLM, the RAG side uses a sentence picker instead.</figcaption>
 </figure>
 
 <h2>The flow of one question</h2>
 <figure>
-<svg viewBox="0 0 860 470" width="100%" role="img" aria-label="Flow: question goes to Bigger. If Bigger knows, it answers with no LLM. If not, Bigger widens the query, search finds passages, Bigger drops clashing passages, unknown words are checked, then the LLM writes the answer from the kept passages, or Bigger says it doesn't know.">
+<svg viewBox="0 0 860 470" width="100%" role="img" aria-label="Flow: a table is turned into sentences by the To English code. RAG searches the sentences and an answer step picks. Bigger reads the sentences into facts and finds facts by logic; an LLM picks from them, and BRAG direct picks by code, worded by the BRAG subject. Cards.fill reads the values from the table by row ID.">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#808080"/></marker>
   </defs>
@@ -102,85 +100,88 @@ ol.steps b { font-weight: 600; }
     .bg rect { stroke: #c586c0; } .end rect { fill: #1e1e1e; } .ok rect { stroke: #4ec9b0; } .llm rect { stroke: #3794ff; }
     .e { stroke: #808080; stroke-width: 1.5; fill: none; marker-end: url(#a); } .lbl { fill: #a0a0a0; font-size: 11.5px; }
   </style>
-  <!-- row 1 -->
-  <g class="n"><rect x="20" y="30" width="140" height="52"/><text x="90" y="52">Question</text><text class="s" x="90" y="70">from the chat</text></g>
-  <g class="n bg"><rect x="210" y="30" width="170" height="52"/><text x="295" y="52">1. Bigger asks its facts</text><text class="s" x="295" y="70">no LLM, about 1 ms</text></g>
-  <g class="n ok end"><rect x="660" y="30" width="180" height="52"/><text x="750" y="52">Answer</text><text class="s" x="750" y="70">with its because-chain</text></g>
+  <!-- row 1: table to sentences -->
+  <g class="n"><rect x="20" y="30" width="140" height="52"/><text x="90" y="52">Table</text><text class="s" x="90" y="70">one example</text></g>
+  <g class="n"><rect x="210" y="30" width="170" height="52"/><text x="295" y="52">1. To English</text><text class="s" x="295" y="70">your JS, sandboxed</text></g>
+  <g class="n"><rect x="440" y="30" width="170" height="52"/><text x="525" y="52">Sentences</text><text class="s" x="525" y="70">the same for both sides</text></g>
   <path class="e" d="M160,56 H205"/>
-  <path class="e" d="M380,56 H655"/><text class="lbl" x="420" y="48">knows it (clear)</text><text class="lbl" x="420" y="74">0 LLM tokens</text>
-  <!-- down -->
-  <path class="e" d="M295,82 V125"/><text class="lbl" x="303" y="110">doesn't know yet</text>
-  <!-- row 2 -->
-  <g class="n bg"><rect x="210" y="130" width="170" height="52"/><text x="295" y="152">2. Widen the query</text><text class="s" x="295" y="170">with Bigger's groups</text></g>
-  <g class="n"><rect x="440" y="130" width="170" height="52"/><text x="525" y="152">3. Search</text><text class="s" x="525" y="170">BM25 over the paragraphs</text></g>
-  <path class="e" d="M380,156 H435"/>
-  <path class="e" d="M525,182 V225"/>
-  <!-- row 3 -->
-  <g class="n bg"><rect x="440" y="230" width="170" height="52"/><text x="525" y="252">4. Clash check</text><text class="s" x="525" y="270">drop passages that clash</text></g>
-  <g class="n bg"><rect x="210" y="230" width="170" height="52"/><text x="295" y="252">5. Unknown words?</text><text class="s" x="295" y="270">must appear in kept text</text></g>
-  <path class="e" d="M440,256 H385"/>
-  <!-- row 4 -->
-  <path class="e" d="M295,282 V325"/><text class="lbl" x="303" y="310">all covered</text>
-  <g class="n llm"><rect x="210" y="330" width="170" height="52"/><text x="295" y="352">6. LLM writes the answer</text><text class="s" x="295" y="370">from kept passages only</text></g>
-  <path class="e" d="M380,356 H655"/>
-  <g class="n ok end"><rect x="660" y="330" width="180" height="52"/><text x="750" y="352">Answer</text><text class="s" x="750" y="370">and the passages it used</text></g>
-  <path class="e" d="M210,256 H90 V405 H655"/><text class="lbl" x="98" y="396">a word nothing kept mentions</text>
-  <g class="n end"><rect x="660" y="390" width="180" height="40"/><text x="750" y="415">"I don't know"</text></g>
-  <!-- left: the facts -->
-  <g class="n bg"><rect x="20" y="130" width="140" height="70"/><text x="90" y="155">Bigger's facts</text><text class="s" x="90" y="173">read from paragraphs</text><text class="s" x="90" y="189">and the chat</text></g>
-  <path class="e" d="M160,150 C185,120 190,90 208,70" stroke-dasharray="4 3"/>
-  <path class="e" d="M160,175 C190,200 400,215 438,250" stroke-dasharray="4 3"/>
+  <path class="e" d="M380,56 H435"/>
+  <!-- row 2: RAG -->
+  <path class="e" d="M525,82 V125"/>
+  <g class="n"><rect x="440" y="130" width="170" height="52"/><text x="525" y="152">2. RAG search</text><text class="s" x="525" y="170">BM25 or embeddings</text></g>
+  <g class="n llm"><rect x="660" y="130" width="180" height="52"/><text x="750" y="152">LLM picks (RAG)</text><text class="s" x="750" y="170">or the sentence picker</text></g>
+  <path class="e" d="M610,156 H655"/>
+  <!-- row 3: BRAG -->
+  <path class="e" d="M440,74 H420 V205 H295 V225"/><text class="lbl" x="303" y="200">read line by line</text>
+  <g class="n bg"><rect x="210" y="230" width="170" height="52"/><text x="295" y="252">3. Bigger reads</text><text class="s" x="295" y="270">into facts, clashes noticed</text></g>
+  <g class="n bg"><rect x="440" y="230" width="170" height="52"/><text x="525" y="252">4. Facts by logic</text><text class="s" x="525" y="270">each with its source</text></g>
+  <g class="n llm"><rect x="660" y="230" width="180" height="52"/><text x="750" y="252">LLM picks (BRAG)</text><text class="s" x="750" y="270">only when an LLM is chosen</text></g>
+  <path class="e" d="M380,256 H435"/>
+  <path class="e" d="M610,256 H655"/>
+  <!-- row 4: BRAG direct -->
+  <path class="e" d="M525,282 V325"/>
+  <g class="n"><rect x="210" y="330" width="170" height="52"/><text x="295" y="352">BRAG subject</text><text class="s" x="295" y="370">plain lines, editable</text></g>
+  <g class="n bg"><rect x="440" y="330" width="170" height="52"/><text x="525" y="352">5. BRAG direct</text><text class="s" x="525" y="370">pick by code, 0 tokens</text></g>
+  <path class="e" d="M380,356 H435"/><text class="lbl" x="388" y="348">words it</text>
+  <!-- row 5: cards -->
+  <g class="n ok end"><rect x="660" y="400" width="180" height="52"/><text x="750" y="422">6. Cards.fill</text><text class="s" x="750" y="440">values from the table by ID</text></g>
+  <path class="e" d="M840,156 H855 V426 H845"/>
+  <path class="e" d="M840,256 H855"/>
+  <path class="e" d="M525,382 V412 H655"/>
+  <path class="e" d="M90,82 V440 H655" stroke-dasharray="4 3"/><text class="lbl" x="98" y="432">values, read by row ID</text>
 </svg>
-<figcaption>Purple boxes are Bigger. The blue box is the only step that costs LLM tokens. Dashed lines show where Bigger's facts are used.</figcaption>
+<figcaption>Purple boxes are Bigger. The blue boxes are the only steps that cost LLM tokens, and they run only when an LLM is chosen. The dashed line shows that values come from the table, never from an answerer.</figcaption>
 </figure>
 
 <ol class="steps">
-  <li><b>Bigger asks its facts.</b> Bigger runs the question against what it has read. If the facts hold the answer ("How many pigs does the farm have?" → 3), it answers right away and shows the chain it followed (<code>farm has 3 pigs</code>). No search, no LLM.</li>
-  <li><b>Widen the query.</b> If Bigger can't answer, it adds the groups it knows to the search. If the question says "animal", the search also looks for "pig" and "cow", because Bigger has read that a pig is an animal.</li>
-  <li><b>Search.</b> A normal keyword search (BM25) over the paragraphs. This is the plain RAG part, and it's the same on both sides of the demo.</li>
-  <li><b>Clash check.</b> Bigger reads each passage it found on top of its facts. If the passage would change a fact it holds (5 pigs when it read 3, or the cows in the field when it read they're in the barn), the passage is dropped and the reason is shown.</li>
-  <li><b>Unknown words.</b> Bigger reports the words of the question it couldn't place. If none of the kept passages mention them ("horse"), there is nothing to answer from, so it says "I don't know" instead of letting the LLM guess.</li>
-  <li><b>LLM, only when needed.</b> The LLM (in your browser, or your own API) gets only the kept passages and must answer from them. On the sample, plain RAG calls the LLM for every question, while RAG + Bigger calls it for 1 of 10.</li>
+  <li><b>To English.</b> Each example is one table. A small JS function, editable on the page, turns it into short sentences ("Summit is a parka. Summit is in the loft."). It runs sandboxed in your browser. Both sides use the same sentences.</li>
+  <li><b>RAG search.</b> RAG looks for sentences like the question. Keyword search (BM25) is the default and instant. Embeddings (all-MiniLM-L6-v2, cosine similarity, top 3 passages) are opt-in and load about 23 MB once. A turn never waits for the download.</li>
+  <li><b>Bigger reads.</b> Bigger reads the sentences line by line into facts. The first line said wins. A later line that clashes is flagged, not learned.</li>
+  <li><b>Facts by logic.</b> For a question, Bigger follows its chains, up to 28 steps: kind chains (a parka is a coat, a coat is clothing), can and can not passed down (the nearest rule wins), places inside places, and most, fewest and how many. Each fact keeps its source.</li>
+  <li><b>BRAG direct.</b> Bigger answers with no LLM and 0 tokens. The BRAG subject words the answer, and code picks the card and fields from Bigger's reasoning chain, only the fields related to the answer.</li>
+  <li><b>Cards.fill.</b> Each answerer returns a pick: <code>{answer, card, ids, fields}</code>, with a card of entity, list or count. Code reads the values from the table by row ID. An ID or field that is not in the table shows as an error. Click a field on a card to see its cell in the table and its sentence.</li>
 </ol>
 
 <h2>The parts</h2>
 <table>
   <tr><th>Part</th><th>What it is</th><th>Who changes it</th></tr>
-  <tr><td>Paragraphs</td><td>Your text, split into passages at blank lines. RAG searches them as they are, and Bigger reads them into facts.</td><td>You, by editing the text <span class="tag t-free">source</span></td></tr>
-  <tr><td>Bigger's facts</td><td>What Bigger understood from the paragraphs, read line by line in order and said back as simple sentences ("Farm has 3 pigs."). Read-only in the page.</td><td>Only by re-reading the paragraphs or by the chat <span class="tag t-trust">trusted</span></td></tr>
-  <tr><td>Chat facts</td><td>A line you type without a question mark ("The hat is on the box."). Bigger reads it, and it replaces any fact it clashes with. Marked "from chat" and can be deleted.</td><td>You, in the chat <span class="tag t-trust">trusted most</span></td></tr>
-  <tr><td>Bigger's base</td><td>Its school lessons and a small vocabulary that ship with the engine. Bigger knows these before it reads your text.</td><td>Nobody in the page. The engine is frozen <span class="tag t-trust">fixed</span></td></tr>
-  <tr><td>Passages found</td><td>What the search returns for a question. They are checked against the facts before the LLM sees them.</td><td>Search, then the clash check <span class="tag t-check">checked</span></td></tr>
-  <tr><td>Answer step</td><td>Either the sentence picker (no LLM), a small model in your browser (WebLLM, Qwen2.5), or your own API. Both sides use the same one.</td><td>You, under "Answer with" <span class="tag t-free">swappable</span></td></tr>
+  <tr><td>Examples</td><td>Three tabs, each one table. Product search: kinds like parka, coat, clothing, aisles inside stores, and a look-alike "Drizzle Boot". Company handbook: roles with rules (an intern is an employee, but "An intern can not buy" wins over "An employee can buy"), offices inside countries, holidays per person. IT inventory: category, model and asset via <code>parent_id</code>, can and can not move passed down, rooms inside buildings, ports.</td><td>You can edit the table <span class="tag t-free">source</span></td></tr>
+  <tr><td>To English</td><td>The JS function that turns the table into sentences. Runs sandboxed in your browser.</td><td>You, by editing the code <span class="tag t-free">source</span></td></tr>
+  <tr><td>Bigger's facts</td><td>What Bigger understood from the sentences, read line by line in order and said back as simple sentences ("Leo is an intern."). Each fact is tagged with the row IDs it names. Read-only in the page.</td><td>Only by re-reading the sentences or by Tell <span class="tag t-trust">trusted</span></td></tr>
+  <tr><td>Chat: Auto / Ask / Tell</td><td>A choice next to the chat box, Auto by default. Auto: the BRAG subject's listening lines decide whether a line is a question (also without "?"), a request ("List the coats in the loft", "Find Drizzle") or something to learn. A request is never taught: it becomes the question its lesson line names, or a list of every match. Ask and Tell force one way. A fact told in the chat is marked "from chat" and can be deleted.</td><td>You, in the chat <span class="tag t-trust">trusted most</span></td></tr>
+  <tr><td>BRAG subject</td><td>One set of plain lines, used by every example, that words Bigger's direct answer ("When I was not told, I say no."). It shows that Bigger is taught, not trained.</td><td>You, by editing the lines <span class="tag t-free">taught</span></td></tr>
+  <tr><td>Bigger's base</td><td>Its school lessons and a small vocabulary that ship with the engine. Bigger knows these before it reads your sentences.</td><td>Nobody in the page. The engine is frozen <span class="tag t-trust">fixed</span></td></tr>
+  <tr><td>Answer step</td><td>Optional. None (the default), your own OpenAI-compatible or Anthropic API key (kept in your browser), or WebLLM (experimental). Mode rephrase or generate. Both sides get the same prompt template.</td><td>You, under "Answer with" <span class="tag t-free">swappable</span></td></tr>
+  <tr><td>Cards</td><td>An entity, list or count card per reply. The answerer picks; <code>Cards.fill</code> reads the values from the table by row ID.</td><td>Code only <span class="tag t-check">checked</span></td></tr>
 </table>
 
 <h2>What is trusted, and why</h2>
-<p><b>The first thing said wins, and you have the last word.</b> Bigger reads the paragraphs in order. When a later line says something different from a fact it already holds, it doesn't learn the line: it flags it as a clash and keeps the first fact. You can see every flag in the facts list. A line typed in the chat is treated as a correction from you, so it replaces the clashing fact, and it can be taken back.</p>
+<p><b>A clash is noticed, not decided by order, and you have the last word.</b> Bigger reads every line. When two lines disagree about a number or about can / can not ("Farm has 3 pigs", "Farm has 5 pigs"), it holds both, flags the clash in the facts list, and when asked, the BRAG subject has it ask back: "I was told both … Which is right?" Moving the lines around does not change that. A line sent with Tell is a correction from you: it replaces the clashing fact, and it can be deleted.</p>
+<p><b>Values come from the table, not from an answerer.</b> The LLM and Bigger only pick a card, row IDs and fields. Code reads the values. A made-up ID or field shows as an error instead of a wrong value.</p>
 <p>Not every change is a clash. Learning a closer kind ("a girl is a thing" becoming "a girl is a person") is fine. So is a change the text explains with an action ("Ben has 4 eggs. Ben gets 2 eggs." makes 6).</p>
-<p>Nothing is learned from questions, and nothing is learned from the LLM. The LLM only writes the final sentence, from passages that passed the check.</p>
+<p>Nothing is learned from questions or requests, and nothing is learned from the LLM. In BRAG + LLM, the LLM sees only the facts Bigger found by logic.</p>
 
 <h2>Trade-offs</h2>
 <div class="cols">
   <div class="box pro"><h3>What you get</h3><ul>
-    <li>Exact answers with the reason shown, at zero LLM cost, for what the facts cover.</li>
-    <li>Passages that disagree with what it read first are caught before the LLM reads them.</li>
-    <li>"I don't know" when a question word appears nowhere in what it kept, instead of letting the LLM guess.</li>
-    <li>Every fact is a plain sentence you can read and correct.</li>
-    <li>Runs in the browser in a few milliseconds per question, after it has read the paragraphs (about half a second for the sample; reading grows faster than the text does).</li>
+    <li>Direct answers with the reason shown, at zero LLM cost, for what the facts cover.</li>
+    <li>Answers that need logic: "Can Leo buy?" is no, because Leo is an intern and "An intern can not buy" is the nearest rule. "Which computer has the most ports?" counts only computers.</li>
+    <li>Cards filled from the table by row ID, so no answerer can write a wrong value.</li>
+    <li>Every fact is a plain sentence you can read and correct, and the wording is taught in one BRAG subject.</li>
+    <li>Runs in the browser. The score shows right, wrong and missed per side against keys computed from each table.</li>
   </ul></div>
   <div class="box con"><h3>What it costs</h3><ul>
-    <li>Bigger reads simple English only, and a small vocabulary. Lines it can't read are skipped and shown, so long or technical text mostly falls through to plain RAG.</li>
-    <li>It can misread a line (for example, it reads "Tom's farm" as the same farm). Misreadings are visible in the facts list, not hidden.</li>
-    <li>"First said wins" depends on the order of the paragraphs. Put the text you trust first. With the sample's wrong paragraphs moved to the top, Bigger answers 4 of the 10 sample questions wrong (5 pigs, cows in the field, Nell can fly, 12 eggs) while plain RAG is unchanged. The demo has a button for this.</li>
-    <li>For a yes/no question about something it was never told, it answers "no" (Is a cat an animal? → no). That "no" means "not told", not "false".</li>
-    <li>On the sample with "No LLM", plain RAG uses a sentence picker that can't add or compare, so its score there understates real RAG. Pick an LLM for a fair baseline.</li>
-    <li>The clash check reads every passage it finds, so it adds a few milliseconds per question.</li>
+    <li>By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can't read and shows them. Long or technical text is better served by plain RAG today.</li>
+    <li>A request is read by its first word (show, find, list, name). "List the coats in the loft" names every coat there; other ways of asking for things are taken as questions or as something to learn, unless you pick Ask or Tell.</li>
+    <li>A place told twice ("The ball is in the box." then "The ball is in the bag.") is not a clash yet: the last place said is kept, and the facts list flags it.</li>
+    <li>With the default subject, a yes/no question about something it was never told gets "no" ("When I was not told, I say no."). That "no" means "not told", which fits a table that says all there is.</li>
+    <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no, so its score there understates real RAG. Choose an LLM for a fair baseline.</li>
   </ul></div>
 </div>
 
 <h2>What runs where</h2>
-<p>Everything runs in this page. Bigger's engine is plain JavaScript bundled into <code>bigger.js</code>. Search and the clash check are in <code>rag.js</code>, and the answer step is in <code>llm.js</code>. There is no server: your paragraphs, facts and API key stay in your browser tab. Facts and chat lines last until you reload the page.</p>
-<p class="muted">The sample text is written to show each kind of failure (an old list, gossip, a story, a look-alike farm), so it favours Bigger. Paste your own text for a fair test.</p>
+<p>Everything runs in this page. Bigger's engine is plain JavaScript bundled into <code>bigger.js</code>. Keyword search is in <code>rag.js</code>, embeddings in <code>emb.js</code>, the answer step in <code>llm.js</code>, cards in <code>cards.js</code>, and the three examples in <code>examples.js</code>. Agents can drive the page through <code>window.BRAG</code> and WebMCP (30 tools). There is no server: your table, facts and API key stay in your browser tab. Facts told in the chat last until you reload the page.</p>
+<p class="muted">The three examples are small and written for the demo in the simple English Bigger reads, so they suit Bigger. Upload your own table for a fair test.</p>
 <p><a href="./">← Back to the demo</a></p>
 </main>
 </body>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BRAG specification</title>
-<meta name="description" content="BRAG (Bigger RAG) specification: Bigger, a taught-only knowledge engine, as the retriever and guard of a RAG pipeline.">
+<meta name="description" content="BRAG (Bigger RAG) specification: Bigger, a taught-only knowledge engine, as the retriever of a RAG pipeline.">
 <style>
 :root { --bg: #1e1e1e; --panel: #252526; --panel2: #2d2d30; --line: #3c3c3c; --text: #d4d4d4; --muted: #a0a0a0; --dim: #808080; --accent: #3794ff; --good: #4ec9b0; --warn: #d7ba7d; --bigger: #c586c0; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 * { box-sizing: border-box; }
@@ -51,10 +51,12 @@ ul.g li { margin: 6px 0; }
 
 <h2 id="overview"><span class="n">1</span>Overview</h2>
 <p><b>Bigger</b> is a small engine that knows only what it is taught, in plain English. It keeps everything it knows as sentences a person can read and correct, and it answers in three ways: CLEAR, GUESS or QUESTION, each with the chain it followed.</p>
-<p><b>BRAG</b> (Bigger RAG) uses Bigger in a retrieval pipeline in two ways:</p>
+<p><b>BRAG</b> (Bigger RAG) uses Bigger as the retriever. The demo compares two sides on the same sentences:</p>
 <ul class="g">
-  <li><b>As a guard</b> (RAG + Bigger): it answers first when its facts hold the answer, widens the search with its groups, and drops passages that clash with its facts before the LLM reads them.</li>
-  <li><b>As the retriever</b> (BRAG): it retrieves facts and what follows from them, with their sources, and composes the answer itself or hands only those facts to the LLM.</li>
+  <li><b>RAG</b> searches for sentences that look like the question: keyword search (BM25, the default) or embeddings (all-MiniLM-L6-v2 in the browser).</li>
+  <li><b>BRAG</b> has Bigger read the sentences line by line into facts. The first line said wins, and clashes are flagged. Bigger then finds the facts for a question by logic, with their sources.</li>
+  <li>Each question gets three replies in parallel: RAG (+ LLM when one is chosen), BRAG + LLM (only when an LLM is chosen), and BRAG direct (no LLM, 0 tokens, worded by the BRAG subject).</li>
+  <li>No answerer writes values. Each one picks a card and row IDs, and code fills the values from the table.</li>
 </ul>
 
 <h2 id="goals"><span class="n">2</span>Goals and non-goals</h2>
@@ -77,15 +79,17 @@ ul.g li { margin: 6px 0; }
 <h2 id="terms"><span class="n">3</span>Concepts and terms</h2>
 <table>
 <tr><th>Term</th><th>Meaning</th></tr>
-<tr><td>Line</td><td>One plain-English sentence, the unit of teaching. "The farm has 3 pigs."</td></tr>
-<tr><td>Fact (told)</td><td>What a line told Bigger, said back as a sentence: <code>Farm has 3 pigs.</code></td></tr>
-<tr><td>Fact (follows)</td><td>What Bigger works out from told facts by its chains, with a because: <code>Farm has an animal (because farm has a pig, and a pig is a kind of animal)</code>.</td></tr>
+<tr><td>Line</td><td>One plain-English sentence, the unit of teaching. "Summit has 6 sizes."</td></tr>
+<tr><td>Fact (told)</td><td>What a line told Bigger, said back as a sentence: <code>Summit has 6 sizes.</code></td></tr>
+<tr><td>Fact (follows)</td><td>What Bigger works out from told facts by its chains, with a because: <code>Summit is a coat (because Summit is a parka, and a parka is a kind of coat)</code>.</td></tr>
 <tr><td>Code</td><td>The reader: grammar and built-in words. Frozen behind a hash guard.</td></tr>
 <tr><td>Subject</td><td>A body of material with its words, names and question sources. Never edited at run time.</td></tr>
 <tr><td>Lesson</td><td>Plain-text lines that teach one concept. A lesson that passes becomes something a user can call on.</td></tr>
 <tr><td>Pack</td><td>A user's own knowledge, kept as its own layer on top of the school lessons.</td></tr>
 <tr><td>Understanding</td><td>What Bigger forms from what it read: groups found by Formal Concept Analysis, nested, self-tested, used only after a person confirms.</td></tr>
-<tr><td>Session</td><td>A scratch layer for one conversation. In the demo, the chat facts.</td></tr>
+<tr><td>Session</td><td>A scratch layer for one conversation. In the demo, the facts told in the chat with Tell.</td></tr>
+<tr><td>BRAG subject</td><td>Plain lines that word Bigger's direct answer, one for every example: "When I was not told, I say no." Editable on the page. It shows that Bigger is taught, not trained.</td></tr>
+<tr><td>Card</td><td>How an answer is shown: <code>entity</code>, <code>list</code> or <code>count</code>. An answerer picks the card, row IDs and fields; code fills the values from the table.</td></tr>
 <tr><td>Clash</td><td>A line that would drop a held fact, change its number, or flip can / can not.</td></tr>
 <tr><td>CLEAR / GUESS / QUESTION</td><td>The three reply kinds: follows from what was taught / rests on something not yet confirmed / can't answer, and says what is missing.</td></tr>
 <tr><td>Question source</td><td>Where Bigger asks when it meets something it doesn't know: its own facts, the user's API, a dictionary, a small model, and the user, in order.</td></tr>
@@ -115,7 +119,7 @@ flowchart TB
 flowchart LR
   T[["Table"]] --> E["To English code"] --> P[["Sentences"]]
   P --> S["RAG search: BM25, or embeddings<br/>(all-MiniLM-L6-v2, cosine, top 3)"]
-  P --> BR["Bigger reads line by line<br/>(first said wins, clashes flagged)"]
+  P --> BR["Bigger reads line by line<br/>(every line read, clashes noticed)"]
   BR --> F[("Facts with sources")]
   SUBJ[["One BRAG subject"]] --> D
   S --> L1["LLM: pick card, IDs, fields"]
@@ -159,7 +163,7 @@ flowchart LR
 
 <h2 id="api"><span class="n">7</span>API</h2>
 <h3>7.1 Page API (generated)</h3>
-<p>The demo's functions, documented in the code with JSDoc and generated into the <a href="api/">API reference</a>: <code>Bigger</code> (engine calls), <code>RagDemo</code> (search, reading, clash check, the three columns) and <code>LLM</code> (the answer step), <code>Sandbox</code> (runs user JS) and <code>BRAG</code> (the browser tools in 7.4).</p>
+<p>The demo's functions, documented in the code with JSDoc and generated into the <a href="api/">API reference</a>: <code>Bigger</code> (engine calls), <code>RagDemo</code> (search, reading, clash check, the two sides) and <code>LLM</code> (the answer step), <code>Sandbox</code> (runs user JS) and <code>BRAG</code> (the browser tools in 7.4).</p>
 <h3>7.2 Bigger's command door</h3>
 <p>The same engine behind a command line, for people and agents:</p>
 <table>
@@ -194,17 +198,17 @@ Then ask me.</pre>
 
 <h3>7.4 Browser and agent tools</h3>
 <p><b>Tables in.</b> A visitor can upload an Excel (.xlsx, .xls, .ods) or CSV file. It is read in the browser (<code>Table</code>: a small CSV reader, and SheetJS for Excel, loaded from cdn.sheetjs.com the first time), first sheet, first row as header, up to 200 rows, into the JSON table. The To English function then comes from one of three places: written by hand, a starter written by code, or written by the LLM chosen under "Answer with" (WebLLM in the browser or the visitor's own API). LLM-written code is only shown in the editable box; it runs in the sandbox when the visitor presses Run.</p>
-<p>Every section of the demo can be driven by an agent in the browser, such as Claude in Chrome. <code>tools.js</code> holds one table of 30 tools and offers it three ways: registered with WebMCP (<code>navigator.modelContext</code>) when the browser has it, as async functions on <code>window.BRAG</code> (for example <code>await BRAG.ask({ question: "Where is Rover?" })</code>), and through the page itself, where every input has a label and a <code>data-testid</code>. Each tool takes one JSON object and returns plain JSON. User JS (To English, Transform) always runs in a sandboxed Worker with a 2 second limit. An API key set with <code>set_answer_with</code> stays in the page.</p>
+<p>Every section of the demo can be driven by an agent in the browser, such as Claude in Chrome. <code>tools.js</code> holds one table of 30 tools and offers it three ways: registered with WebMCP (<code>navigator.modelContext</code>) when the browser has it, as async functions on <code>window.BRAG</code> (for example <code>await BRAG.ask({ question: "Where is Drizzle?" })</code>), and through the page itself, where every input has a label and a <code>data-testid</code>. Each tool takes one JSON object and returns plain JSON. User JS (To English, Transform) always runs in a sandboxed Worker with a 2 second limit. An API key set with <code>set_answer_with</code> stays in the page.</p>
 <table>
 <tr><th>Tool</th><th>Input</th><th>Does</th></tr>
 <tr><td><code>list_samples</code></td><td>-</td><td>List the examples (search, handbook, assets) and their test questions.</td></tr>
 <tr><td><code>load_sample</code></td><td><code>id</code></td><td>Load an example (its table, To English code, sentences and Bigger's facts; clears the chat score). The BRAG subject stays as it is.</td></tr>
 <tr><td><code>get_paragraphs</code></td><td>-</td><td>Read the paragraphs box: the only source both RAG and Bigger use.</td></tr>
-<tr><td><code>set_paragraphs</code></td><td><code>text</code></td><td>Replace the paragraphs (blank line between paragraphs). Bigger re-reads them in order; first said wins. Clears chat facts and the score.</td></tr>
+<tr><td><code>set_paragraphs</code></td><td><code>text</code></td><td>Replace the paragraphs (blank line between paragraphs). Bigger re-reads them; clashing lines are both held and flagged. Clears chat facts and the score.</td></tr>
 <tr><td><code>reread_paragraphs</code></td><td>-</td><td>Re-read the paragraphs box as it is now and reset the score.</td></tr>
 <tr><td><code>get_facts</code></td><td>-</td><td>Read-only list of every line Bigger read: where it came from, whether it was learned, clashes, and what Bigger says back.</td></tr>
-<tr><td><code>ask</code></td><td><code>question</code></td><td>Ask a question (end it with "?"). Both sides retrieve facts (RAG: passages from search; BRAG: facts Bigger finds by logic), then the same answer step runs. Returns rag (facts, answer, LLM prompt), brag (facts with sources, answer, LLM prompt) and brag.direct (Bigger's own answer, no LLM, worded by the answering subject).</td></tr>
-<tr><td><code>tell</code></td><td><code>fact</code></td><td>Tell Bigger a fact in plain English (no "?"). It replaces clashing paragraph lines and is marked "from chat".</td></tr>
+<tr><td><code>ask</code></td><td><code>question</code></td><td>Ask: a question ("Where is Drizzle?", "?" optional) or a request ("List the coats in the loft", "Find Drizzle"), read by the BRAG subject's listening lines; a request is never taught. Both sides retrieve facts (RAG: passages from search; BRAG: facts Bigger finds by logic), then the same answer step runs. Returns rag (facts, answer, LLM prompt), brag (facts with sources, answer, LLM prompt) and brag.direct (Bigger's own answer, no LLM, worded by the answering subject).</td></tr>
+<tr><td><code>tell</code></td><td><code>fact</code></td><td>The chat's Tell mode: teach Bigger a fact in plain English. It replaces clashing paragraph lines and is marked "from chat".</td></tr>
 <tr><td><code>list_chat_facts</code></td><td>-</td><td>List the facts told in the chat (the only facts that can be deleted).</td></tr>
 <tr><td><code>delete_chat_fact</code></td><td><code>fact</code></td><td>Delete one fact told in the chat; Bigger re-reads the paragraphs without it.</td></tr>
 <tr><td><code>get_data</code></td><td>-</td><td>Read the JSON records behind the data table (null if the box is not valid JSON).</td></tr>
@@ -216,8 +220,8 @@ Then ask me.</pre>
 <tr><td><code>get_to_english_code</code></td><td>-</td><td>Read the JS that turns the JSON records into English paragraphs.</td></tr>
 <tr><td><code>set_to_english_code</code></td><td><code>code</code></td><td>Set the JS that turns records into English. Must be one function: (records) =&gt; text. Runs in a sandboxed Worker with a 2 s limit.</td></tr>
 <tr><td><code>run_to_english</code></td><td>-</td><td>Run the To English JS on the records, fill the paragraphs with the result, and have Bigger re-read them.</td></tr>
-<tr><td><code>get_answering_subject</code></td><td>-</td><td>Read the answering subject: the plain lines that word Bigger's direct answer ("When I was not told, I say I don't know.") and its mode (ask or understand).</td></tr>
-<tr><td><code>set_answering_subject</code></td><td><code>text</code></td><td>Replace the answering subject text. One rule per line: "When &lt;I was not told | nobody told me what someone is | two lines clash | a name does not fit | someone was only told about&gt;, I &lt;say I don't know | say no | ask | ask which is right | ask if it is another one&gt;." plus "When unsure, I ask." or "When unsure, I just understand." Returns the rules read and any line it could not read.</td></tr>
+<tr><td><code>get_answering_subject</code></td><td>-</td><td>Read the BRAG subject (one for every example): the plain lines that word Bigger's direct answer ("When I was not told, I say I don't know.") and its mode (ask or understand).</td></tr>
+<tr><td><code>set_answering_subject</code></td><td><code>text</code></td><td>Replace the BRAG subject text (used by every example). One rule per line: "When &lt;I was not told | nobody told me what someone is | two lines clash | a name does not fit | someone was only told about&gt;, I &lt;say I don't know | say no | ask | ask which is right | ask if it is another one&gt;." plus "When unsure, I ask." or "When unsure, I just understand." Returns the rules read and any line it could not read.</td></tr>
 <tr><td><code>get_transform_code</code></td><td>-</td><td>Read the JS that transforms each BRAG result.</td></tr>
 <tr><td><code>set_transform_code</code></td><td><code>code</code></td><td>Set the JS that transforms each BRAG result. One function: (result) =&gt; any. Sandboxed, 2 s limit.</td></tr>
 <tr><td><code>set_transform_enabled</code></td><td><code>on</code></td><td>Turn the transform on or off for later questions.</td></tr>
@@ -229,36 +233,37 @@ Then ask me.</pre>
 <tr><td><code>load_webllm</code></td><td>-</td><td>Download and start the chosen WebLLM model (needs WebGPU; can take minutes the first time).</td></tr>
 </table>
 <p><b>Page addresses</b> (<code>data-testid</code>): <code>show-code</code>, <code>answer-step-toggle</code>, <code>answer-with</code>, <code>llm-mode</code>, <code>webllm-model</code>, <code>webllm-load</code>, <code>webllm-status</code>, <code>api-base-url</code>, <code>api-model</code>, <code>api-key</code>, <code>api-remember</code>, <code>panel-table</code>, <code>data-tab-table</code>, <code>data-tab-json</code>, <code>download-excel</code>, <code>upload-table</code>, <code>collapse-table</code>, <code>data-table</code>, <code>data-json</code>, <code>upload-status</code>, <code>panel-to-english</code>, <code>to-english-starter</code>, <code>to-english-write-llm</code>, <code>to-english-run</code>, <code>collapse-to-english</code>, <code>to-english-code</code>, <code>to-english-status</code>, <code>panel-paragraphs</code>, <code>tab-paragraphs</code>, <code>tab-facts</code>, <code>load-sample</code>, <code>reread</code>, <code>collapse-paragraphs</code>, <code>paragraphs</code>, <code>facts-count</code>, <code>facts-list</code>, <code>panel-answer</code>, <code>tab-subject</code>, <code>tab-transform</code>, <code>transform-on</code>, <code>collapse-answer</code>, <code>subject-text</code>, <code>subject-mode</code>, <code>subject-status</code>, <code>transform-code</code>, <code>splitter</code>, <code>score</code>, <code>chat</code>, <code>chat-input</code>, <code>chat-send</code>, <code>sample-pick</code>.</p>
-<p>Example prompts for Claude in Chrome: "Load the pets sample, run all its questions, and tell me which column got the most right." · "Add a record for a dog named Pip in the park to the JSON, turn it into English, then ask: Where is Pip?" · "Tell Bigger that Rover is in the park, ask Where is Rover?, then delete that fact again."</p>
+<p>Example prompts for Claude in Chrome: "Load the IT inventory example, run all its questions, and tell me which side got the most right." · "Add an asset named Pip, a phone in the office, to the table, turn it into English, then ask: Where is Pip?" · "Tell Bigger that Leo is in London, ask Is Leo in France?, then delete that fact again."</p>
 
 <h2 id="flows"><span class="n">8</span>Flows</h2>
 <h3>8.1 A question in BRAG</h3>
 <div class="diagram"><pre class="mermaid">
 sequenceDiagram
   actor U as User
+  participant R as RAG search
   participant B as Bigger
-  participant F as Facts and understanding
-  participant R as Retriever
-  participant L as LLM
-  U->>B: question
-  B->>F: look up words + groups
-  F-->>B: facts, each with source and because
-  alt Bigger knows (CLEAR)
-    B-->>U: composed answer + because (no LLM)
-  else a word nothing mentions
-    B-->>U: "I don't know", names the word
-  else RAG + Bigger
-    B->>R: widened query
-    R-->>B: passages
-    B->>F: read each passage on top of the facts
-    F-->>B: clashes, so drop those passages
-    B->>L: kept passages + question
-    L-->>U: answer from what it was given
-  else BRAG
-    B->>L: retrieved facts + question
-    L-->>U: answer from those facts only
+  participant L as LLM (optional)
+  participant C as Cards.fill
+  participant T as Table
+  U->>R: question (Ask)
+  U->>B: same question (Ask)
+  par RAG
+    R-->>R: BM25 or embeddings, top passages
+    R->>L: passages + question
+    L-->>C: pick: answer, card, ids, fields
+  and BRAG + LLM
+    B-->>B: facts by logic, each with source
+    B->>L: facts + question (same prompt template)
+    L-->>C: pick: answer, card, ids, fields
+  and BRAG direct
+    B-->>B: reasoning chain, worded by the BRAG subject
+    B->>C: pick by code (fields related to the answer)
   end
+  C->>T: read values by row ID
+  T-->>C: values, or an error for an unknown ID or field
+  C-->>U: three replies with cards, scored right / wrong / missed
 </pre></div>
+<p class="cap">With no LLM chosen, the RAG side uses a sentence picker and BRAG + LLM does not run. Facts on both sides are tagged with the row IDs they name, by the same code. Clicking a field on a card highlights that cell in the table and its sentence.</p>
 <h3>8.2 Teaching a line</h3>
 <div class="diagram"><pre class="mermaid">
 sequenceDiagram
@@ -284,30 +289,31 @@ sequenceDiagram
 <h2 id="trust"><span class="n">9</span>Accuracy and trust</h2>
 <ul class="g">
   <li><b>Source on every fact.</b> A told fact points to the line that said it (paragraph number or chat). A derived fact carries its because.</li>
-  <li><b>First said wins, the user has the last word.</b> A later line that changes a held fact is flagged and not learned. A chat correction replaces it, visibly, and can be deleted.</li>
-  <li><b>No answer from nothing.</b> If a word of the question appears in no fact or kept passage, the reply is a question.</li>
-  <li><b>Clashing text never reaches the LLM</b> in RAG + Bigger. In BRAG the LLM sees only retrieved facts.</li>
+  <li><b>A clash is noticed, the user has the last word.</b> Two lines that disagree about a number or can / can not are both held and flagged; asked about it, Bigger asks which is right (BRAG subject). Order does not decide it. A chat correction replaces the clashing line, visibly, and can be deleted.</li>
+  <li><b>No values from the answerer.</b> An LLM or Bigger only picks a card, row IDs and fields. Code reads the values from the table. An ID or field that is not in the table shows as an error, so a made-up value can't reach the card.</li>
+  <li><b>The LLM sees only facts.</b> In BRAG + LLM the LLM gets only the facts Bigger found by logic. A clash reaches the answer as a question back, not as a pick.</li>
+  <li><b>Fields trace back.</b> Clicking a field on a card highlights its cell in the table and the sentence it came from.</li>
   <li><b>Nothing above can change what is below.</b> The code is guarded, subjects are read-only, and understanding is append-only with take-backs.</li>
   <li><b>Understanding is not used until confirmed.</b> Answers resting on unconfirmed groups are GUESSES.</li>
-  <li><b>Measured in the open.</b> The demo shows the score, tokens and time per turn for every column, and the sample's weak spots are listed on the page.</li>
+  <li><b>Measured in the open.</b> The demo scores each side right, wrong or missed against an answer key computed from the table, and shows tokens and time per turn.</li>
+  <li><b>Taught, not trained.</b> One BRAG subject of plain lines words every direct answer. Change a line and the next answer changes.</li>
 </ul>
 
 <h2 id="limits"><span class="n">10</span>Limitations</h2>
 <ul class="g">
-  <li>Bigger reads simple English and a small vocabulary. Long or technical text mostly falls through to plain RAG.</li>
-  <li>It can misread a line (in the sample, "Tom's farm" is read as the same farm). Misreadings are visible in the facts list.</li>
-  <li>"First said wins" depends on the order of the text. Putting the wrong lines first flips the result. The demo has a button to show this.</li>
-  <li>When the answer step is the sentence picker, it can choose a weak sentence. With an LLM it depends on the model.</li>
-  <li>The demo's sample is small and written to show each kind of failure. It is not a benchmark.</li>
+  <li>By design, a small vocabulary: Bigger reads simple English (numbers up to 10, one-word places, and the words it has been taught). The example tables are written in simple school English on purpose, to show that useful retrieval and deduction do not always need a large vocabulary or a big model. The vocabulary grows by teaching. On free text with harder words, Bigger skips the lines it can't read and shows them.</li>
+  <li>A request is read by its first word (show, find, list, name), per the BRAG subject's listening lines. Other phrasings need a line added to the subject, or the Ask / Tell choice.</li>
+  <li>A place told twice is not a clash yet: the last place said is kept (flagged in the facts list).</li>
+  <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no. Choose an LLM for a fair baseline.</li>
+  <li>The three examples are small and written for the demo in the English Bigger reads. They are not a benchmark.</li>
 </ul>
 
 <h2 id="open"><span class="n">11</span>Open questions</h2>
 <ol>
   <li>How should trust be ordered by source rather than by position, for example by date or by owner?</li>
-  <li>When should a clash become a question to the user instead of "first said wins"?</li>
-  <li>How should two things with the same name (Nell's farm and Tom's farm) be told apart?</li>
-  <li>What is the right benchmark: an open question-answering set within Bigger's vocabulary, against plain RAG with a strong retriever and the same LLM?</li>
-  <li>Which session facts should become a pack, and who confirms that?</li>
+  <li>Should a place told twice be a clash too, unless an action explains the move ("The cows go to the field")?</li>
+  <li>What is the right benchmark: an open question set within Bigger's vocabulary, against RAG with a strong retriever and the same LLM?</li>
+  <li>Which facts told in the chat should become a pack, and who confirms that?</li>
 </ol>
 </main>
 </div>

@@ -12,8 +12,8 @@
   const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
   /* the two modes; RAG and BRAG always get the same mode and the same template, only the facts (and draft answer) differ */
   const MODES = {
-    generate: 'Answer the question using ONLY the facts given. Reply with one short sentence. If the facts do not contain the answer, reply exactly: I don\'t know.',
-    rephrase: 'Rephrase the given answer into one short, natural sentence, using ONLY the facts given. Do not add, guess or change any fact, name, number, place or yes/no. If the answer is empty or the facts do not support it, reply exactly: I don\'t know.',
+    generate: 'Answer the question using ONLY the facts given. The facts are complete: if they do not say something is so, it is not so. Reply with one short sentence. If the facts do not contain the answer, reply exactly: I don\'t know.',
+    rephrase: 'Rephrase the given answer into one short, natural sentence, using ONLY the facts given. The facts are complete: if they do not say something is so, it is not so. Do not add, guess or change any fact, name, number, place or yes/no. If the answer is empty or the facts do not support it, reply exactly: I don\'t know.',
   };
   const SYSTEM = MODES.generate;
   const prompt = (facts, question, mode = 'generate', draft = null) => `Facts:\n${facts.map((p) => `- ${p}`).join('\n')}\n\nQuestion: ${question}${mode === 'rephrase' ? `\nAnswer to rephrase: ${draft ?? '(none)'}` : ''}`;
