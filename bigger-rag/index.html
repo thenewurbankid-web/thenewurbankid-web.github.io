@@ -207,6 +207,20 @@ body:not(.adv) .work { grid-template-columns: 1fr; }
 .sugg .hint { font-size: 11px; color: var(--dim); }
 .unk { font-size: 12px; color: var(--warn); min-height: 0; } .unk u { text-decoration: wavy underline var(--bad); text-underline-offset: 3px; color: var(--text); margin-right: 6px; }
 .composer .sugg { margin-bottom: 6px; } .composer .unk { margin-top: 4px; }
+.replies { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.card.reply { max-width: 92%; min-width: 260px; border-radius: 14px 14px 14px 4px; padding: 10px 14px; gap: 4px; }
+.live { font: 12px var(--mono); color: var(--bigger); display: flex; gap: 8px; align-items: baseline; }
+.card:not(.bg) .live { color: var(--accent); }
+.live .spin { width: 1ch; display: inline-block; } .live .tick { color: var(--dim); }
+.live.done { color: var(--dim); } .live.done .spin { color: var(--good); }
+.steps { font: 12px var(--mono); color: var(--muted); display: flex; flex-direction: column; gap: 1px; }
+.steps .st { display: flex; gap: 6px; animation: rise .18s ease-out; } .steps .sti { color: var(--dim); }
+.steps .st.ok .sti { color: var(--good); } .steps .st.run .sti { color: var(--warn); }
+@keyframes rise { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.card.reply .ans:empty { display: none; }
+.card.reply details.how { margin-top: 2px; } .card.reply .notes { color: var(--muted); font-size: 12px; margin: 6px 0; display: flex; flex-direction: column; gap: 2px; }
+.card.reply .cfacts { margin: 6px 0; }
+@media (prefers-reduced-motion: reduce) { .steps .st { animation: none; } }
 </style>
 </head>
 <body>

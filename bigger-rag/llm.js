@@ -58,28 +58,43 @@
    * @param {string} system
    * @param {string} user
    * @param {number} [maxTokens=80]
+   * @param {?function(string)} [onText] called with the text so far as it streams in
    * @returns {Promise<{text: string, inTok: ?number, outTok: ?number, ms: number}>} real token usage as the provider reports it
    */
-  async function complete(cfg, system, user, maxTokens = 80) {
-    const t0 = performance.now();
+  /* reads a server-sent-events body line by line and hands each JSON event to onEvent */
+  async function readSSE(res, onEvent) {
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    for (;;) { const { value, done } = await reader.read(); if (done) break; buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue; const data = line.slice(5).trim(); if (!data || data === '[DONE]') continue;
+        try { onEvent(JSON.parse(data)); } catch { /* skip a broken event */ } } }
+  }
+  async function complete(cfg, system, user, maxTokens = 80, onText = null) {
+    const t0 = performance.now(); let text = ''; let inTok = null, outTok = null;
+    const add = (t) => { if (!t) return; text += t; onText?.(text); };
+    const result = () => ({ text: clean(text), inTok, outTok, ms: performance.now() - t0 });
     if (cfg.kind === 'webllm') {
       if (!webllm) throw new Error('the browser model is not loaded yet: press Load first');
-      const r = await within(webllm.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens }), 60000, 'The browser model');
-      return { text: clean(r.choices?.[0]?.message?.content), inTok: r.usage?.prompt_tokens ?? null, outTok: r.usage?.completion_tokens ?? null, ms: performance.now() - t0 };
+      const run = async () => { const stream = await webllm.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } });
+        for await (const ch of stream) { add(ch.choices?.[0]?.delta?.content); if (ch.usage) { inTok = ch.usage.prompt_tokens ?? null; outTok = ch.usage.completion_tokens ?? null; } } };
+      await within(run(), 60000, 'The browser model'); return result();
     }
     if (cfg.kind === 'openai') {
       const base = (cfg.base || 'https://api.openai.com/v1').replace(/\/+$/, '');
       const res = await within(fetch(`${base}/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
-        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens }) }), 30000, 'The API');
-      const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error?.message ?? `HTTP ${res.status}`);
-      return { text: clean(j.choices?.[0]?.message?.content), inTok: j.usage?.prompt_tokens ?? null, outTok: j.usage?.completion_tokens ?? null, ms: performance.now() - t0 };
+        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } }) }), 30000, 'The API');
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error?.message ?? `HTTP ${res.status}`); }
+      if (!/event-stream/.test(res.headers.get('content-type') ?? '')) { const j = await res.json(); add(j.choices?.[0]?.message?.content); inTok = j.usage?.prompt_tokens ?? null; outTok = j.usage?.completion_tokens ?? null; return result(); }
+      await within(readSSE(res, (e) => { add(e.choices?.[0]?.delta?.content); if (e.usage) { inTok = e.usage.prompt_tokens ?? null; outTok = e.usage.completion_tokens ?? null; } }), 60000, 'The API');
+      return result();
     }
     if (cfg.kind === 'anthropic') {
       const res = await within(fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: cfg.model, system, max_tokens: maxTokens, temperature: 0, messages: [{ role: 'user', content: user }] }) }), 30000, 'The API');
-      const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error?.message ?? `HTTP ${res.status}`);
-      return { text: clean((j.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join(' ')), inTok: j.usage?.input_tokens ?? null, outTok: j.usage?.output_tokens ?? null, ms: performance.now() - t0 };
+        body: JSON.stringify({ model: cfg.model, system, max_tokens: maxTokens, temperature: 0, stream: true, messages: [{ role: 'user', content: user }] }) }), 30000, 'The API');
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error?.message ?? `HTTP ${res.status}`); }
+      await within(readSSE(res, (e) => { if (e.type === 'message_start') inTok = e.message?.usage?.input_tokens ?? null; if (e.type === 'content_block_delta') add(e.delta?.text); if (e.type === 'message_delta') outTok = e.usage?.output_tokens ?? outTok; if (e.type === 'error') throw new Error(e.error?.message ?? 'stream error'); }), 60000, 'The API');
+      return result();
     }
     throw new Error('no LLM chosen');
   }
@@ -92,9 +107,10 @@
    * @param {string} question
    * @param {('generate'|'rephrase')} [mode='generate'] generate: answer from the facts; rephrase: reword the side's own answer, using the facts only
    * @param {?string} [draft] the side's own answer (rephrase mode)
+   * @param {?function(string)} [onText] streaming callback
    * @returns {Promise<{text: string, inTok: ?number, outTok: ?number, ms: number, sent: {system: string, user: string}}>} sent = the exact prompt
    */
-  const answer = async (cfg, passages, question, mode = 'generate', draft = null) => { const system = MODES[mode] ?? SYSTEM; const user = prompt(passages, question, mode, draft); return { ...(await complete(cfg, system, user, 80)), sent: { system, user } }; };
+  const answer = async (cfg, passages, question, mode = 'generate', draft = null, onText = null) => { const system = MODES[mode] ?? SYSTEM; const user = prompt(passages, question, mode, draft); return { ...(await complete(cfg, system, user, 80, onText)), sent: { system, user } }; };
 
   const CODE_SYSTEM = 'You write JavaScript. Reply with ONE arrow function and nothing else: (records) => string. It turns an array of table rows into English paragraphs, one paragraph per row, joined with "\n\n". Use very simple sentences a child reads, each ending with a period, like "Rover is a cat. Rover is in the shop. Rover has 2 toys." Use only the words is, are, a, an, in, on, has, have and the values. Skip empty values. Do not use other functions, imports, or network.';
   /**

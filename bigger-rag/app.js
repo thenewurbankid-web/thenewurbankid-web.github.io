@@ -76,9 +76,9 @@
   let queue = Promise.resolve();
   const ask = (q) => { queue = queue.then(() => turn(q)).catch((e) => console.error(e)); return queue; };
   /* the answer step, same prompt template for both sides; an LLM failure never loses the answer: it falls back to the no-LLM one */
-  async function side(cfg, facts, q, draft) {
+  async function side(cfg, facts, q, draft, onText) {
     if (!cfg || !facts.length) return null; const mode = $('llmmode').value;
-    try { const r = await window.LLM.answer(cfg, facts, q, mode, draft); return { ...r, mode, text: window.LLM.saysUnknown(r.text) ? null : r.text, raw: r.text }; }
+    try { const r = await window.LLM.answer(cfg, facts, q, mode, draft, onText); return { ...r, mode, text: window.LLM.saysUnknown(r.text) ? null : r.text, raw: r.text }; }
     catch (e) { return { error: e.message, mode, sent: { system: window.LLM.MODES[mode], user: window.LLM.prompt(facts, q, mode, draft) } }; }
   }
   /* which LLM can answer right now: a browser model that is not loaded yet is skipped, never waited for */
@@ -86,30 +86,63 @@
   /* each side's FACTS, the only thing its answer step sees: RAG = the passages retrieved by search; BRAG = the facts Bigger retrieved by logic */
   const ragFacts = (p) => p.found.map((r) => r.chunk.text);
   const bragFacts = (r) => (r.missing.length ? [] : r.lines);
+  /* one question, up to three replies in parallel: RAG (+ LLM), BRAG + LLM, and BRAG direct (no LLM, worded by the subject).
+     Each reply shows up as soon as it is ready; its reasoning sits in a closed "Reasoning" section. */
+  const pause = (msv) => new Promise((ok) => setTimeout(ok, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : msv));
+  /* types a short answer in, a few characters at a time (answers made without an LLM are ready at once; this is only display) */
+  async function typeIn(c, text) { for (let i = 1; i <= text.length; i += 3) { c.stream(text.slice(0, i)); await pause(12); } c.stream(text); }
   async function turn(q) {
     q = q.trim(); if (!q || !kb) return; const chat = $('chat'); const c0 = usableCfg(); const cfg = c0?.skip ? null : c0;
-    chat.append(el('div', 'q', q));
-    const pair = el('div', 'pair'); const pc = card('RAG', false), rc = card('BRAG', true, 'Proof'); pair.append(pc.el, rc.el); chat.append(pair); pair.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    const skipNote = c0?.skip ? { warn: c0.skip } : null;
-    /* RAG: search the paragraphs, then the answer step reads the passages */
-    let t = performance.now(); const p = D.plainRag(ix, q); const pF = ragFacts(p); const pLLM = await side(cfg, pF, q, p.answer);
-    const pMs = performance.now() - t; const pClash = p.found.filter((r) => D.check(kb, r.chunk).clash).length;
-    const pOk = pLLM && !pLLM.error; const pAns = pOk ? pLLM.text : p.answer; const pTok = pOk ? (pLLM.inTok ?? 0) + (pLLM.outTok ?? 0) : p.tokens;
-    pc.set(pAns ?? (pOk ? 'I don\'t know.' : null), grade(q, pAns), [ms(pMs), pOk ? `before the LLM: "${p.answer ?? 'none'}"` : null, tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
-    /* BRAG: Bigger retrieves facts and composes the answer; the same answer step then reads Bigger's answer and facts */
-    t = performance.now(); const r = D.biggerRetrieve(kb, q); r.missing ??= []; const w = r.missing.length ? null : worded(q); const rF = bragFacts(r); const knowsNot = r.by !== 'bigger' && /don't know/i.test(r.asked?.said ?? ''); const raw0 = r.missing.length || knowsNot ? null : w ? (w.said || (w.asks.length ? w.asks[0] : null)) : r.answer; const rLLM = await side(cfg, rF, q, raw0);
-    const rMs = performance.now() - t; const rOk = rLLM && !rLLM.error;
-    const raw = raw0; const rAns = rOk ? rLLM.text : raw; const rTok = rOk ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : Math.ceil(rF.join(' ').length / 4);
-    const rShown = rOk ? rLLM.text ?? 'I don\'t know.' : raw != null ? cap(raw) : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((w) => `"${w}"`).join(', ')}.` : 'I don\'t know.';
-    rc.set(rShown, grade(q, rAns), [ms(rMs), r.by === 'bigger' ? 'composed from facts' : r.missing.length ? 'does not know' : `${r.facts.length} facts retrieved`, tokLine(rLLM, rTok), rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, skipNote], () => proof(r, rLLM, w), rAns == null, rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source })));
-    /* BRAG direct: Bigger's own phrasing, no LLM at all (0 tokens), always shown */
-    const dMs = r.ms ?? rMs; const dShown = raw != null ? cap(raw) : rShown; const dir = el('div', 'direct'); const dh = el('div', 'tag'); dh.append('BRAG direct, no LLM'); const dg = grade(q, raw); if (dg) dh.append(el('span', `badge ${dg}`, LABEL[dg])); dir.append(dh, el('div', 'dans', dShown));
-    const dm = el('div', 'meta'); dm.append(el('span', 'time', `⏱ ${ms(dMs).time}`), el('span', null, '0 LLM tokens')); if (r.because) dm.append(el('span', null, `because ${r.because}`)); dir.append(dm); if (w?.asks.length) for (const a of w.asks) dir.append(el('div', 'asks', `Bigger asks: ${a}`)); if (w?.guesses.length) for (const g of w.guesses) dir.append(el('div', 'reading', `Reading: ${g}`)); if (w) { const sl = el('div', 'subj-lines'); sl.textContent = `worded by the subject: ${w.applied.join(' ')}`; dir.append(sl); }
-    if (cfg) rc.el.querySelector('.cfacts').after(dir);
-    lastTx = { question: q, answer: rAns ?? null, by: r.by, facts: r.facts.map((f) => ({ fact: f.s, source: f.source.kind === 'paragraph' ? `paragraph ${f.source.para}` : f.source.kind, because: f.source.because ?? f.because ?? null })) }; if ($('txon').checked) transformInto(rc.el, lastTx);
+    chat.append(el('div', 'q', q)); const box = el('div', 'replies'); chat.append(box);
+    const skipNote = c0?.skip ? { warn: c0.skip } : null; const mode = $('llmmode').value;
+    const pending = (name, big) => { const c = card(name, big); box.append(c.el); c.el.scrollIntoView({ behavior: 'smooth', block: 'end' }); return c; };
+    const done = (c) => { box.append(c.el); c.el.classList.remove('pending'); c.el.scrollIntoView({ behavior: 'smooth', block: 'end' }); };
+    const dc = pending(cfg ? 'BRAG direct · no LLM' : 'BRAG', true), rc = cfg ? pending('BRAG + LLM', true) : null, pc = pending(cfg ? 'RAG + LLM' : 'RAG', false);
+
+    /* retrieval, both sides (real work, timed): RAG searches the sentences; Bigger finds facts by logic */
+    let t = performance.now(); const p = D.plainRag(ix, q); const pF = ragFacts(p); const pFind = performance.now() - t; const pClash = p.found.filter((x) => D.check(kb, x.chunk).clash).length;
+    t = performance.now(); const r = D.biggerRetrieve(kb, q); r.missing ??= []; const w = r.missing.length ? null : worded(q); const rF = bragFacts(r); const rFind = performance.now() - t;
+    const knowsNot = r.by !== 'bigger' && /don't know/i.test(r.asked?.said ?? '');
+    const raw = r.missing.length || knowsNot ? null : w ? (w.said || (w.asks.length ? w.asks[0] : null)) : r.answer;
+    const said = raw != null ? cap(raw) : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
+    const bFacts = rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source }));
+    const chainOf = (because) => String(because ?? '').split(':')[0].replace(/\s*->\s*thing\b/, '').replace(/->/g, '→');
+    const bragSteps = async (c) => { c.step(`Retrieving facts by logic · ${r.facts.length} found${r.keptOut.length ? `, ${r.keptOut.length} kept out` : ''}`); await pause(140);
+      if (r.by === 'bigger' && /->/.test(r.because ?? '')) { c.step(`Following ${chainOf(r.because)}`); await pause(160); }
+      c.step(r.by === 'bigger' ? 'Deducing' : r.missing.length ? `No fact mentions ${r.missing.join(', ')}` : knowsNot ? 'Not told' : 'Picking the best fact'); await pause(120);
+      if (w) { c.step(`Wording with the subject: ${w.applied[0]}`); await pause(120); } };
+
+    /* BRAG direct: no LLM, 0 tokens */
+    const dg = grade(q, raw);
+    const runDirect = async () => { await bragSteps(dc); await typeIn(dc, said); dc.stop(rFind);
+      dc.set(said, dg, [ms(rFind), '0 LLM tokens', r.by === 'bigger' ? `because ${r.because}` : r.missing.length ? 'does not know' : `${r.facts.length} facts`, ...(w?.asks ?? []).map((x) => ({ warn: `Bigger asks: ${x}` })), ...(w?.guesses ?? []).map((x) => `reading: ${x}`), w ? `worded by: ${w.applied.join(' ')}` : null, cfg ? null : skipNote], () => proof(r, null, w), raw == null, bFacts);
+      done(dc); lastTx = { question: q, answer: raw ?? null, by: r.by, facts: r.facts.map((f) => ({ fact: f.s, source: f.source.kind === 'paragraph' ? `paragraph ${f.source.para}` : f.source.kind, because: f.source.because ?? f.because ?? null })) }; if ($('txon').checked) transformInto(dc.el, lastTx); };
+
+    /* the answer step for each side, streamed; both sides in parallel (the browser model takes one at a time) */
+    let pLLM = null, rLLM = null, pAns = p.answer, rAns = raw, pMs = pFind, rMs = rFind;
+    const ask1 = async (c, facts, draft) => { if (!cfg || !facts.length) return null; c.tok.up = Math.ceil((window.LLM.MODES[mode].length + facts.join(' ').length + q.length) / 4);
+      c.step(`${mode === 'rephrase' ? 'Rephrasing' : 'Generating'} with ${cfg.model || cfg.kind}`);
+      const x = await side(cfg, facts, q, draft, (text) => { c.stream(text); c.tok.down = Math.ceil(text.length / 4); });
+      if (x && !x.error) { if (x.inTok != null) c.tok.up = x.inTok; if (x.outTok != null) c.tok.down = x.outTok; } return x; };
+    const runRag = async () => { const t1 = performance.now(); pc.step(`Searching the sentences · ${p.found.length} passages`); await pause(140);
+      pLLM = await ask1(pc, pF, p.answer); pMs = pFind + (pLLM?.ms ?? 0);
+      const ok = pLLM && !pLLM.error; pAns = ok ? pLLM.text : p.answer; const shown = pAns ?? (ok ? 'I don\'t know.' : null);
+      if (!ok) { pc.step(`Picking the best sentence`); await pause(100); if (shown) await typeIn(pc, shown); }
+      pc.stop(ok ? pMs : pFind);
+      pc.set(shown, grade(q, pAns), [ms(ok ? pMs : pFind), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pLLM?.error ? { warn: `LLM failed: ${pLLM.error}. Shown without it.` } : null, ok ? `before the LLM: "${p.answer ?? 'none'}"` : null, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null, skipNote], () => howRag(p, pLLM), pAns == null, pF.map((x) => ({ s: x })));
+      done(pc); };
+    const runBrag = async () => { if (!rc) return; const t1 = performance.now(); await bragSteps(rc);
+      rLLM = await ask1(rc, rF, raw); rMs = rFind + (rLLM?.ms ?? 0);
+      const ok = rLLM && !rLLM.error; rAns = ok ? rLLM.text : raw; const shown = ok ? rLLM.text ?? 'I don\'t know.' : said; if (!ok) await typeIn(rc, shown);
+      rc.stop(rMs);
+      rc.set(shown, grade(q, rAns), [ms(rMs), tokLine(rLLM, Math.ceil(rF.join(' ').length / 4)), `${rF.length} facts`, rLLM?.error ? { warn: `LLM failed: ${rLLM.error}. Shown without it.` } : null, ok ? `before the LLM: "${raw ?? 'I don\'t know'}"` : null], () => proof(r, rLLM, w), rAns == null, bFacts);
+      done(rc); };
+    if (cfg?.kind === 'webllm') { await Promise.all([runDirect(), runRag().then(runBrag)]); } else await Promise.all([runDirect(), runRag(), runBrag()]);
+
     const llmOut = (x) => x ? (x.error ? { error: x.error, prompt: x.sent } : { text: x.raw, prompt: x.sent, tokens: (x.inTok ?? 0) + (x.outTok ?? 0) }) : null;
-    last = { q, rag: { answer: pAns, ownAnswer: p.answer, llm: llmOut(pLLM), facts: pF }, brag: { answer: rAns, direct: { answer: raw, ms: dMs, tokens: 0, subjectLines: w?.applied ?? [], asks: w?.asks ?? [], readings: w?.guesses ?? [], engineSaid: r.answer ?? null }, by: r.by, because: r.because ?? null, llm: llmOut(rLLM), facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
-    tally(score.rag, grade(q, pAns), pTok, pClash, pMs); tally(score.ret, grade(q, rAns), rTok, 0, rMs); tally(score.dir, dg, 0, 0, dMs); renderScore();
+    const pTok = pLLM && !pLLM.error ? (pLLM.inTok ?? 0) + (pLLM.outTok ?? 0) : p.tokens; const rTok = rLLM && !rLLM.error ? (rLLM.inTok ?? 0) + (rLLM.outTok ?? 0) : Math.ceil(rF.join(' ').length / 4);
+    last = { q, rag: { answer: pAns, ownAnswer: p.answer, llm: llmOut(pLLM), facts: pF, ms: pMs }, brag: { answer: rAns, ms: rMs, direct: { answer: raw, ms: rFind, tokens: 0, subjectLines: w?.applied ?? [], asks: w?.asks ?? [], readings: w?.guesses ?? [], engineSaid: r.answer ?? null }, by: r.by, because: r.because ?? null, llm: llmOut(rLLM), facts: r.facts.map((f) => ({ fact: f.s, source: f.source })), keptOut: r.keptOut.map((x) => ({ line: x.line, clash: x.clash, replacedBy: x.replacedBy ?? null })), missing: r.missing ?? [] } };
+    tally(score.rag, grade(q, pAns), pTok, pClash, pMs); tally(score.ret, grade(q, rAns), rTok, 0, rMs); tally(score.dir, dg, 0, 0, rFind); renderScore();
   }
   /* the exact prompt one side sent, for the proof */
   const promptBox = (llm) => { const d = el('div', 'sent'); d.append(el('div', 'tag', `Exact prompt sent, mode "${llm.mode}" (same template on both sides)`)); d.append(el('pre', null, `SYSTEM: ${llm.sent.system}\n\nUSER: ${llm.sent.user}`)); return d; };
@@ -118,15 +151,30 @@
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   function tally(s, g, tokens, clashes, took) { s.ms += took; s.asked++; s.tokens += tokens; s.clashes += clashes; if (g) { s.graded++; s[g]++; } }
 
-  function card(name, big, label = 'How it got this') {
-    const c = el('div', `card${big ? ' bg' : ''}`); const who = el('div', 'who'); who.append(el('span', 'name', name)); c.append(who);
-    const ans = el('div', 'ans none', 'Thinking…'); const m = el('div', 'meta'); c.append(ans, m);
-    const d = el('details', `how${label === 'Proof' ? ' proof' : ''}`); d.append(el('summary', null, label)); c.append(d); let how = () => [];
-    d.addEventListener('toggle', () => { if (d.open && d.children.length === 1) how().forEach((n) => d.append(n)); });
-    return { el: c, set(answer, g, meta, h, none = false, facts = null) { how = h; if (label === 'Proof') d.open = true; if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
+  /* one chat reply: who, the answer, time and tokens; everything else (facts, notes, proof) under a closed "Reasoning" */
+  function card(name, big) {
+    const c = el('div', `card reply pending${big ? ' bg' : ''}`); const who = el('div', 'who'); who.append(el('span', 'name', name)); c.append(who);
+    const live = el('div', 'live'); const spin = el('span', 'spin', '✻'); const verb = el('span', 'verb', 'Starting…'); const tick = el('span', 'tick'); live.append(spin, verb, tick);
+    const steps = el('div', 'steps'); const ans = el('div', 'ans none', ''); const m = el('div', 'meta'); c.append(live, steps, ans, m);
+    /* Claude Code-style live line: a turning glyph, a verb, and a ticker (elapsed · ↑ tokens in · ↓ tokens out) */
+    const GLYPHS = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢']; let g = 0; const t0 = performance.now(); const tok = { up: 0, down: 0 };
+    const fmt = (msv) => (msv < 1000 ? `${Math.round(msv)}ms` : `${(msv / 1000).toFixed(1)}s`); const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+    const paint = (msv) => { tick.textContent = `(${fmt(msv)}${tok.up || tok.down ? ` · ↑ ${k(tok.up)} · ↓ ${k(tok.down)} tokens` : ''})`; };
+    const timer = setInterval(() => { g = (g + 1) % GLYPHS.length; spin.textContent = GLYPHS[g]; paint(performance.now() - t0); }, 110);
+    let cur = null; const doneStep = () => { if (cur) { cur.className = 'st ok'; cur.firstChild.textContent = '✓'; } };
+    const d = el('details', 'how'); d.append(el('summary', null, 'Reasoning')); c.append(d); let how = () => []; const inner = el('div', 'inner'); d.append(inner);
+    d.addEventListener('toggle', () => { if (d.open && !inner.dataset.filled) { inner.dataset.filled = '1'; how().forEach((n) => inner.append(n)); } });
+    return { el: c, tok,
+      say(v) { verb.textContent = v; },
+      step(text) { doneStep(); cur = el('div', 'st run'); cur.append(el('span', 'sti', '•'), el('span', null, text)); steps.append(cur); verb.textContent = text; },
+      stream(text) { ans.className = 'ans'; ans.textContent = text; },
+      stop(realMs) { doneStep(); clearInterval(timer); live.className = 'live done'; spin.textContent = '✓'; verb.textContent = 'Done'; paint(realMs ?? performance.now() - t0); },
+      set(answer, g, meta, h, none = false, facts = null) { how = h; if (g) who.append(el('span', `badge ${g}`, LABEL[g]));
       ans.className = `ans${answer == null || none ? ' none' : ''}`; ans.textContent = answer ?? 'No sentence found.';
-      if (facts) { const fl = el('div', 'cfacts'); fl.append(el('div', 'tag', `Facts (${facts.length})`)); if (!facts.length) fl.append(el('div', 'fs', 'none')); for (const f of facts) { const row = el('div', 'cf'); row.append(el('span', null, f.s)); if (f.src) row.append(el('span', `chip ${f.src.kind.replace(' ', '-')}`, f.src.kind === 'paragraph' ? `¶${f.src.para}` : f.src.kind)); fl.append(row); } c.insertBefore(fl, d); }
-    for (const x of meta) if (x) m.append(typeof x === 'string' ? el('span', null, x) : x.time ? el('span', 'time', `⏱ ${x.time}`) : el('span', 'warn', x.warn)); } };
+      const notes = el('div', 'notes');
+      for (const x of meta) { if (!x) continue; if (x.time) m.append(el('span', 'time', `⏱ ${x.time}`)); else if (x.warn) m.append(el('span', 'warn', x.warn)); else if (/tokens$/.test(x)) m.append(el('span', null, x)); else notes.append(el('div', null, x)); }
+      if (notes.children.length) d.insertBefore(notes, inner);
+      if (facts) { const fl = el('div', 'cfacts'); fl.append(el('div', 'tag', `Facts used (${facts.length})`)); if (!facts.length) fl.append(el('div', 'fs', 'none')); for (const f of facts) { const row = el('div', 'cf'); row.append(el('span', null, f.s)); if (f.src) row.append(el('span', `chip ${f.src.kind.replace(' ', '-')}`, f.src.kind === 'paragraph' ? `¶${f.src.para}` : f.src.kind)); fl.append(row); } d.insertBefore(fl, inner); } } };
   }
   const pass = (r, drop, extra) => { const p = el('div', `pass${drop ? ' drop' : ''}`); p.append(el('div', 'tag', `passage ${r.chunk.id} · score ${r.score.toFixed(2)}${extra ? ' · ' + extra : ''}`)); p.append(el('div', 't', r.chunk.text)); return p; };
   function howRag(p, llm) {
@@ -304,7 +352,7 @@
      completed from the words Bigger knows plus the table's names and values; words Bigger can't read are named under the box */
   let sug = null, caseOf = new Map(); const KEEP_LOWER = new Set(['a', 'an', 'the', 'is', 'in', 'of']);
   function buildSuggester() {
-    const words = new Set(); for (const w of B.allowedWords(kb.world, B.engineSource)) words.add(w);
+    const words = new Set(); for (const w of B.allowedWords(kb.world, B.engineSource)) words.add(w); for (const l of [...B.baseLessons.map((x) => x.line), ...kb.report.filter((x) => x.kept).map((x) => x.line)]) for (const w of l.toLowerCase().match(/[a-z']+/g) ?? []) words.add(w);
     caseOf = new Map(); for (const m of `${$('docs').value} ${JSON.stringify(records() ?? [])}`.matchAll(/\b[A-Z][a-z']+\b/g)) if (!caseOf.has(m[0].toLowerCase())) caseOf.set(m[0].toLowerCase(), m[0]);
     for (const r of records() ?? []) for (const v of Object.values(r)) for (const w of String(v ?? '').toLowerCase().match(/[a-z']+/g) ?? []) words.add(w);
     const lines = [...$('docs').value.split(/\n+/), ...chatLines, ...B.baseLessons.map((l) => l.line)];
