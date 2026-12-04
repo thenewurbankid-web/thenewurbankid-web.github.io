@@ -353,6 +353,7 @@ sequenceDiagram
   <li>A place told twice is noticed as a move (engine step 30). The BRAG subject asks which is right; "When a place changes, I keep the newest." keeps the newest instead.</li>
   <li>With no LLM, the RAG side uses a sentence picker that can't answer yes or no. Choose an LLM for a fair baseline.</li>
   <li>The three examples are small and written for the demo in the English Bigger reads. They are not a benchmark.</li>
+  <li><b>Known limits of today's engine (independent sweep, 82 cases, Dec 4 2026).</b> These shapes can store a false fact or give a confident wrong answer: "not" and "no" (also nobody, nothing); short forms of "not" without the Everyday basics; some, most, a few, every; past tense and moves; hearsay and belief ("Tom says ..."); if-lines and comparisons; possessives; odd word order; pronouns; numbers over 10; definition lines ("X is when Y", "is to not"). The demo's 34 of 34 is on data that does not use them. Fixes are in progress as engine steps; until they land, the examples and Everyday basics avoid these shapes.</li>
 </ul>
 
 

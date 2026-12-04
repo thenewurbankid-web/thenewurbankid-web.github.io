@@ -446,6 +446,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 .prompts { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .prompts li { margin: 4px 0; } .prompts button { margin-left: 6px; }
 .choices.mine { margin-top: 12px; } .mine .mh { grid-column: 1 / -1; font-weight: 600; font-size: 13px; color: var(--muted); } .mineitem { cursor: default; } .mineitem .mrow { display: flex; gap: 6px; margin-top: 8px; }
 #llmchoices { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 1000px) { #llmchoices { grid-template-columns: 1fr 1fr; } } @media (max-width: 520px) { #llmchoices { grid-template-columns: 1fr; } }
+.limits { margin: 0 0 16px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent); border-radius: var(--r); font-size: 13.5px; color: var(--muted); } .limits summary { cursor: pointer; } .limits b { color: var(--text); } .limits ul { margin: 6px 0; padding-left: 18px; } .limits li { margin: 4px 0; }
 </style>
 </head>
 <body>
@@ -636,6 +637,16 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="try" id="tryrow"></div>
     <div class="runbar" id="runbar"></div>
     <div class="score" id="score" data-testid="score"></div>
+    <details class="limits" data-testid="known-limits"><summary><b>Known limits.</b> The 34 of 34 is on this demo's data, which does not use the shapes below. Fixes are in progress.</summary>
+      <p>An independent sweep of 82 cases (Dec 4) found that today's engine can store a false fact, or answer wrongly with confidence, when a line uses:</p>
+      <ul><li><b>"not" and "no":</b> "Zed is not at the park." is read as "Zed is at the park."; "Jod has no eggs." as "Jod has eggs."; also nobody, nothing.</li>
+        <li><b>Short forms of "not":</b> isn't, doesn't, can't, cannot, never, when the Everyday basics lines are not there to expand them.</li>
+        <li><b>Some, most, a few, every:</b> "Some cats are red." is read as "Cats are red."</li>
+        <li><b>Past tense:</b> "Zed was at the park." is read as "Zed is at the park.", and a later move may not update the place.</li>
+        <li><b>Hearsay and belief:</b> "Tom says Zed is at the park." is taken as fact.</li>
+        <li><b>Also:</b> if-lines and comparisons, possessives ("Zed's cat is red."), odd word order, pronouns, numbers over 10, and definition lines ("X is when Y").</li></ul>
+      <p>Safe today: "I don't know" when it was not taught. Until the engine steps land, keep to the simple shapes the examples use. The full list: <a href="spec.html#b8">Limitations</a>.</p>
+    </details>
     <div class="composer" id="composer">
       <div class="sugg" id="sugq" data-testid="suggest-chat" aria-label="Suggested next words"></div>
       <form id="ask"><select id="qmode" aria-label="How Bigger takes this line" data-testid="chat-mode" title="Auto: the BRAG subject's listening lines decide (question, request, or something to learn)"><option value="auto">Auto</option><option value="ask">Ask</option><option value="tell">Tell</option></select><select id="pace" hidden aria-label="Thinking line speed" data-testid="think-pace" title="How fast the thinking line replays Bigger's steps. Display only: the real time is shown when done."><option value="750">Think: reading speed</option><option value="250">Think: fast</option><option value="0">Think: instant</option></select><textarea id="q" rows="3" data-testid="chat-input" autocomplete="off" placeholder="Ask, ask for things (List the coats in the loft), or tell a fact. Enter sends; Shift+Enter is a new line." aria-label="Question"></textarea><button class="btn" type="submit" data-testid="chat-send">Send</button></form>
