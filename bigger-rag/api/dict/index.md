@@ -2,14 +2,14 @@
 title: Dict
 kind: namespace
 longname: Dict
-description: "The web dictionary: when a word is new to Bigger, look it up and turn the entry into ONE plain line Bigger can read, \"<word> means .\". Nothing is copied: only a pointer from the new word to a known one. Sources, tried in order: dictionaryapi.dev (free, no key), then Wiktionary's definition API (origin allowed). The line is only offered; the page marks it unconfirmed until the visitor accepts it."
+description: "The web dictionary: when a word is new to Bigger, look it up. A synonym made of words Bigger knows becomes ONE line \"<word> means <synonym>.\"; the source's definition is kept as it was written, with its source, and shown only when Bigger does not know. Sources, tried in order: dictionaryapi.dev (free, no key), then Wiktionary's definition API (origin allowed). The line is only offered; the page marks it unconfirmed until the visitor accepts it."
 ---
 
 # Dict
 
 <SourceLink href="/bigger-rag/api/source/dict-js/#L8" label="dict.js:8" />
 
-The web dictionary: when a word is new to Bigger, look it up and turn the entry into ONE plain line Bigger can read, "\<word> means [.". Nothing is copied: only a pointer from the new word to a known one. Sources, tried in order: dictionaryapi.dev (free, no key), then Wiktionary's definition API (origin allowed). The line is only offered; the page marks it unconfirmed until the visitor accepts it.]()
+The web dictionary: when a word is new to Bigger, look it up. A synonym made of words Bigger knows becomes ONE line "\<word> means \<synonym>."; the source's definition is kept as it was written, with its source, and shown only when Bigger does not know. Sources, tried in order: dictionaryapi.dev (free, no key), then Wiktionary's definition API (origin allowed). The line is only offered; the page marks it unconfirmed until the visitor accepts it.
 
 ---
 
@@ -19,29 +19,10 @@ The web dictionary: when a word is new to Bigger, look it up and turn the entry 
 
 <MemberMeta badges="static" sourceHref="/bigger-rag/api/source/dict-js/#L27" sourceLabel="dict.js:27" />
 
-Candidate meanings, best first: synonyms, then the head of each definition, as a pair and word by word ("Condensed water falling from a cloud" -> "condensed water", "condensed", "water", "falling"). A definition that uses the word itself is skipped.
+Synonyms only, made of plain words: a synonym can stand in for the word ("purchase" -> "buy"). The head of a definition can not ("rain" is not "water", "snow" is not "from"), so definitions are never turned into synonyms.
 
-<MemberHeading
-  id="lookup"
-  depth="3"
-  name="lookup"
-  sig="lookup(
-	word: string,
-	knows,
-	get,
-): Promise.<{word: string, line: (string|null), means: (string|null), source: (string|null), url: (string|null), tried: Array.<string>, definition: (string|null)}>"
-/>
+<MemberHeading id="definitionof" depth="3" name="definitionOf" sig="definitionOf()" />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/dict-js/#L44" sourceLabel="dict.js:44" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/dict-js/#L33" sourceLabel="dict.js:33" />
 
-Look a word up and pick the first meaning made only of words Bigger knows.
-
-**Parameters**
-
-- `word` (string) — the new word
-- `knows`
-- `get`
-
-**Returns**
-
-- `Promise.<{word: string, line: (string|null), means: (string|null), source: (string|null), url: (string|null), tried: Array.<string>, definition: (string|null)}>`
+The definition to keep, as the source wrote it: the first one that does not use the word itself ("To have rain fall" says nothing new).

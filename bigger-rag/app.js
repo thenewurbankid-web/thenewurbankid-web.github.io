@@ -171,7 +171,7 @@
     if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); moreBox.append(all); }
     const web = el('details', 'fine'); web.append(el('summary', null, 'How Bigger uses the web'));
-    for (const t of ['Off by default. Turn on "Use the web" under the chat box. Nothing is looked up until you do.', 'When a word in your question is new to Bigger, the page asks a free dictionary: dictionaryapi.dev first, then Wiktionary. Only the word is sent.', 'From the entry it keeps ONE line, "<word> means <a word Bigger knows>." (a synonym or the head of a definition), so nothing is copied. The lookup shows in the thinking line.', 'It teaches a word, not facts about the world: asked "What is rain?", Bigger keeps "Rain means water." and answers that this is all it holds. To know more, teach it more lines.', 'The line is used at once and marked unconfirmed, with its source, under "Words Bigger knows". Accept it, or remove it: Bigger is then exactly as before.', 'synonyms.com (STANDS4) needs a key of your own and is not wired in yet.']) web.append(el('p', null, t)); moreBox.append(web);
+    for (const t of ['Off by default. Turn on "Use the web" under the chat box. Nothing is looked up until you do.', 'When a word in your question is new to Bigger, the page asks a free dictionary: dictionaryapi.dev first, then Wiktionary. Only the word is sent.', 'Word by word until it resolves: Bigger keeps the simplest definition (the one with the fewest words it does not know), then looks up each new word in it the same way, simplest first, until every word reaches words it knows. At most 12 lookups per question, as a safety net. The whole chain shows in the thinking line.', 'A definition is kept as the source wrote it, with its source, and is never read as facts: asked "What is snow?", Bigger says it does not know and quotes the definition, marked unconfirmed. Only a real synonym made of words Bigger knows becomes a line it uses, "<word> means <synonym>." ("Purchase means buy.").', 'Everything is listed under "Words Bigger knows". Accept it, or remove it: Bigger is then exactly as before.', 'synonyms.com (STANDS4) needs a key of your own and is not wired in yet.']) web.append(el('p', null, t)); moreBox.append(web);
     const agd = el('details', 'fine'); agd.append(el('summary', null, 'Claude in Chrome and the page tools'));
     for (const t of ['The page offers its tools to browser agents: WebMCP where the browser has it, and window.BRAG for any script. An agent should call guide first: it explains the page, the rules, and every tool.', 'Pick "Claude in Chrome" as the model and the LLM windows wait for Claude: it reads each step with get_pending_llm_task and answers with submit_llm_answer, under the same prompt and card checks as any model.', 'Claude can make examples for you (create_example), run their test questions (run_test_questions), and delete them. They stay in your browser under "Made by Claude".', 'The page only knows an agent is here once it calls a tool; then the "Agent connected" chip lights up.']) agd.append(el('p', null, t)); moreBox.append(agd);
     const gap = el('details', 'fine'); gap.append(el('summary', null, 'Known gaps'));
@@ -306,18 +306,34 @@
     return { so: null, because: names(r.because) }; }
   /* the web dictionary (off by default): a word new to Bigger is looked up, and the entry becomes ONE line, "<word> means <words it knows>.",
      kept apart from the basics and marked unconfirmed until the visitor accepts it. Remove it and Bigger is exactly as before. */
-  let webLines = (() => { try { return JSON.parse(localStorage.getItem('bigger-web-words') ?? '[]'); } catch { return []; } })();
+  /* v2: a line only from a synonym; the definition kept apart (older saves picked words from definitions, "Snow means from": dropped) */
+  let webLines = (() => { try { return JSON.parse(localStorage.getItem('bigger-web-words') ?? '[]').filter((x) => x.v === 2); } catch { return []; } })();
   const saveWeb = () => { try { localStorage.setItem('bigger-web-words', JSON.stringify(webLines)); } catch { /* private mode */ } };
-  const webText = () => webLines.map((x) => x.line).join('\n');
-  async function learnFromWeb(line) { if (!sug || !window.Dict) return []; const notes = [];
-    const fresh = [...new Set(sug.unknown(line).map((u) => u.word.toLowerCase()))].filter((w) => !caseOf.has(w) && !webLines.some((x) => x.word === w)).slice(0, 3);
-    for (const w of fresh) { const r = await window.Dict.lookup(w, (x) => knownWords.has(x)); notes.push(r);
-      if (r.line) webLines.push({ word: r.word, line: r.line, source: r.source, url: r.url, definition: r.definition, ok: false, at: new Date().toISOString().slice(0, 10) }); }
-    if (notes.some((n) => n.line)) { saveWeb(); readSubject(); buildSuggester(); renderWeb(); }
+  const webText = () => webLines.map((x) => x.line).filter(Boolean).join('\n');
+  /* word by word until it resolves, simplest path first: a new word is looked up and I keep its SIMPLEST definition (fewest words
+     I don't know); the words of it that I don't know are looked up next, the simplest definitions' words first, until every word
+     reaches words I know. WEB_MAX lookups is only a safety net. All of it stays unconfirmed. */
+  const WEB_MAX = 12;
+  const newWordsIn = (text, seen) => [...new Set(sug.unknown(text).map((u) => u.word.toLowerCase()))].filter((w) => !caseOf.has(w) && !seen.has(w) && /^[a-z']{2,}$/.test(w));
+  async function learnFromWeb(line) { if (!sug || !window.Dict) return []; const notes = []; const seen = new Set(webLines.map((x) => x.word));
+    let frontier = newWordsIn(line, seen).slice(0, 3).map((w) => ({ w, parent: null, depth: 0, cost: 0 })); for (const x of frontier) seen.add(x.w); let n = 0;
+    while (frontier.length && n < WEB_MAX) { frontier.sort((a, b) => a.cost - b.cost || a.depth - b.depth);
+      const batch = frontier.splice(0, Math.min(4, WEB_MAX - n)); n += batch.length;
+      const got = await Promise.all(batch.map(async (x) => ({ ...x, r: await window.Dict.lookup(x.w, (k) => knownWords.has(k)) })));
+      for (const g of got) { const r = g.r;
+        /* the simplest definition: fewest words I don't know (and not yet looked up), then the shortest */
+        const scored = (r.definitions ?? []).map((d) => ({ ...d, nw: newWordsIn(d.text, seen) })).sort((a, b) => a.nw.length - b.nw.length || a.text.length - b.text.length);
+        const best = scored[0]; if (best) { r.definition = best.text; r.pos = best.pos; }
+        const inDef = best ? best.nw : [];
+        notes.push({ ...r, depth: g.depth, parent: g.parent, newWords: inDef });
+        if (r.line || r.definition) webLines.push({ v: 2, word: r.word, line: r.line, source: r.source, url: r.url, definition: r.definition, pos: r.pos, parent: g.parent, ok: false, at: new Date().toISOString().slice(0, 10) });
+        for (const w of inDef) { seen.add(w); frontier.push({ w, parent: r.word, depth: g.depth + 1, cost: g.cost + inDef.length }); } } }
+    if (notes.length) notes.left = frontier.map((x) => x.w);
+    if (notes.some((x) => x.line || x.definition)) { saveWeb(); readSubject(); buildSuggester(); renderWeb(); }
     return notes; }
   function renderWeb() { const box = $('weblearned'); if (!box) return; box.replaceChildren(); if (!webLines.length) { box.hidden = true; return; } box.hidden = false;
-    box.append(el('div', 'wlh', `Learned from the web (${webLines.length}). Unconfirmed lines are used, and marked, until you accept them.`));
-    for (const x of webLines) { const row = el('div', `wlr${x.ok ? ' ok' : ''}`); row.dataset.testid = 'web-word'; row.append(el('code', null, x.line), el('span', 'src', `${x.ok ? 'accepted' : 'unconfirmed'} · from ${x.source}`));
+    box.append(el('div', 'wlh', `Learned from the web (${webLines.length}). A synonym line is used, and marked, until you accept it. A definition is only quoted when I don't know.`));
+    for (const x of webLines) { const row = el('div', `wlr${x.ok ? ' ok' : ''}`); row.dataset.testid = 'web-word'; row.append(el('code', null, x.line ?? `${cap(x.word)}: ${x.definition}`), el('span', 'src', `${x.line ? '' : 'definition, quoted, not read as facts · '}${x.parent ? `a word in "${x.parent}" · ` : ''}${x.ok ? 'accepted' : 'unconfirmed'} · from ${x.source}`));
       if (x.definition) row.title = `${x.source}: ${x.definition}`;
       if (!x.ok) { const a = el('button', 'btn sm', 'Accept'); a.dataset.testid = 'web-accept'; a.onclick = () => { x.ok = true; saveWeb(); renderWeb(); }; row.append(a); }
       const rm = el('button', 'btn sm ghost', 'Remove'); rm.dataset.testid = 'web-remove'; rm.onclick = () => { webLines = webLines.filter((y) => y !== x); saveWeb(); readSubject(); buildSuggester(); renderWeb(); }; row.append(rm); box.append(row); } }
@@ -364,8 +380,10 @@
     const why = h.reasons && raw != null && rs ? (h.reasons === 'why' && rs.so ? `${rs.so} Because ${rs.because}.` : `${dot(raw)}${rs.so ? ` ${rs.so}` : ''} Because ${rs.because}.`) : null;
     const guess = skipped.length && raw != null ? `Reading it without ${skipped.map((x) => `"${x}"`).join(', ')}, a word I was not taught: ` : '';
     /* when Bigger does not know, it still says what it holds about a word of the question: its "X means Y." line (from the web: marked) */
+    const chainOf2 = (w) => { const out = []; const walk = (p) => { for (const y of webLines.filter((z) => z.parent === p)) { out.push(y.word); walk(y.word); } }; walk(w); return out; };
+    const defLines = raw == null ? webLines.filter((x) => x.definition && !x.parent && new RegExp(`(^|[^a-z'])${x.word}(?![a-z'])`, 'i').test(line)).map((x) => `${x.source} says (unconfirmed): ${cap(x.word)}${x.pos ? ` (${x.pos})` : ''}: ${x.definition.replace(/([^.!?])$/, '$1.')}${chainOf2(x.word).length ? ` (I looked up the words in it too: ${chainOf2(x.word).join(', ')}.)` : ''}`) : [];
     const meantLines = raw == null ? more.means.filter(([a]) => new RegExp(`(^|[^a-z'])${a}(?![a-z'])`, 'i').test(line)).map(([a, b]) => { const wl = webLines.find((x) => x.word === a); return `${cap(a)} means ${b}${wl ? ` (from ${wl.source}${wl.ok ? '' : ', unconfirmed'})` : ''}.`; }) : [];
-    const heldNote = meantLines.length ? ` All I hold about it: ${meantLines.join(' ')}` : '';
+    const heldNote = `${meantLines.length ? ` All I hold about it: ${meantLines.join(' ')}` : ''}${defLines.length ? ` ${defLines.join(' ')}` : ''}`;
     const said0 = raw != null ? `${guess}${why ?? (guess && rs?.so ? `${dot(raw)} ${rs.so}` : cap(raw))}` : listed ? `I don't know (${listed.why}).` : knowsNot ? `I don't know (${r.asked.because || 'not told'}).` : r.missing.length ? `I don't know. No fact I hold mentions ${r.missing.map((x) => `"${x}"`).join(', ')}.` : 'I don\'t know.';
     const said = raw == null ? `${said0}${heldNote}` : said0;
     const bFacts = rF.map((x) => ({ s: x, src: (r.facts.find((f) => f.s === x) ?? {}).source }));
@@ -378,7 +396,11 @@
     /* the thinking line, high level (owner Dec 4): 3 or 4 plain sentences of what Bigger is doing, built from this turn's data.
        Every detail (each fact, the chain, the subject lines) goes quietly into the chain that opens on click. */
     const bragSteps = async (c) => { const say = async (text, who = 'bigger') => { c.step(text, who); await pause(pace()); }; const note = (text, who = 'bigger') => c.step(text, who, true);
-      for (const n of webNotes) { await say(`Looking up "${n.word}" on the web.`, 'search'); note(n.line ? `Learned from ${n.source}: ${n.line} Unconfirmed until you accept it.` : `No meaning made of words I know (tried ${n.tried.join(', ')}).`, 'search'); }
+      for (const n of webNotes.filter((x) => !x.parent)) await say(`Looking up "${n.word}" on the web, word by word until it resolves (simplest definitions first).`, 'search');
+      for (const n of webNotes) { const pre = `${'  '.repeat(n.depth)}${n.parent ? `↳ in "${n.parent}": ` : ''}`;
+        note(n.definition || n.line ? `${pre}${n.word}${n.form ? ` (as "${n.form}")` : ''}: ${n.definition ?? ''}${n.line ? ` (synonym: ${n.line})` : ''} · ${n.source}, unconfirmed${n.newWords.length ? `. New to me: ${n.newWords.join(', ')}` : ''}` : `${pre}${n.word}: no entry (tried ${n.tried.join(', ')})`, 'search'); }
+      if (webNotes.length) { const none = webNotes.filter((x) => !x.definition && !x.line).map((x) => x.word);
+        note(webNotes.left?.length ? `Stopped after ${WEB_MAX} lookups (a safety net). Still new to me: ${[...webNotes.left, ...none].join(', ')}.` : none.length ? `Resolved except ${none.join(', ')}: no dictionary entry.` : 'Resolved: every word of these definitions is one I know or have just looked up.', 'search'); }
       await say('Understanding the question.');
       if (h.heard) note(`I heard: ${h.heard}`); if (heard) note(`A request (${heard.because}).${heard.asked ? ` I ask: ${heard.asked}` : ''}`);
       if (skipped.length) note(`I was not taught ${skipped.map((x) => `"${x}"`).join(', ')}, so I read the question without it.`);

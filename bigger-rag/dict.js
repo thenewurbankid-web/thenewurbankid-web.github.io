@@ -1,6 +1,6 @@
 /**
- * The web dictionary: when a word is new to Bigger, look it up and turn the entry into ONE plain line Bigger can read,
- * "<word> means <a word Bigger knows>.". Nothing is copied: only a pointer from the new word to a known one.
+ * The web dictionary: when a word is new to Bigger, look it up. A synonym made of words Bigger knows becomes ONE line
+ * "<word> means <synonym>."; the source's definition is kept as it was written, with its source, and shown only when Bigger does not know.
  * Sources, tried in order: dictionaryapi.dev (free, no key), then Wiktionary's definition API (origin allowed).
  * The line is only offered; the page marks it unconfirmed until the visitor accepts it.
  * @namespace Dict
@@ -19,34 +19,44 @@
   function readWiktionary(json) { const out = { synonyms: [], definitions: [] };
     for (const m of json?.en ?? []) for (const d of m.definitions ?? []) { const text = String(d.definition ?? '').replace(/<[^>]+>/g, '').trim(); if (text) out.definitions.push({ pos: m.partOfSpeech?.toLowerCase(), text }); }
     return out; }
-  const STOP = new Set(['a', 'an', 'the', 'to', 'of', 'or', 'and', 'in', 'on', 'by', 'for', 'with', 'as', 'that', 'which', 'something', 'someone', 'one', 'is', 'be']);
   /**
-   * Candidate meanings, best first: synonyms, then the head of each definition, as a pair and word by word ("Condensed water falling from a cloud" -> "condensed water", "condensed", "water", "falling"). A definition that uses the word itself is skipped.
+   * Synonyms only, made of plain words: a synonym can stand in for the word ("purchase" -> "buy").
+   * The head of a definition can not ("rain" is not "water", "snow" is not "from"), so definitions are never turned into synonyms.
    * @memberof Dict
    */
-  function candidates(entry, word = '') { const c = []; const self = word.toLowerCase();
-    for (const s of entry.synonyms) c.push(s.toLowerCase());
-    for (const d of entry.definitions) { const words = d.text.toLowerCase().replace(/\(.*?\)/g, '').match(/[a-z']+/g) ?? [];
-      /* a definition that uses the word itself ("To have rain fall") says nothing new about it: skip it */
-      if (self && words.some((w) => w === self || w.startsWith(self) && w.length <= self.length + 2)) continue;
-      /* the head: the words before the first small word ("Condensed water falling | from a cloud") */
-      const head = []; for (const w of words) { if (STOP.has(w)) { if (head.length) break; continue; } head.push(w); }
-      if (head.length >= 2) c.push(head.slice(0, 2).join(' ')); c.push(...head); }
-    return [...new Set(c)].filter((x) => /^[a-z' ]+$/.test(x) && x.split(' ').length <= 3); }
+  function candidates(entry, word = '') { const self = word.toLowerCase();
+    return [...new Set(entry.synonyms.map((x) => x.toLowerCase().trim()))].filter((x) => x !== self && /^[a-z' ]+$/.test(x) && x.split(' ').length <= 3); }
   /**
-   * Look a word up and pick the first meaning made only of words Bigger knows.
+   * The definition to keep, as the source wrote it: the first one that does not use the word itself ("To have rain fall" says nothing new).
+   * @memberof Dict
+   */
+  function definitionOf(entry, word = '') { const self = word.toLowerCase();
+    const clean = (t) => t.replace(/\s+/g, ' ').trim();
+    const uses = (t) => (t.toLowerCase().match(/[a-z']+/g) ?? []).some((w) => w === self || (w.startsWith(self) && w.length <= self.length + 2));
+    const all = entry.definitions.map((d) => ({ pos: d.pos ?? null, text: clean(d.text) })).filter((d) => d.text);
+    return all.find((d) => !uses(d.text)) ?? all[0] ?? null; }
+  /**
+   * Look a word up. Returns a synonym line ("<word> means <synonym>.") only when a synonym is made of words Bigger knows,
+   * and the source's own definition either way. The definition is never read as facts: the page shows it, marked unconfirmed, when Bigger does not know.
    * @memberof Dict
    * @param {string} word the new word
    * @param {(w: string) => boolean} knows true when Bigger knows a word
    * @param {typeof fetch} [get] fetch, for tests
-   * @returns {Promise<{word: string, line: string|null, means: string|null, source: string|null, url: string|null, tried: string[], definition: string|null}>}
+   * @returns {Promise<{word: string, line: string|null, means: string|null, source: string|null, url: string|null, tried: string[], definition: string|null, pos: string|null, definitions?: {pos: string|null, text: string}[]}>} definitions: every one that does not use the word itself, for the page to pick the simplest
    */
-  async function lookup(word, knows, get = fetch) { const w = word.toLowerCase(); const tried = [];
+  /** Simpler forms to try when a word has no entry of its own: "falls" -> "fall", "falling" -> "fall", "made" has its own. @memberof Dict */
+  const formsOf = (w) => [...new Set([w, w.replace(/ies$/, 'y'), w.replace(/es$/, ''), (/ss$/.test(w) ? w : w.replace(/s$/, '')), w.replace(/ing$/, ''), w.replace(/ing$/, 'e'), w.replace(/([a-z])\1ing$/, '$1'), w.replace(/ied$/, 'y'), w.replace(/ed$/, ''), w.replace(/d$/, '')])].filter((x) => x.length >= 2);
+  async function lookup(word, knows, get = fetch) { const w0 = word.toLowerCase(); let last = null;
+    for (const f of formsOf(w0)) { const r = await lookupOne(f, knows, get); if (r.line || r.definition) return { ...r, word: w0, form: f === w0 ? null : f }; last = last ?? r; }
+    return last; }
+  async function lookupOne(word, knows, get) { const w = word.toLowerCase(); const tried = [];
     for (const s of SOURCES) { const url = s.url(w); tried.push(s.name);
       try { const r = await get(url); if (!r.ok) continue; const entry = s.read(await r.json());
-        const means = candidates(entry, w).find((x) => x !== w && x.split(' ').every((p) => knows(p)));
-        if (means) return { word: w, means, line: `${w[0].toUpperCase()}${w.slice(1)} means ${means}.`, source: s.name, url, tried, definition: entry.definitions[0]?.text ?? null };
+        const means = candidates(entry, w).find((x) => x.split(' ').every((p) => knows(p))) ?? null; const d = definitionOf(entry, w);
+        const self = (t) => (t.toLowerCase().match(/[a-z']+/g) ?? []).some((x) => x === w || (x.startsWith(w) && x.length <= w.length + 2));
+        const definitions = entry.definitions.map((x) => ({ pos: x.pos ?? null, text: x.text.replace(/\s+/g, ' ').trim() })).filter((x) => x.text && !self(x.text));
+        if (means || d) return { word: w, means, line: means ? `${w[0].toUpperCase()}${w.slice(1)} means ${means}.` : null, source: s.name, url, tried, definition: d?.text ?? null, pos: d?.pos ?? null, definitions };
       } catch { /* blocked, offline or no entry: try the next source */ } }
-    return { word: w, line: null, means: null, source: null, url: null, tried, definition: null }; }
-  window.Dict = { lookup, candidates, SOURCES: SOURCES.map((s) => s.name) };
+    return { word: w, line: null, means: null, source: null, url: null, tried, definition: null, pos: null, definitions: [] }; }
+  window.Dict = { lookup, formsOf, candidates, definitionOf, SOURCES: SOURCES.map((s) => s.name) };
 })();
