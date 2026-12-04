@@ -4,11 +4,11 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   let ix = null, kb = null, chunks = [], score = null;
 
-  let chatLines = [];
+  let chatLines = [], readMs = 0;
   function apply() {
-    chunks = D.chunksOf($('docs').value); ix = D.index(chunks); kb = D.teach($('docs').value, chatLines);
+    chunks = D.chunksOf($('docs').value); ix = D.index(chunks); const t0 = performance.now(); kb = D.teach($('docs').value, chatLines); readMs = performance.now() - t0;
     $('doccount').textContent = `${chunks.length} passages`;
-    const kept = kb.report.filter((r) => r.kept).length; $('factcount').textContent = `${kept} of ${kb.report.length} lines learned`;
+    const kept = kb.report.filter((r) => r.kept).length; $('factcount').textContent = `${kept} of ${kb.report.length} lines learned · reading took ${ms(readMs).time}`;
     const ul = $('reportlist'); ul.replaceChildren();
     for (const r of kb.report) {
       const kind = r.kept ? 'ok' : r.replacedBy ? 'gone' : r.clash ? 'clash' : r.already ? 'had' : 'no';
@@ -33,7 +33,8 @@
     $('chat').append(t); t.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }
   const blank = () => ({ ms: 0, asked: 0, right: 0, wrong: 0, missed: 0, tokens: 0, clashes: 0, graded: 0 });
-  const isSample = () => !chatLines.length && $('docs').value.trim() === S.docs.trim();
+  const isSample = () => !chatLines.length && [S.docs.trim(), S.docsWrongFirst.trim()].includes($('docs').value.trim());
+  const wrongFirst = () => $('docs').value.trim() === S.docsWrongFirst.trim();
 
   function intro() {
     const chat = $('chat'); chat.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
@@ -41,11 +42,19 @@
     box.append(el('p', null, 'Plain RAG searches the documents and reads the best sentence. RAG + Bigger runs the same search and reader, with Bigger in front:'));
     const ol = el('ol'); for (const s of ['Bigger reads the paragraphs into facts. When its facts hold the answer, it answers straight away and no LLM tokens are spent.', 'Otherwise it widens the search with the groups it holds (a pig is an animal).', 'It reads each passage on top of its facts and drops the ones that clash (5 pigs when it read 3 first).', 'If the question has a word nothing mentions, it says it doesn\'t know instead of guessing.']) ol.append(el('li', null, s));
     box.append(ol);
-    box.append(el('p', null, isSample() ? 'The sample has old, wrong and look-alike passages on purpose. Try a question, or run them all:' : 'Your own text is loaded. Ask a question about it below.'));
+    box.append(el('p', null, !isSample() ? 'Your own text is loaded. Ask a question about it below.' : wrongFirst() ? 'This is the same sample with the old, wrong and look-alike paragraphs moved to the top. Bigger keeps whatever it reads first, so watch it get these wrong:' : 'The sample has old, wrong and look-alike passages on purpose, and it puts the true lines first, which favours Bigger. Try a question, or run them all:'));
     const chips = el('div', 'chips');
-    if (isSample()) { const all = el('button', 'btn', `Run all ${S.questions.length} sample questions`); all.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(all); for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } }
+    if (isSample()) { const all = el('button', 'btn', `Run all ${S.questions.length} sample questions`); all.onclick = () => { for (const x of S.questions) ask(x.q); }; chips.append(all); const wf = el('button', 'btn ghost', wrongFirst() ? 'Back to the sample' : 'Try it with the wrong ones first'); wf.onclick = () => { $('docs').value = wrongFirst() ? S.docs : S.docsWrongFirst; chatLines = []; reset(); }; chips.append(wf);
+      for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } }
     box.append(chips);
-    const fine = el('p', null, 'Bigger only knows what it is told, in plain English, and a small school vocabulary. That is the point: it never makes an answer up, and it tells you which words it could not read.'); fine.style.fontSize = '12.5px'; box.append(fine);
+    const fine = el('div', null); fine.append(el('p', null, 'Read this before trusting the score:'));
+    const caveats = el('ul'); caveats.style.textAlign = 'left'; caveats.style.display = 'inline-block';
+    for (const s of ['With "No LLM" both sides use a simple sentence picker, which is much weaker than real RAG. It can\'t add 4 + 2 or weigh two passages. For a fair baseline, pick an LLM on the left.',
+      'Bigger keeps whatever it reads first. With the true lines first (the sample) it wins; with the wrong lines first it confidently gives the wrong answer. Plain RAG doesn\'t depend on order.',
+      'Bigger answers "no" to a yes/no question about something it was never told (Is a cat an animal? → no). That "no" means "not told", not "false".',
+      'Bigger starts with about 65 school lessons (for example "rex is a dog") and can answer from those too. The "How it got this" panel shows where each fact came from.',
+      'Bigger only reads simple English and a small school vocabulary. Lines it can\'t read are skipped and shown in the facts list.']) caveats.append(el('li', null, s));
+    fine.append(caveats); fine.style.fontSize = '12.5px'; box.append(fine);
     chat.append(box);
   }
 
@@ -53,9 +62,8 @@
   function grade(q, answer) {
     const key = isSample() ? S.questions.find((x) => x.q.toLowerCase() === q.trim().toLowerCase()) : null; if (!key) return null;
     const t = ` ${String(answer ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ')} `, has = (w) => t.includes(` ${w} `);
-    if (answer == null) return key.right.length ? 'missed' : 'right';
+    if (answer == null) return key.unknownOk ? 'right' : 'missed';
     if (key.wrong.some(has)) return 'wrong';
-    if (!key.right.length) return 'wrong';
     return key.right.some(has) ? 'right' : 'missed';
   }
   const LABEL = { right: 'Right', wrong: 'Wrong', missed: 'Missed' };
@@ -76,7 +84,7 @@
     try { pLLM = await side(cfg, p.found.map((r) => r.chunk.text), q); } catch (e) { pLLM = { error: e.message }; }
     const pMs = performance.now() - t; const pClash = p.found.filter((r) => D.check(kb, r.chunk).clash).length;
     const pAns = pLLM ? (pLLM.error ? null : pLLM.text) : p.answer; const pTok = pLLM ? (pLLM.inTok ?? 0) + (pLLM.outTok ?? 0) : p.tokens;
-    pc.set(pLLM?.error ? `LLM error: ${pLLM.error}` : pAns ?? (pLLM ? 'I don\'t know.' : null), pLLM?.error ? null : grade(q, pAns), [ms(pMs), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pClash ? { warn: `${pClash} clash with the facts` } : null], () => howRag(p, pLLM), pAns == null);
+    pc.set(pLLM?.error ? `LLM error: ${pLLM.error}` : pAns ?? (pLLM ? 'I don\'t know.' : null), pLLM?.error ? null : grade(q, pAns), [ms(pMs), tokLine(pLLM, p.tokens), `${p.found.length} passages`, pClash ? { warn: `${pClash} disagree with Bigger's facts` } : null], () => howRag(p, pLLM), pAns == null);
     /* RAG + Bigger: Bigger first; the LLM only sees what Bigger could not answer, minus the passages that clash */
     t = performance.now(); const b = D.biggerRag(ix, kb, q); let bLLM = null;
     if (b.by === 'rag' && !b.missing.length) { try { bLLM = await side(cfg, b.found.map((r) => r.chunk.text), q); } catch (e) { bLLM = { error: e.message }; } }
@@ -112,7 +120,7 @@
     const out = []; if (llm && !llm.error && !llm.skipped) out.push(el('div', null, `The LLM read only the kept passages and wrote: "${llm.raw}" (${ms(llm.ms).time})`));
     if (b.by === 'bigger') { out.push(el('div', null, 'Bigger answered from its facts. No search, no LLM.'));
       const ch = el('div'); ch.append(el('span', null, 'Because: ')); ch.append(el('code', null, b.because)); out.push(ch);
-      for (const s of [...new Set(b.sources)]) out.push(el('div', 'tag', `fact: ${s}`)); return out; }
+      for (const s of b.sources) out.push(el('div', 'tag', `${s.from === 'paragraphs' ? 'from your text' : s.from === 'chat' ? 'from the chat' : `from ${s.from}`}: ${s.line}`)); return out; }
     out.push(el('div', null, `Bigger could not answer from its facts (${b.asked.because || b.asked.said}).`));
     if (b.asked.failedWords?.length) out.push(el('div', null, `Words it could not place: ${b.asked.failedWords.join(', ')}`));
     if (b.extra.length) out.push(el('div', null, `Widened the search with: ${b.extra.map((e) => `${e.term} (${e.why})`).join(', ')}`));
@@ -128,7 +136,7 @@
       if (!s.asked) { side.append(el('div', 'empty', 'Ask a question to start the score.')); box.append(side); continue; }
       const nums = el('div', 'nums'); const n = (cls, v, l) => { const d = el('div', cls); d.append(el('b', null, String(v))); d.append(document.createTextNode(l)); nums.append(d); };
       if (s.graded) { n('g', s.right, 'right'); n('w', s.wrong, 'wrong'); n('m', s.missed, 'missed'); } else n('', s.asked, 'asked');
-      n('', s.tokens, llmCfg() ? 'LLM tokens' : 'LLM tokens (est.)'); n('', ms(s.ms / s.asked).time, 'avg per turn'); if (k === 'rag') n('m', s.clashes, 'clashes read'); side.append(nums); box.append(side); }
+      n('', s.tokens, llmCfg() ? 'LLM tokens' : 'LLM tokens (est.)'); n('', ms(s.ms / s.asked).time, 'avg per turn'); if (k === 'rag') n('m', s.clashes, 'passages Bigger disagrees with'); side.append(nums); box.append(side); }
   }
 
   /* ---------- the answer step settings ---------- */

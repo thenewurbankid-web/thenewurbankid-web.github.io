@@ -118,15 +118,17 @@ ol.steps b { font-weight: 600; }
 <div class="cols">
   <div class="box pro"><h3>What you get</h3><ul>
     <li>Exact answers with the reason shown, at zero LLM cost, for what the facts cover.</li>
-    <li>Stale and wrong passages are caught before the LLM reads them.</li>
-    <li>"I don't know" when nothing supports an answer, instead of a made-up one.</li>
+    <li>Passages that disagree with what it read first are caught before the LLM reads them.</li>
+    <li>"I don't know" when a question word appears nowhere in what it kept, instead of letting the LLM guess.</li>
     <li>Every fact is a plain sentence you can read and correct.</li>
-    <li>Runs in the browser in a few milliseconds per question.</li>
+    <li>Runs in the browser in a few milliseconds per question, after it has read the paragraphs (about half a second for the sample; reading grows faster than the text does).</li>
   </ul></div>
   <div class="box con"><h3>What it costs</h3><ul>
     <li>Bigger reads simple English only, and a small vocabulary. Lines it can't read are skipped and shown, so long or technical text mostly falls through to plain RAG.</li>
     <li>It can misread a line (for example, it reads "Tom's farm" as the same farm). Misreadings are visible in the facts list, not hidden.</li>
-    <li>"First said wins" depends on the order of the paragraphs. Put the text you trust first.</li>
+    <li>"First said wins" depends on the order of the paragraphs. Put the text you trust first. With the sample's wrong paragraphs moved to the top, Bigger answers 4 of the 10 sample questions wrong (5 pigs, cows in the field, Nell can fly, 12 eggs) while plain RAG is unchanged. The demo has a button for this.</li>
+    <li>For a yes/no question about something it was never told, it answers "no" (Is a cat an animal? → no). That "no" means "not told", not "false".</li>
+    <li>On the sample with "No LLM", plain RAG uses a sentence picker that can't add or compare, so its score there understates real RAG. Pick an LLM for a fair baseline.</li>
     <li>The clash check reads every passage it finds, so it adds a few milliseconds per question.</li>
   </ul></div>
 </div>

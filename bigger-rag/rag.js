@@ -109,7 +109,7 @@
   function biggerRag(ix, kb, question) {
     const b = B(); const t0 = performance.now();
     const asked = b.askKB(b.engine, b.brain, kb.world, question, b.engineSource);
-    if (asked.status === 'clear') return { by: 'bigger', asked, answer: asked.said, because: asked.because, sources: asked.sources.filter((s) => s.line && s.from === 'your facts').map((s) => s.line), tokens: 0, ms: performance.now() - t0 };
+    if (asked.status === 'clear') return { by: 'bigger', asked, answer: asked.said, because: asked.because, sources: [...new Map(asked.sources.filter((s) => s.line).map((s) => [s.from + '|' + s.line, { from: s.from, line: s.line }])).values()], tokens: 0, ms: performance.now() - t0 };
     const extra = widen(kb, question);
     const q = [...terms(question).map((term) => ({ term, weight: 1 })), ...extra.map((e) => ({ term: e.term, weight: 0.5 }))];
     const found = search(ix, q, 5); const kept = [], dropped = [];
