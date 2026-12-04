@@ -73,6 +73,7 @@
     const t0 = performance.now(); let text = ''; let inTok = null, outTok = null;
     const add = (t) => { if (!t) return; text += t; onText?.(text); };
     const result = () => ({ text: clean(text), inTok, outTok, ms: performance.now() - t0 });
+    if (cfg.kind === 'agent') { if (!window.Agent) throw new Error('agent.js is not loaded'); add(await window.Agent.ask(system, user)); return result(); }
     if (cfg.kind === 'webllm') {
       if (!webllm) throw new Error('the browser model is not loaded yet: press Load first');
       const run = async () => { const stream = await webllm.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } });

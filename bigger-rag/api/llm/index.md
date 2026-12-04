@@ -52,7 +52,7 @@ Loads a WebLLM model on the visitor's GPU (WebGPU). Downloaded once, cached by t
 ): Promise.<{text: string, inTok: ?number, outTok: ?number, ms: number, sent: {system: string, user: string}}>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L113" sourceLabel="llm.js:113" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L114" sourceLabel="llm.js:114" />
 
 The answer step, the same for both sides: one call with the same system prompt and the same template. Only the context differs: retrieved passages for RAG, Bigger's answer and facts for BRAG.
 
@@ -79,7 +79,7 @@ The answer step, the same for both sides: one call with the same system prompt a
 ): Promise.<{code: string, inTok: ?number, outTok: ?number, ms: number}>"
 />
 
-<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L124" sourceLabel="llm.js:124" />
+<MemberMeta badges="static,async" sourceHref="/bigger-rag/api/source/llm-js/#L125" sourceLabel="llm.js:125" />
 
 Asks the chosen LLM to write the To English function for a table. The code is only returned, never run here: the page shows it in the editable box and runs it in the sandbox when the visitor says so.
 

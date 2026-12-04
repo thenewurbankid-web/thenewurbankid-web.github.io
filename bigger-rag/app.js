@@ -122,7 +122,7 @@
     const lk = el('a', null, 'What the score does and does not mean'); lk.href = '#s-more'; not.append(lk, '.'); v.append(not); }
   /* 03: set up. Step 1: the LLM (or none); step 2: the demo. The settings panel itself is moved here until a Model chip asks for it. */
   function setupSection() { const ch = $('llmchoices'); if (!ch) return; ch.replaceChildren();
-    const opts = [['none', 'No LLM', 'Start now. BRAG answers on its own; the LLM windows wait.'], ['webllm', 'In-browser model', 'Qwen, downloaded once (0.4 to 2 GB). Needs WebGPU.'], ['openai', 'Your API key', 'OpenAI-compatible or Anthropic. The key stays in this browser.']];
+    const opts = [['none', 'No LLM', 'Start now. BRAG answers on its own; the LLM windows wait.'], ['webllm', 'In-browser model', 'Qwen, downloaded once (0.4 to 2 GB). Needs WebGPU.'], ['openai', 'Your API key', 'OpenAI-compatible or Anthropic. The key stays in this browser.'], ['agent', 'Claude in Chrome', 'Claude drives this page and words the answers. Needs the extension.']];
     const paint = () => { for (const b of ch.children) b.classList.toggle('on', b.dataset.k === ($('llmkind').value === 'anthropic' ? 'openai' : $('llmkind').value)); };
     for (const [k, b, t] of opts) { const c = el('button', 'choice'); c.type = 'button'; c.dataset.k = k; c.dataset.testid = `setup-llm-${k}`; c.append(el('b', null, b), el('span', null, t));
       c.onclick = () => { if (!(k === 'openai' && $('llmkind').value === 'anthropic')) { $('llmkind').value = k; $('llmkind').dispatchEvent(new Event('change')); } for (const x of document.querySelectorAll('.lcfg')) x.hidden = true; if (k === 'none') $('llmpop').append($('llmbody')); else $('setupslot').append($('llmbody')); paint(); }; ch.append(c); }
@@ -170,6 +170,12 @@
     how.append(el('p', null, 'Each window is its own chat. While it works, one line shows the current step; click it to open every step, tagged Bigger, LLM, Search or Code. Bigger\'s steps are its own English: the facts it holds, its "because", and its answer.')); moreBox.append(how);
     if (isSample()) { const all = el('details', 'fine'); all.append(el('summary', null, `All ${S.questions.length} test questions`)); const chips = el('div', 'chips');
       for (const x of S.questions) { const c = el('button', 'chip', x.q); c.onclick = () => ask(x.q); chips.append(c); } all.append(chips); moreBox.append(all); }
+    const web = el('details', 'fine'); web.append(el('summary', null, 'How Bigger uses the web'));
+    for (const t of ['Off by default. Turn on "Use the web" under the chat box. Nothing is looked up until you do.', 'When a word in your question is new to Bigger, the page asks a free dictionary: dictionaryapi.dev first, then Wiktionary. Only the word is sent.', 'From the entry it keeps ONE line, "<word> means <a word Bigger knows>." (a synonym or the head of a definition), so nothing is copied. The lookup shows in the thinking line.', 'The line is used at once and marked unconfirmed, with its source, under "Words Bigger knows". Accept it, or remove it: Bigger is then exactly as before.', 'synonyms.com (STANDS4) needs a key of your own and is not wired in yet.']) web.append(el('p', null, t)); moreBox.append(web);
+    const agd = el('details', 'fine'); agd.append(el('summary', null, 'Claude in Chrome and the page tools'));
+    for (const t of ['The page offers its tools to browser agents: WebMCP where the browser has it, and window.BRAG for any script. An agent should call guide first: it explains the page, the rules, and every tool.', 'Pick "Claude in Chrome" as the model and the LLM windows wait for Claude: it reads each step with get_pending_llm_task and answers with submit_llm_answer, under the same prompt and card checks as any model.', 'Claude can make examples for you (create_example), run their test questions (run_test_questions), and delete them. They stay in your browser under "Made by Claude".', 'The page only knows an agent is here once it calls a tool; then the "Agent connected" chip lights up.']) agd.append(el('p', null, t)); moreBox.append(agd);
+    const gap = el('details', 'fine'); gap.append(el('summary', null, 'Known gaps'));
+    for (const t of ['Definition lines like "A doubt is when someone is unsure." and "X is to not Y" are not read correctly by the engine yet, so they are not used in the basics; the checker names them. Engine steps for them are in progress.', 'Indirect questions ("Do you know where Leo is?") and "who\'s in Paris?" are not read yet.']) gap.append(el('p', null, t)); moreBox.append(gap);
     const fine = el('details', 'fine'); fine.append(el('summary', null, 'What the score does and does not mean'));
     const caveats = el('ul');
     for (const s of ['Measured offline with Qwen2.5-1.5B (the LLM writes the answer from facts, the same prompt for RAG and BRAG) on the 34 questions: BRAG with no LLM 34/34 at 0 tokens, with reasons. RAG + 1.5B LLM 18/34; the full table in the prompt 21/34; BRAG facts + LLM 19/34. These examples are written in simple school English on purpose, to show a large vocabulary is not always needed.',
@@ -515,11 +521,12 @@
   const store = (() => { try { return JSON.parse(localStorage.getItem('bigger-rag-llm') ?? 'null'); } catch { return null; } })();
   function llmCfg() { const k = $('llmkind').value; if (k === 'none') return null;
     if (k === 'webllm') return { kind: k, model: $('wlmodel').value, onProgress };
+    if (k === 'agent') return { kind: k, model: 'Claude in Chrome' };
     return { kind: k, base: $('apibase').value.trim(), model: $('apimodel').value.trim(), key: $('apikey').value.trim() }; }
-  const llmName = () => { const k = $('llmkind').value; return k === 'none' ? 'No LLM' : `${k === 'webllm' ? $('wlmodel').value.split('-Instruct')[0] + (window.LLM.webllmReady() ? '' : ' (not loaded)') : $('apimodel').value || k} · ${$('llmmode').value}`; };
+  const llmName = () => { const k = $('llmkind').value; return k === 'none' ? 'No LLM' : k === 'agent' ? `Claude in Chrome · ${$('llmmode').value}` : `${k === 'webllm' ? $('wlmodel').value.split('-Instruct')[0] + (window.LLM.webllmReady() ? '' : ' (not loaded)') : $('apimodel').value || k} · ${$('llmmode').value}`; };
   function onProgress(f, text) { $('wlbar').style.width = `${Math.round(f * 100)}%`; $('wltext').textContent = text; }
   $('llmclose').onclick = () => { for (const x of document.querySelectorAll('.lcfg')) x.hidden = true; };
-  function showLLM() { const k = $('llmkind').value; $('wlbox').hidden = k !== 'webllm'; $('apibox').hidden = !(k === 'openai' || k === 'anthropic');
+  function showLLM() { const k = $('llmkind').value; $('wlbox').hidden = k !== 'webllm'; $('agentbox').hidden = k !== 'agent'; $('apibox').hidden = !(k === 'openai' || k === 'anthropic');
     if (k === 'openai' && (!$('apimodel').value || $('apimodel').value.startsWith('claude'))) { $('apibase').value ||= 'https://api.openai.com/v1'; $('apimodel').value = 'gpt-4o-mini'; }
     if (k === 'anthropic' && (!$('apimodel').value || !$('apimodel').value.startsWith('claude'))) $('apimodel').value = 'claude-haiku-4-5';
     $('apibaserow').hidden = k !== 'openai'; save(); }
@@ -802,6 +809,27 @@
 
   /* hooks for tools.js (browser agents such as Claude in Chrome): every section's action, with plain JSON results */
   const facts = () => kb.report.map((r) => ({ line: r.line, from: r.from, paragraph: r.para ?? null, learned: !!r.kept, clash: r.clash ?? null, saysBack: r.saysBack ?? [], newWords: r.newWords ?? [], replacedBy: r.replacedBy ?? null }));
+  { const pr = $('agentprompts'); for (const t of ['Call the guide tool, then ask all three chats "Can Leo buy?" and compare the answers.', 'Be my LLM: answer every pending LLM task on this page until I stop you.', 'Make a new example for me: a small table of my pets, as sentences, with 6 test questions and their answers. Then run the test questions and tell me the scores.', 'Which words in my question does Bigger not know? Teach it one plain line for each.'])
+      { const li = el('li', null, t); const b = el('button', 'btn sm ghost', 'Copy'); b.type = 'button'; b.onclick = () => { navigator.clipboard?.writeText(t); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); }; li.append(b); pr.append(li); }
+    $('agentuse').onclick = () => { $('llmkind').value = 'agent'; $('llmkind').dispatchEvent(new Event('change')); }; }
+  /* Claude in Chrome: the panel's live status, and the chip that lights up only once an agent calls a page tool */
+  window.Agent?.onChange((st, pend) => { const chip = $('agentchip'); if (chip) { chip.hidden = !st.calls; chip.textContent = pend.length ? `● Agent connected · ${pend.length} waiting` : '● Agent connected'; chip.title = st.calls ? `${st.calls} tool call${st.calls === 1 ? '' : 's'}; last: ${st.lastTool}` : ''; }
+    const s1 = $('agentstatus'); if (s1) s1.textContent = st.calls ? `Connected: an agent called ${st.calls} tool${st.calls === 1 ? '' : 's'} on this page (last: ${st.lastTool}). ${pend.length ? `${pend.length} answer${pend.length === 1 ? '' : 's'} waiting for it.` : ''}` : 'Not seen yet. The page can only tell an agent is here once it calls one of the page tools.';
+    $('agentcta')?.classList.toggle('lit', !!st.calls); });
+  /* examples Claude makes for the visitor: kept in this browser, in their own "Made by Claude" group, checked by Bigger like any text */
+  const MINE = 'bigger-made-by-claude'; const loadMine = () => { try { return JSON.parse(localStorage.getItem(MINE) ?? '{}'); } catch { return {}; } };
+  function addExample(x, save = true) { const id = `my-${String(x.id ?? x.title ?? 'example').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30)}`;
+    const docs = String(x.sentences ?? '').trim(); if (!docs) throw new Error('Give the example its sentences (the text Bigger and RAG read). Rows alone are not enough: write them as sentences, one fact per line.');
+    const questions = (x.questions ?? []).map((k) => ({ q: k.q, right: (k.right ?? []).map((w) => String(w).toLowerCase()), wrong: (k.wrong ?? []).map((w) => String(w).toLowerCase()), all: !!k.all, unknownOk: !!k.unknownOk }));
+    window.SAMPLES[id] = { tab: x.title, title: x.title, madeBy: 'Claude', table: x.table ?? null, data: x.rows ?? null, toEnglish: x.toEnglish ?? '', docs, blurb: x.blurb ?? `Made by Claude: ${x.title}.`, examples: questions.slice(0, 4).map((k) => ({ q: k.q, shows: 'Made by Claude.' })), questions };
+    if (save) { const m = loadMine(); m[id] = x; try { localStorage.setItem(MINE, JSON.stringify(m)); } catch { /* private mode */ } }
+    paintMine(); const t = D.teach(docs); return { id, sentences: docs.split('\n').filter((l) => l.trim()).length, read: t.report.filter((r) => r.kept).length, notRead: t.report.filter((r) => !r.kept && !r.already).map((r) => ({ line: r.line, newWords: r.newWords })), questions: questions.length }; }
+  function paintMine() { const box = $('mine'); if (!box) return; box.replaceChildren(); const ids = Object.keys(window.SAMPLES).filter((id) => window.SAMPLES[id].madeBy); box.hidden = !ids.length; if (!ids.length) return;
+    box.append(el('div', 'mh', 'Made by Claude')); for (const id of ids) { const X = window.SAMPLES[id]; const c = el('div', 'choice mineitem'); const b = el('button', 'btn sm', 'Open'); b.onclick = () => { pickSample(id); $('s-ask').scrollIntoView({ behavior: 'smooth' }); };
+      const d = el('button', 'btn sm ghost', 'Delete'); d.onclick = () => deleteExample(id); c.append(el('b', null, X.title), el('span', null, `${X.questions.length} test questions · ${X.docs.split('\n').filter((l) => l.trim()).length} sentences`), (() => { const r = el('div', 'mrow'); r.append(b, d); return r; })()); box.append(c); } }
+  function deleteExample(id) { if (!window.SAMPLES[id]?.madeBy) return { deleted: false }; delete window.SAMPLES[id]; const m = loadMine(); delete m[id]; try { localStorage.setItem(MINE, JSON.stringify(m)); } catch { /* private mode */ } if (S === undefined || !window.SAMPLES[$('samplepick').value]) pickSample('search'); paintMine(); return { deleted: true }; }
+  async function runTests(id) { if (id) pickSample(id); const X = S; const n0 = JSON.parse(JSON.stringify(score)); fast++; try { for (const k of X.questions) await ask(k.q); await queue; } finally { fast--; } return { example: X.title, questions: X.questions.length, score, note: 'rag = RAG; ret = BRAG with the LLM; dir = BRAG with no LLM. right, wrong, missed are graded against the keys you gave.' }; }
+  for (const x of Object.values(loadMine())) try { addExample(x, false); } catch { /* a stored example no longer reads */ }
   window.BRAGApp = {
     samples: () => Object.entries(window.SAMPLES).filter(([, x]) => x.tab).map(([id, x]) => ({ id, title: x.title, hasData: !!x.data, questions: x.questions.map((y) => y.q) })),
     pickSample: (id) => { pickSample(id); return { sample: $('samplepick').value, paragraphs: $('docs').value }; },
@@ -831,6 +859,8 @@
     setTransformOn: (on) => { $('txon').checked = !!on; return { on: $('txon').checked }; },
     runTransform: async (payload) => (payload ?? lastTx) ? window.Sandbox.run($('txcode').value, payload ?? lastTx) : { ok: false, e: 'Ask a question first.' },
     getLast: () => last,
+    createExample: (x) => addExample(x), deleteExample: (id) => deleteExample(id), runTests: (id) => runTests(id),
+    examplesMine: () => Object.entries(window.SAMPLES).filter(([, x]) => x.madeBy).map(([id, x]) => ({ id, title: x.title, questions: x.questions.length })),
     getScore: () => score,
     setAnswerWith: (o) => { if (o.kind) $('llmkind').value = o.kind; if (o.mode) $('llmmode').value = o.mode; if (o.webllmModel) $('wlmodel').value = o.webllmModel; if (o.base != null) $('apibase').value = o.base; if (o.key != null) $('apikey').value = o.key; showLLM(); if (o.model) { $('apimodel').value = o.model; save(); } save(); return { kind: $('llmkind').value, mode: $('llmmode').value, model: $('llmkind').value === 'webllm' ? $('wlmodel').value : $('apimodel').value }; },
     setRagSearch: (kind) => setRagSearch(kind === 'embeddings' ? 'emb' : 'bm25'),

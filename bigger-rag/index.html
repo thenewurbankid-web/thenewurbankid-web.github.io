@@ -441,6 +441,11 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 .sl2 .pt { font-weight: 600; font-size: 13.5px; } .sl2 .pt small { font-weight: 400; color: var(--muted); margin-left: 6px; } .sl2 textarea { min-height: 220px; width: 100%; box-sizing: border-box; } .sl2 .mine textarea { min-height: 90px; border-style: dashed; border-color: var(--bigger); }
 #subjbox #subj-s, #subjbox #subj-l { min-height: 260px; } .bpanes { min-width: 0; } @media (max-width: 760px) { .sl2 { grid-template-columns: 1fr; } }
 .diffbox .add.unr { color: var(--warn); }
+.agentchip { font-size: 12px; color: var(--good); border: 1px solid var(--good); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.agentcta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--r); margin: 8px 0; } .agentcta.lit { border-color: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); }
+.prompts { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .prompts li { margin: 4px 0; } .prompts button { margin-left: 6px; }
+.choices.mine { margin-top: 12px; } .mine .mh { grid-column: 1 / -1; font-weight: 600; font-size: 13px; color: var(--muted); } .mineitem { cursor: default; } .mineitem .mrow { display: flex; gap: 6px; margin-top: 8px; }
+#llmchoices { grid-template-columns: repeat(4, minmax(0, 1fr)); } @media (max-width: 1000px) { #llmchoices { grid-template-columns: 1fr 1fr; } } @media (max-width: 520px) { #llmchoices { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -456,6 +461,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
         <option value="openai">My API: OpenAI-compatible</option>
         <option value="anthropic">My API: Anthropic</option>
         <option value="webllm">Browser model (WebLLM, experimental)</option>
+        <option value="agent">Claude in Chrome (it answers through the page tools)</option>
       </select></label>
       <label>What the LLM does
       <select id="llmmode" data-testid="llm-mode" aria-label="What the LLM does">
@@ -469,6 +475,14 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
         <option value="emb">Embeddings: all-MiniLM-L6-v2, cosine, top 3 (about 23 MB, loads once)</option>
       </select></label>
       <div class="help" id="embtext" data-testid="rag-search-status" aria-live="polite">Keyword search: instant, no download.</div>
+      <div class="agentcta" id="agentcta"><b>Claude in Chrome</b> <span class="help">Let Claude use this page for you, and be your LLM.</span> <button class="btn sm" type="button" id="agentuse" data-testid="agent-use">Use Claude in Chrome</button> <a class="btn sm ghost" href="https://claude.com/chrome" target="_blank" rel="noopener" data-testid="agent-install">Install Claude in Chrome</a></div>
+      <div id="agentbox" hidden data-testid="agent-panel">
+        <p class="help"><b>How it works.</b> A web page can not call the extension, so the page waits: each LLM step becomes a task. Claude reads it with the <code>get_pending_llm_task</code> tool and answers with <code>submit_llm_answer</code>. Its answer gets the same closed-world prompt and the same card check by ID as any other model.</p>
+        <ol class="help"><li>Install Claude in Chrome (link above) and open it on this page.</li><li>Ask it to call the <code>guide</code> tool first: it explains the page and every tool.</li><li>Ask a question here. The LLM windows wait for Claude.</li></ol>
+        <p class="help" id="agentstatus" data-testid="agent-status" aria-live="polite"></p>
+        <div class="help"><b>Try asking Claude:</b></div>
+        <ul class="prompts" id="agentprompts"></ul>
+      </div>
       <div id="wlbox" hidden>
         <p class="help">Experimental. Needs WebGPU (Chrome or Edge on a desktop). Downloads once, then cached. Questions never wait for it: until it is loaded, turns run without an LLM.</p>
         <div class="row"><select id="wlmodel" data-testid="webllm-model" aria-label="Model">
@@ -488,6 +502,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     </div>
   </div>
   <button class="thm" id="thm" type="button" data-testid="theme-toggle" aria-label="Day or night"></button>
+  <span class="agentchip" id="agentchip" hidden data-testid="agent-chip"></span>
   <nav><a href="spec.html">Spec</a> <a href="api/">API</a> <a href="bigger.html">What is Bigger</a> <a href="how-it-works.html">Bigger in RAG</a></nav>
 </header>
 <div class="page" id="app">
@@ -612,7 +627,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="steps2">
       <div class="stp"><div class="stn">1</div><div class="stb"><b>Pick an LLM, or skip it</b><p class="help">BRAG answers without one. An LLM only words the answer in the RAG + LLM and BRAG + LLM windows.</p>
         <div class="choices" id="llmchoices"></div><div id="setupslot"></div></div></div>
-      <div class="stp"><div class="stn">2</div><div class="stb"><b>Pick a demo</b><p class="help">Each is one small table, read the same way by RAG and BRAG.</p><div class="choices demos" id="democards"></div></div></div>
+      <div class="stp"><div class="stn">2</div><div class="stb"><b>Pick a demo</b><p class="help">Each is one small table, read the same way by RAG and BRAG.</p><div class="choices demos" id="democards"></div><div class="choices mine" id="mine" hidden data-testid="made-by-claude"></div></div></div>
     </div>
   </section>
   <section class="sec reveal" id="s-ask">
@@ -637,6 +652,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 <script src="rag.js"></script>
 <script src="sample.js"></script>
 <script src="examples.js"></script>
+<script src="agent.js"></script>
 <script src="llm.js"></script>
 <script src="data.js"></script>
 <script src="table.js"></script>

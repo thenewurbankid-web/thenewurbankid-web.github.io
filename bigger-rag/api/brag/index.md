@@ -32,7 +32,7 @@ const r = await BRAG.ask({ question: 'Where is Rover?' }); // r.plain, r.guard, 
 
 <MemberHeading id="tools" depth="3" name="tools" sig="tools: Array.<BRAG.Tool>" />
 
-<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/tools-js/#L70" sourceLabel="tools.js:70" />
+<MemberMeta badges="static" sourceHref="/bigger-rag/api/source/tools-js/#L84" sourceLabel="tools.js:84" />
 
 The tool list without the code: what an agent reads to see what it can call.
 
