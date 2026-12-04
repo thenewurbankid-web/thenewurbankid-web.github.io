@@ -48,26 +48,63 @@
       if (L.id !== 'dir') { const chip = el('button', 'mchip', 'Model: No LLM ▾'); chip.type = 'button'; chip.dataset.testid = `model-chip-${L.id}`; chip.title = 'LLM settings for the LLM windows'; chip.onclick = () => openCfg(L.id); h.append(chip); } const b = el('div', 'lb'); b.append(el('div', 'empty', L.id === 'brag' && !llmCfg() ? 'Pick a model with the Model chip above to run this window. Bigger\'s own answer is in BRAG, no LLM.' : 'Ask below, or in the bar above to ask all three.'));
       const f = el('div', 'lf'); const form = el('form'); const inp = el('input'); inp.placeholder = `Ask ${L.name} only`; inp.setAttribute('aria-label', `Ask ${L.name} only`); inp.dataset.testid = `chat-input-${L.id}`; const go = el('button', 'btn sm', 'Send'); go.type = 'submit';
       form.append(inp, go); form.onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); inp.value = ''; if (v) send(v, $('qmode').value, [L.id]); }; f.append(form);
-      const cfgBox = el('div', 'lcfg'); cfgBox.hidden = true; lane.append(h, cfgBox, b, f); box.append(lane); } paintChips(); }
+      const cfgBox = el('div', 'lcfg'); cfgBox.hidden = true; lane.append(h, cfgBox, b, f); box.append(lane); } paintChips();
+    /* phones: the three windows are swipeable; these tabs jump between them */
+    if (!$('lanetabs')) { const tabs = el('div', 'lanetabs'); tabs.id = 'lanetabs'; for (const L of LANES) { const t = el('button', null, L.name); t.type = 'button'; t.onclick = () => { const ln = document.querySelector(`.lane[data-lane="${L.id}"]`); box.scrollTo({ left: ln.offsetLeft - box.offsetLeft, behavior: 'smooth' }); }; tabs.append(t); } box.before(tabs);
+      const mark = () => { const i = Math.round(box.scrollLeft / Math.max(1, box.clientWidth)); [...tabs.children].forEach((t, k) => t.classList.toggle('on', k === i)); }; box.addEventListener('scroll', mark, { passive: true }); mark(); } }
   function openCfg(id) { const body = $('llmbody'); const box = document.querySelector(`.lane[data-lane="${id}"] .lcfg`); const open = box.hidden || !box.contains(body);
     for (const x of document.querySelectorAll('.lcfg')) x.hidden = true; if (open) { box.append(body); box.hidden = false; } }
   function paintChips() { const k = $('llmkind').value; const name = k === 'none' ? 'No LLM' : k === 'webllm' ? `${$('wlmodel').value.split('-Instruct')[0].replace('Qwen2.5-', 'Qwen ')} in browser${window.LLM.webllmReady() ? '' : ' (not loaded)'}` : `Your API key · ${$('apimodel').value || k}`;
     for (const c of document.querySelectorAll('.mchip')) { c.textContent = `Model: ${name} ▾`; c.classList.toggle('on', k !== 'none'); }
     const mh = $('modehint'); if (mh) mh.textContent = $('llmmode').value === 'rephrase' ? 'Each window first answers without the LLM (RAG: its closest sentence; BRAG: Bigger\'s answer). The LLM only rewords that answer, using the same facts.' : 'The LLM gets the question and the facts its window found, and writes the answer.'; }
+  /* day / night: remembered; the first visit follows the system, else day */
+  { const paintT = () => { const dark = document.documentElement.dataset.theme === 'dark'; $('thm').textContent = dark ? '☾ Night' : '☀ Day'; $('thm').title = `Switch to ${dark ? 'day' : 'night'}`; };
+    $('thm').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('brag-theme', t); } catch {} paintT(); }; paintT(); }
+  /* the hero: the name and one line at a time about Bigger; sections fade in as they scroll into view */
+  { const TAGS = ['Only knows what it\'s taught.', 'Answers with reasons, not guesses.', 'Zero tokens, instant.', 'Teach it in plain English.', 'Sits on top of your RAG.', 'Change a line, change the answer.'];
+    let ti = 0; const tag = $('htag'); if (tag && !matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { tag.classList.add('out'); setTimeout(() => { ti = (ti + 1) % TAGS.length; tag.textContent = TAGS[ti]; tag.classList.remove('out'); }, 450); }, 2600);
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }, { threshold: 0.08 });
+    for (const x of document.querySelectorAll('.reveal')) io.observe(x);
+    const links = [...document.querySelectorAll('#fmenu a')]; const spy = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) for (const a of links) a.classList.toggle('on', a.getAttribute('href') === `#${e.target.id}`); }, { rootMargin: '-45% 0px -50% 0px' });
+    for (const a of links) { const t = document.querySelector(a.getAttribute('href')); if (t) spy.observe(t); } }
+  /* 02: RAG vs BRAG, step by step, with numbers counted from this repo (stats.js, made by docs-src/gen-stats.mjs) */
+  function vsSection() { const T = window.BRAG_STATS; const v = $('s-vs'); if (!v || !T) return; v.replaceChildren();
+    const hd = el('div', 'shd'); hd.append(el('span', 'sk', '02 / RAG vs BRAG, step by step'), el('h2', null, 'Simpler, more accurate, less code'), el('p', null, `Counted from this demo's own files on ${T.counted}. Both read the same sentences; each step shows what changes.`)); v.append(hd);
+    const box = el('div', 'vs'); const head = el('div', 'vhead'); head.append(el('span'), el('span', null, 'Traditional RAG'), el('span', null, 'BRAG')); box.append(head);
+    const row = (k, title, rag, brag, gain) => { const r = el('div', 'vrow'); const h = el('div', 'vstep'); h.append(k, el('b', null, title)); const a = el('div', 'vc'); a.dataset.who = 'RAG'; const b = el('div', 'vc b'); b.dataset.who = 'BRAG';
+      for (const [box2, [n, t]] of [[a, rag], [b, brag]]) { if (n) box2.append(el('span', 'n', n)); box2.append(t); } if (gain) b.append(el('span', 'gain', gain)); r.append(h, a, b); box.append(r); };
+    const te = T.toEnglishLines; row('Step 1', 'Turn data into sentences', [`${Math.min(...te)}–${Math.max(...te)} lines`, 'A small To English function per table. The same sentences go to both.'], [`${Math.min(...te)}–${Math.max(...te)} lines`, 'The same function. Nothing extra.'], null);
+    row('Step 2', 'Find what answers it', [`${T.ragRetrievalLines + T.embeddingLines} lines`, `Chunking and keyword search (${T.ragRetrievalLines} lines), or embeddings (${T.embeddingLines} lines and a 23 MB model). Finds sentences that look similar.`], [`${T.bragGlueLines} lines`, 'Bigger reads the sentences into facts and finds the ones that answer it by logic. The engine is a library, like a vector database.'], 'No index to tune; clashing lines are flagged.');
+    row('Step 3', 'Say how to answer', ['Prompt tuning', 'Rules live in the prompt and in code.'], [`${T.subjectLines} plain lines`, 'Everyday basics and the BRAG subject, in plain English. Change a line, the answer changes.'], 'Anyone can read and edit the rules.');
+    row('Step 4', 'Write the answer', [`~${T.ragTokensPerQuestion} tokens`, `An LLM call for every question (the prompt's characters ÷ 4), ${T.llmLines} lines of LLM code.`], ['0 tokens', 'Bigger answers itself, instantly. An LLM is optional, only to word it.'], `${T.llmLines} fewer lines, no LLM bill.`);
+    row('Step 5', 'Check it', [T.score.ragLlm, `Right with a ${T.score.model.split(',')[0]} LLM on the ${T.questions} test questions (the whole table in the prompt: ${T.score.fullTable}).`], [T.score.bragNoLlm, 'Right with no LLM. Every answer shows its facts and its "because".'], 'Answer keys are computed from the tables.');
+    v.append(box);
+    const not = el('div', 'notdo'); not.append(el('b', null, 'What BRAG does not do (yet). '), 'It does not answer open-ended questions about things it was not taught, and it skips text with words it does not know (and names them). It reads numbers up to 10 and one-word places. These examples are small and written in simple English on purpose. ');
+    const lk = el('a', null, 'What the score does and does not mean'); lk.href = '#s-more'; not.append(lk, '.'); v.append(not); }
+  /* 03: set up. Step 1: the LLM (or none); step 2: the demo. The settings panel itself is moved here until a Model chip asks for it. */
+  function setupSection() { const ch = $('llmchoices'); if (!ch) return; ch.replaceChildren();
+    const opts = [['none', 'No LLM', 'Start now. BRAG answers on its own; the LLM windows wait.'], ['webllm', 'In-browser model', 'Qwen, downloaded once (0.4 to 2 GB). Needs WebGPU.'], ['openai', 'Your API key', 'OpenAI-compatible or Anthropic. The key stays in this browser.']];
+    const paint = () => { for (const b of ch.children) b.classList.toggle('on', b.dataset.k === ($('llmkind').value === 'anthropic' ? 'openai' : $('llmkind').value)); };
+    for (const [k, b, t] of opts) { const c = el('button', 'choice'); c.type = 'button'; c.dataset.k = k; c.dataset.testid = `setup-llm-${k}`; c.append(el('b', null, b), el('span', null, t));
+      c.onclick = () => { if (!(k === 'openai' && $('llmkind').value === 'anthropic')) { $('llmkind').value = k; $('llmkind').dispatchEvent(new Event('change')); } for (const x of document.querySelectorAll('.lcfg')) x.hidden = true; if (k === 'none') $('llmpop').append($('llmbody')); else $('setupslot').append($('llmbody')); paint(); }; ch.append(c); }
+    paint(); $('llmkind').addEventListener('change', paint);
+    const dc = $('democards'); dc.replaceChildren(); for (const id of ['search', 'handbook', 'assets']) { const X = window.SAMPLES[id]; const c = el('button', 'choice'); c.type = 'button'; c.dataset.id = id; c.dataset.testid = `setup-demo-${id}`;
+      c.append(el('b', null, X.title), el('span', null, X.blurb.split('. ')[0] + '.')); c.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); for (const x of dc.children) x.classList.toggle('on', x === c); $('s-ask').scrollIntoView({ behavior: 'smooth' }); }; dc.append(c); } }
   function intro() {
     if (!document.querySelector('.lane')) makeLanes();
-    const hero = $('hero'); hero.replaceChildren(); const box = el('div', 'intro'); box.id = 'about'; hero.append(box);
-    box.append(el('div', 'kick', 'A live comparison, in your browser'));
-    box.append(el('h2', 'big', 'Right facts, not similar sentences.'));
-    box.append(el('p', 'lead', 'Plain RAG searches for sentences that look like your question. BRAG has Bigger read the same sentences into facts and work the answer out by logic. Ask the same question; compare the two replies and the cards they fill from the table.'));
+    /* 01: what Bigger is, in one simple picture; the example's blurb sits with the live demo */
+    const sm = $('s-model'); sm.replaceChildren(); const box = el('div', 'intro'); box.id = 'about';
+    const hd = el('div', 'shd'); hd.append(el('span', 'sk', '01 / What Bigger is'), el('h2', null, 'Right facts, not similar sentences.'), el('p', null, 'Plain RAG searches for sentences that look like your question. BRAG has Bigger read the same sentences into facts, in plain English, and work the answer out by logic. It only knows what it was taught, and it shows why.')); sm.append(hd);
+    const model = el('div', 'model'); const layers = el('div', 'layers');
+    const layer = (cls, b, t) => { const d = el('div', `layer ${cls}`); d.append(el('b', null, b), el('span', null, t)); return d; };
+    layers.append(layer('l1', 'Code', 'The engine: reads simple English, never changes.'), el('div', 'fa', '↓'), layer('l2', 'Subjects', 'Plain lines you teach and edit: Everyday basics, the BRAG subject, your table as sentences.'), el('div', 'fa', '↓'), layer('l3', 'Understanding', 'What Bigger works out from the subjects. Every fact has its source; nothing else is known.'));
+    const pts = el('div', 'points'); for (const [b, t] of [['Taught, not trained.', 'Change a line and the answer changes, with no retraining.'], ['Answers with reasons.', 'Each answer comes with the facts it used and its "because".'], ['No LLM needed.', 'Zero tokens and instant. An LLM can still word the answer.'], ['On top of your RAG.', 'Same sentences, read as facts. Runs in your browser; nothing is uploaded.']]) { const p0 = el('div'); p0.append(el('b', null, b), ` ${t}`); pts.append(p0); }
+    model.append(layers, pts); sm.append(model);
+    sm.append(box); vsSection();
     const strip = el('div', 'strip'); for (const t of ['Browser only', 'No backend', 'No LLM needed', 'Answer keys from the data']) strip.append(el('span', null, t)); box.append(strip);
-    /* the flow of one turn, drawn */
-    const flow = el('div', 'flow'); const node = (k, v) => { const n = el('div', 'fn'); n.append(el('div', 'fk', k), el('div', 'fv', v)); return n; };
-    const two = el('div', 'f2'); two.append(node('RAG · search', 'similar sentences → answer'), node('BRAG · Bigger', 'facts by logic → answer'));
-    flow.append(node('Your question', isSample() ? `about the ${S.table} table` : 'about your text'), el('div', 'fa', '↓'), node('Same sentences', 'made from the table by the To English code'), el('div', 'fa', '↙ ↘'), two, el('div', 'fa', '↓'), node('Card', 'picks rows by ID + fields; code fills the values'));
-    box.append(flow);
-    if (isSample()) { box.append(el('div', 'kick', `Example · ${S.title}`)); box.append(el('p', 'lead', S.blurb)); }
-    const tr0 = $('tryrow'); tr0.replaceChildren(); const more = $('s-more'); more.replaceChildren(); const moreBox = el('div', 'intro'); more.append(el('div', 'shd'), moreBox); more.firstChild.append(el('span', 'sk', '03 / More'), el('h2', null, 'How it works, and what the score means'));
+    if (isSample()) { const tr1 = $('tryrow'); tr1.dataset.blurb = `${S.title}: ${S.blurb}`; }
+    const tr0 = $('tryrow'); tr0.replaceChildren(); const more = $('s-more'); more.replaceChildren(); const moreBox = el('div', 'intro'); more.append(el('div', 'shd'), moreBox); more.firstChild.append(el('span', 'sk', '04 / Docs'), el('h2', null, 'How it works, and what the score means'));
+    if (isSample()) tr0.append(el('p', 'lead', `Example · ${S.title}. ${S.blurb}`));
     if (isSample() && S.examples) { const tr = el('div', 'try'); tr.append(el('div', 'tryh', 'Try one:'));
       for (const x of S.examples) { const b = el('button', 'ex'); b.dataset.testid = 'example'; b.append(el('b', null, x.q), el('span', null, x.shows)); b.onclick = () => ask(x.q); tr.append(b); }
       box.append(tr); }
@@ -487,6 +524,8 @@
   /* the example tabs: same page, same BRAG subject, another table */
   for (const id of ['search', 'handbook', 'assets']) { const b = el('button', null, window.SAMPLES[id].tab); b.dataset.id = id; b.dataset.testid = `example-tab-${id}`; b.setAttribute('role', 'tab');
     b.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); }; $('extabs').append(b); }
+  setupSection();
+  { const adv = document.querySelector('header .advt'); if (adv) $('s-data').querySelector('.shd').append(adv); } // the code toggle sits with the data
   $('samplepick').onchange = () => pickSample($('samplepick').value);
   $('txcode').value = window.Sandbox.TRANSFORM;
 
