@@ -972,7 +972,7 @@
     return out; }
   /* a word's READINGS: each a pattern Bigger found, explained as a chain of concepts traced back to "thing", with the lines that support it */
   const keysOf = (v) => (v instanceof Set ? [...v] : v instanceof Map ? [...v.keys()] : Array.isArray(v) ? v.map((x) => x?.n ?? x?.action ?? x) : v && typeof v === 'object' ? Object.keys(v) : []);
-  function chainTo(w) { const W = kb.world.W.w; const out = [w]; let x = W.get(w); for (let k = 0; x?.kind && k < 12 && !out.includes(x.kind); k++) { out.push(x.kind); x = W.get(x.kind); } if (out.at(-1) !== 'thing' && W.get(out.at(-1))?.kind == null && out.at(-1) !== w) out.push('thing'); return out; }
+  function chainTo(w) { const W = kb.world.W.w; const out = [w]; let x = W.get(w); for (let k = 0; x?.kind && k < 12 && !out.includes(x.kind); k++) { out.push(x.kind); x = W.get(x.kind); } return out; } /* the chain ends where what Bigger holds ends: nothing is added (owner Dec 5: a happening is not a thing) */
   function wordReadings(w) { const W = kb.world.W.w, x = W.get(w); const all = [...W.values()].filter((y) => typeof y.n === 'string' && !y.archived && !y.n.includes('#'));
     const lines = [...kb.report.map((r) => ({ line: r.line, from: r.from === 'chat' ? 'told in the chat' : 'this example' })), ...B.baseLessons.map((l) => ({ line: l.line, from: `school: ${l.source.name}` })), ...`${$('basics').value}\n${$('subj').value}`.split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((line) => ({ line, from: 'Everyday basics' }))];
     const has = (t, v) => new RegExp(`(^|[^a-z'])${String(v).replace(/[^a-z' ]/g, '')}(e?s)?(?![a-z'])`, 'i').test(t);
