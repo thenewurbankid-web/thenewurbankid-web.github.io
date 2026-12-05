@@ -954,7 +954,7 @@
   function pickDict(w) { const e = dictEntries().get(w); $('dictq').value = w; $('dictopts').hidden = true; $('dictq').setAttribute('aria-expanded', 'false'); renderDict();
     for (const b of document.querySelectorAll('#dictlist .dw')) b.classList.toggle('on', b.dataset.w === w);
     const d = $('dentry'); d.replaceChildren(); d.hidden = !e; if (!e) return;
-    d.append(el('h3', null, w), el('div', 'src', `Every reading I hold for "${w}": each one a chain of concepts traced back to "thing", with the lines that support it. Correct a line, or teach one to fill a gap.`));
+    d.append(el('h3', null, w), el('div', 'src', `Every reading I hold for "${w}": each one a chain of concepts traced up as far as I know, with the lines that support it. Correct a line, or teach one to fill a gap.`));
     renderUnderstanding(d, w, e); }
   /* ALL the readings Bigger holds for a word (owner: knowing a word means knowing something about it): what it says back,
      the lines it read the word in, its meaning lines, its links, and web definitions (unconfirmed). Each can be corrected. */
@@ -1000,11 +1000,11 @@
     const meanings = new Map(); r.readings.forEach((x, i) => { const full = [...own, ...stepsOf(x).filter((t) => !own.includes(t))]; const about = stepsOf(x).map((t) => /^That is about (?:an? )?([a-z' ]+)\.$/i.exec(t.trim())?.[1]).find(Boolean);
       let m = about ? `about ${/^[aeiou]/.test(about) ? 'an' : 'a'} ${about}` : nearThing(stepsOf(x).length ? full : []);
       if (!m && x.status === 'told') m = /\bis (?:an? )?((?:kind of )?[a-z']+)\b/i.exec(x.says.replace(/^"[^"]+"\s*/, ''))?.[1]?.replace(/^kind of $/, '') || null; if (!m || m === w || m === 'kind') return; const e = meanings.get(m) ?? { m, readings: [], status: new Set() }; e.readings.push(i); e.status.add(x.status); meanings.set(m, e); });
-    const ml = el('div', 'wgmeans'); ml.dataset.testid = 'word-meanings'; ml.append(el('div', 'wglabel', meanings.size ? `${meanings.size} possible meaning${meanings.size === 1 ? '' : 's'} of "${w}" (the concept just before "thing" in each chain):` : `No chain reaches "thing" yet. Teach "${w}" with a line like "A ${w} is a …".`));
+    const ml = el('div', 'wgmeans'); ml.dataset.testid = 'word-meanings'; ml.append(el('div', 'wglabel', meanings.size ? `${meanings.size} possible meaning${meanings.size === 1 ? '' : 's'} of "${w}" (the top concept of each chain):` : `No chain reaches "thing" yet. Teach "${w}" with a line like "A ${w} is a …".`));
     for (const e of meanings.values()) { const b = el('button', `wgmean ${e.status.has('told') ? 'told' : [...e.status][0]}`); b.type = 'button'; b.dataset.testid = 'word-meaning'; b.append(el('b', null, e.m.startsWith('about ') ? e.m : `${/^[aeiou]/.test(e.m) ? 'an' : 'a'} ${e.m}`), el('small', null, ` ${e.readings.length} reading${e.readings.length === 1 ? '' : 's'} · ${[...e.status].join(', ')}`));
       b.onclick = () => { const nodes = g.querySelectorAll('[data-testid=word-reading]'); nodes.forEach((nd, i) => nd.classList.toggle('hit', e.readings.includes(i))); nodes[e.readings[0]]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }; ml.append(b); }
     g.insertBefore(ml, root.nextSibling);
-    if (own.length) { const oc = chainBox(own); oc.classList.add('own'); oc.dataset.testid = 'word-trace'; g.append(el('div', 'wglabel', `What "${w}" is, traced back to "thing":`), oc); }
+    if (own.length) { const oc = chainBox(own); oc.classList.add('own'); oc.dataset.testid = 'word-trace'; g.append(el('div', 'wglabel', `What "${w}" is, traced up as far as I know:`), oc); }
     for (const x of r.readings) { const n = el('div', `wgr ${x.status}`); n.dataset.testid = 'word-reading'; const top = el('div', 'wgtop'); top.append(el('span', `wgst ${x.status}`, x.status === 'told' ? 'told' : x.status === 'guess' ? 'guess' : 'question'), el('span', 'wgsays', x.says.replace(/^"([^"]+)"/, '$1'))); n.append(top);
       const extra = stepsOf(x).filter((t) => !own.includes(t)); if (extra.length) n.append(chainBox(extra));
       const sup = el('ul', 'wgsup'); for (const l of x.lines ?? []) sup.append(el('li', null, l)); if (x.count > (x.lines?.length ?? 0)) sup.append(el('li', 'help', `and ${x.count - x.lines.length} more`)); if (sup.children.length) n.append(sup);
