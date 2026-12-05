@@ -499,6 +499,9 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
 #websubj, #weblesson { width: 100%; box-sizing: border-box; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--fg); }
 .graph .ga.lbl { font-size: 13px; color: var(--dim); padding: 0 2px; border-bottom: 1px solid var(--line); font-family: ui-monospace, Menlo, monospace; }
 .graph .ga.lbl::before { content: "—"; margin-right: 3px; } .graph .ga.lbl::after { content: "→"; margin-left: 3px; }
+.graph .ga.words { display: inline-flex; gap: 4px; align-items: center; } .graph .ga.words::after { content: "→"; color: var(--dim); }
+.graph .gw { font: 13px ui-monospace, Menlo, monospace; border: 1px dashed var(--line); border-radius: 6px; padding: 1px 6px; color: var(--dim); } .graph .gw.nojob { border-color: #c0504d; }
+.gjobs { margin-top: 12px; font-size: 13px; color: var(--dim); } .gjobs .gjh { margin-bottom: 4px; } .gjobs .gj { display: flex; gap: 8px; } .gjobs .gj b { min-width: 3em; color: var(--fg); font-family: ui-monospace, Menlo, monospace; }
 </style>
 </head>
 <body>
@@ -711,7 +714,7 @@ header h1 { white-space: nowrap; flex: none; } header h1 .hsubname { margin: 0 0
     <div class="try" id="tryrow"></div>
     <div class="runbar" id="runbar"></div>
     <div class="score" id="score" data-testid="score"></div>
-    <details class="limits" data-testid="known-limits"><summary><b>Known limits.</b> The 34 of 34 is on this demo's data. Engine steps 32 to 55 are in this copy.</summary>
+    <details class="limits" data-testid="known-limits"><summary><b>Known limits.</b> The 34 of 34 is on this demo's data. Engine steps 32 to 56 are in this copy.</summary>
       <p><b>Read now:</b> "not" and "no" ("Jod has no eggs." then "Does Jod have eggs?" gives no), indirect questions ("Do you know where Leo is?") and possessives ("Zed's cat is red." then "Is Zed's cat red?" gives yes). A line Bigger can not fully keep is left out and named, never stored wrong: definitions with words it does not know yet, every, some, most, past tense, hearsay ("Tom says ..."), "or" lines ("Kit is a cat or a dog."), numbers over 10.</p>
       <p>Loading an example takes about a second.</p>
       <p>The full list: <a href="spec.html#b8">Limitations</a>.</p>

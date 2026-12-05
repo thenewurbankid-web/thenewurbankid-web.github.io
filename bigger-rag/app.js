@@ -130,6 +130,8 @@
     paint(); $('llmkind').addEventListener('change', paint);
     const dc = $('democards'); dc.replaceChildren(); for (const id of ['search', 'handbook', 'assets', 'web']) { const X = window.SAMPLES[id]; const c = el('button', 'choice'); c.type = 'button'; c.dataset.id = id; c.dataset.testid = `setup-demo-${id}`;
       c.append(el('b', null, X.title), el('span', null, X.blurb.split('. ')[0] + '.')); c.onclick = () => { pickSample(id); if (S.examples) ask(S.examples[0].q); for (const x of dc.children) x.classList.toggle('on', x === c); $('s-ask').scrollIntoView({ behavior: 'smooth' }); }; dc.append(c); } }
+  /* a little word's taught job: its line 'The word "is" links what it is.' (word forms), else the first taught line about it ("not" in logic words) */
+  const jobLine = (w) => { const L = B.baseLessons.map((x) => x.line); const re = new RegExp(`^the word "${w}" `, 'i'); return L.find((l) => re.test(l)) ?? L.find((l) => new RegExp(`^"?${w}"? (means|turns|is the|joins|says)`, 'i').test(l)) ?? null; };
   let modelBuilt = false;
   function buildModel() {
     /* 01: what Bigger is, in one simple picture; the example's blurb sits with the live demo */
@@ -146,8 +148,12 @@
     const words = (l) => l.replace(/[.?!]$/, '').split(/\s+/); const lowerAll = (a) => a.map((x) => x.toLowerCase());
     const gnodes = nodes.slice(0, tail ? -1 : undefined); if (tail) gnodes.push(words(tail).at(-1));
     const linkOf = (a, b) => { for (const l of TAUGHT) { const ws = words(l), lw = lowerAll(ws); const i = lw.indexOf(a.toLowerCase()), j = lw.lastIndexOf(b.toLowerCase()); if (i >= 0 && j > i) return { label: ws.slice(i + 1, j).join(' ').toLowerCase(), lead: i > 0 ? ws.slice(0, i).join(' ') : '', line: l }; } return { label: '→', lead: '', line: '' }; };
-    const g = el('div', 'graph'); gnodes.forEach((x, k) => { if (k) { const ln = linkOf(gnodes[k - 1], x); const a = el('span', 'ga lbl', ln.label); a.title = ln.line; g.append(a); }
-      g.append(el('span', `gn${k === gnodes.length - 1 && tail ? ' end' : ''}`, x)); }); beat(1, 'Bigger knows', g);
+    /* every word on its own (owner Dec 5 "every word"): the words that join two things each show as one chip, read by its taught job line */
+    const used = new Map(); const g = el('div', 'graph'); gnodes.forEach((x, k) => { if (k) { const ln = linkOf(gnodes[k - 1], x); const a = el('span', 'ga words'); a.title = ln.line;
+        for (const w of ln.label.split(' ').filter(Boolean)) { const c = el('span', 'gw', w); const j = jobLine(w); if (j) { c.title = j; used.set(w, j); } else c.classList.add('nojob'); a.append(c); } g.append(a); }
+      g.append(el('span', `gn${k === gnodes.length - 1 && tail ? ' end' : ''}`, x)); });
+    const kg = el('div'); kg.append(g); if (used.size) { const jl = el('div', 'gjobs'); jl.dataset.testid = 'word-jobs'; jl.append(el('div', 'gjh', 'Each little word is read by a line it was taught:'));
+      for (const [w, j] of used) { const r = el('div', 'gj'); r.append(el('b', null, w), el('span', null, j)); jl.append(r); } kg.append(jl); } beat(1, 'Bigger knows', kg);
     const t3 = el('div', 'bt'); t3.append(el('div', 'line wq', ASK), el('div', 'line wa', wr.by === 'bigger' ? `${cap(wr.answer)}. Because ${(() => { const used = gnodes.slice(1).map((x, k) => linkOf(gnodes[k], x).line.replace(/\.$/, '')).filter(Boolean); const ls = used.map((l, k) => (k ? l[0].toLowerCase() + l.slice(1) : l)); return ls.length > 1 ? `${ls.slice(0, -1).join(', ')}, and ${ls.at(-1)}` : ls[0] ?? (wrs?.because ?? chainTxt); })()}.` : 'I don\'t know.')); beat(2, 'You ask', t3);
     const replay = el('button', 'btn sm ghost', '↻ Play again'); replay.onclick = () => { beats.classList.remove('play'); void beats.offsetWidth; beats.classList.add('play'); };
     new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { beats.classList.add('play'); o.disconnect(); } }, { threshold: 0.4 }).observe(beats);
@@ -1010,7 +1016,7 @@
       const sup = el('ul', 'wgsup'); for (const l of r.sup) { const li = el('li'); li.append(el('span', null, l.line.trim()), el('small', null, ` · ${l.from}`)); sup.append(li); }
       if (!r.sup.length) sup.append(el('li', 'help', 'worked out from the links above')); n.append(sup); g.append(n); }
     return g; }
-  function renderUnderstanding(d, w, e) { if (kb) { const u = D.usesOf?.(kb); d.append(u ? wordGraphU(w, u) : wordGraph(w)); } const all = readingsOf(w); const groups = new Map(); for (const r of all) { if (!groups.has(r.group)) groups.set(r.group, []); groups.get(r.group).push(r); }
+  function renderUnderstanding(d, w, e) { { const j = jobLine(w); if (j) { const jb = el('div', 'gjobs'); jb.dataset.testid = 'word-job'; jb.append(el('div', 'gjh', 'How I read this word (a taught line):'), el('div', 'gj', j)); d.append(jb); } } if (kb) { const u = D.usesOf?.(kb); d.append(u ? wordGraphU(w, u) : wordGraph(w)); } const all = readingsOf(w); const groups = new Map(); for (const r of all) { if (!groups.has(r.group)) groups.set(r.group, []); groups.get(r.group).push(r); }
     const sum = el('div', 'dsum'); sum.textContent = `The uses behind these readings: ${[...groups].map(([g, rs]) => `${rs.length} in "${g}"`).join(' · ')}. Open one to correct a line.`; d.append(sum);
     for (const [g, rs] of groups) { const sec = el('details', 'dgroup'); sec.open = false; sec.append(el('summary', null, `${g} (${rs.length})`)); const ul = el('ul');
       for (const r of rs.slice(0, 40)) { const li = el('li'); li.dataset.testid = 'reading'; li.append(el('span', 'rt', r.text), el('span', `rs ${r.status.replace(/ /g, '')}`, `${r.status} · ${r.from}`));
