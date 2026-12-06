@@ -46,6 +46,8 @@ pre.code { font: 13px/1.55 ui-monospace, Menlo, monospace; padding: 12px 14px; b
 textarea.small { width: 100%; min-height: 54px; font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-top: 6px; } #subjcheck { font-size: 12px; } #subjcheck .ok .ns { color: var(--good); } #subjcheck .bad { color: var(--bad); } .why1 { color: var(--bigger); }
 .q .who, .a .who { display: block; font-size: 11px; opacity: .75; margin-bottom: 2px; } .q.claude { background: #6b4fbb; }
 .evt { align-self: center; font-size: 13px; color: var(--bigger); border: 1px dashed var(--line); border-radius: 999px; padding: 3px 12px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 6px; } @media (max-width: 720px) { .tiles { grid-template-columns: repeat(2, 1fr); } } .tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); } .tile b { display: block; font-size: 22px; color: var(--good); } .tile span { font-size: 12px; color: var(--dim); }
+.notesbox { margin-top: 18px; } details.more { margin-top: 10px; } details.more > summary { cursor: pointer; color: var(--accent); font-size: 14px; } details.prog > .box { margin-top: 10px; }
 footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0; }
 </style>
 </head>
@@ -91,26 +93,25 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
       <ol><li>Ask your questions below.</li><li>Tell Claude in Chrome: <i>"Use this page's guide tool, then work through the open questions."</i></li><li>Watch the notes and the subject fill up, and see Bigger answer in the chat.</li></ol>
     </div>
     <span class="chip" id="chromechip" hidden></span>
-    <input id="topic" type="text" placeholder="Name this research (optional), e.g. Hip hop groups" aria-label="Research topic">
     <form id="ask"><input id="q" type="text" autocomplete="off" placeholder="Ask about a band, an animal, a place…" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
     <div class="tries"><button type="button" data-q="What is Wu-Tang Clan?">What is Wu-Tang Clan?</button><button type="button" data-q="How many members does it have?">How many members does it have?</button><button type="button" data-q="Where is it from?">Where is it from?</button><button type="button" data-q="Does it have a drummer?">Does it have a drummer?</button><button type="button" data-q="Can a kiwi fly?">Can a kiwi fly?</button></div>
     <form id="tellf" class="tellf"><input id="tl" type="text" autocomplete="off" placeholder="Or tell Bigger a line, e.g. Kiwi can not fly." aria-label="Tell Bigger a line"><button class="btn" type="submit">Tell</button><span class="dim" id="tellmsg"></span></form>
     <div id="chat" aria-live="polite"><div class="empty">Ask anything about a band, an animal, a place…</div></div>
-    <div class="gains" id="gains"></div>
+    <div class="tiles" id="learn"></div><details class="more"><summary>Every count</summary><div class="gains" id="gains"></div></details>
     <div class="three why">
       <div class="card"><b>Honest gaps, no made-up answers</b>Bigger answers only from a note it holds, with its source. Ask <a href="#" data-q="Does it have a drummer?">"Does it have a drummer?"</a>: no note, so it says "I don't know yet" and the question stays open. Lines whose words are not on the page are crossed out below.</div>
       <div class="card"><b>A store you query in plain English</b>No query language. Bigger works answers out from its notes and says why. Each answer shows its "because" line, and follow-ups like "it" use the chat.</div>
       <div class="card"><b>Code in plain English over an API</b>Bigger's API has a few actions: look in my notes, tell me a line, search the web, answer. The lesson strings them together, so the routing is plain English. Wikidata's data comes in the same way: turned into lines, then asked in English.</div>
     </div>
-    <div class="two">
-      <div class="box"><h3>Bigger's notes <span class="dim" id="notecount"></span></h3><div id="notes"></div><div class="row"><button class="btn" id="export" type="button">Export notes (.md)</button><button class="btn" id="reset" type="button">Start over</button></div>
+    <div class="box notesbox"><h3>Bigger's notes <span class="dim" id="notecount"></span></h3><input id="topic" type="text" placeholder="Name this research (optional), e.g. Hip hop groups" aria-label="Research topic"><div id="notes"></div><div class="row"><button class="btn" id="export" type="button">Export notes (.md)</button><button class="btn" id="reset" type="button">Start over</button></div>
+        <h3 style="margin-top:16px">Research subject <span class="dim">lines that help Bigger read the topic, from you or Claude</span></h3><div id="subjcheck"></div><textarea id="subjtext" class="small" spellcheck="false" placeholder="A drummer is a member who plays drums." aria-label="Add subject lines"></textarea><div class="row"><button class="btn sm" id="subjteach" type="button">Teach these lines</button></div>
         <h3 style="margin-top:16px">Open questions</h3><div id="open"></div><p class="dim">Your notes and open questions are saved in this browser, so you can come back later.</p></div>
-      <div class="box"><h3>The program, in plain English</h3><p class="dim">Bigger's lesson is the router. "I" is Bigger, "the helper" is the small model or Claude. The first line whose facts hold runs. Edit a line and ask again: the routing changes, with no code.</p>
+    <details class="more prog"><summary>See how Bigger routes it: the program, in plain English</summary>
+      <div class="box"><p class="dim">Bigger's lesson is the router. "I" is Bigger, "the helper" is the small model or Claude. The first line whose facts hold runs. Edit a line and ask again: the routing changes, with no code.</p>
         <p class="dim" style="margin:8px 0 2px">Who is here (the page fills this in)</p><pre id="subject" class="subj"></pre>
-        <p class="dim" style="margin:8px 0 2px">Research subject: lines that help Bigger read the topic, from you or Claude</p><div id="subjcheck"></div><textarea id="subjtext" class="small" spellcheck="false" placeholder="A drummer is a member who plays drums." aria-label="Add subject lines"></textarea><div class="row"><button class="btn sm" id="subjteach" type="button">Teach these lines</button></div>
         <p class="dim" style="margin:8px 0 2px">Lesson: the routing</p><textarea id="lesson" spellcheck="false" aria-label="Bigger's lesson"></textarea>
         <p class="dim" style="margin:8px 0 2px">Each line, checked live: the action it runs in Bigger's API</p><div id="prog"></div><div class="row"><button class="btn sm" id="lessonreset" type="button">Put the lesson back</button></div></div>
-    </div>
+    </details>
   </section>
 
   <section id="words">

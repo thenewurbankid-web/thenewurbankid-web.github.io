@@ -15,15 +15,15 @@
 When the user asks, I look in my notes.
 When I know and the user talks to Claude, Claude tells the user what I said.
 When I know, I answer the user.
-When I tried 3 times, I say what is still unknown.
+When I tried 3 times, I say why I do not know and ask for the line I need.
 When I do not know, the helper asks me why.
 When the why is a missing note, the helper searches the web.
 When the why is a word I can not read and the helper is Claude, Claude teaches me the word.
 When the why is a word I can not read, the helper asks me again in my words.
 When the why is a clash, I ask the user which line is right.
-When the helper finds nothing, I say what is still unknown.
+When the helper finds nothing, I say why I do not know and ask for the line I need.
 When the helper finds a page, the helper tells me short lines from it.
-When I learned nothing new, I say what is still unknown.
+When I learned nothing new, I say why I do not know and ask for the line I need.
 When the helper told me, the helper asks me again.
 When the helper taught me, the helper asks me again.`;
 
@@ -56,11 +56,11 @@ When the helper taught me, the helper asks me again.`;
       const off = source.page ? onPage(line, source.page, source.token) : null; if (off) { const n = { line, kept: false, why: off, source }; notes.push(n); render(); save(); return { kept: false, why: off, line }; }
       const t = R.teach('', [...taught(), line]); const r = t.report.filter((x) => x.line === line).at(-1);
       const kept = !!r?.kept && !(r.replaced ?? []).length; const why = kept ? null : (r?.replaced?.length ? `it clashes with my note ${r.replaced.map((c) => `"${c.was}"`).join(', ')}` : r?.asks?.join(' ') || (r?.newWords?.length ? `words I can not read yet: ${r.newWords.join(', ')}` : 'what I read back did not match'));
-      notes.push({ line, kept, why, saysBack: r?.saysBack ?? [], source }); if (kept) kb = t; render(); save(); return { kept, why, line, saysBack: r?.saysBack ?? [] }; },
+      notes.push({ line, kept, why, saysBack: r?.saysBack ?? [], source }); if (kept) kb = t; render(); save(); renderTiles(); return { kept, why, line, saysBack: r?.saysBack ?? [] }; },
     teachSubject(line0, by = 'you') { const line = joinNames(String(line0).trim()).replace(/([^.!])$/, '$1.'); if (subject.some((x) => x.kept && x.line === line)) return { kept: true, already: true, line };
       const t = R.teach('', [...taught(), line]); const r = t.report.filter((x) => x.line === line).at(-1); const kept = !!r?.kept && !(r.replaced ?? []).length;
       const why = kept ? null : (r?.replaced?.length ? `it clashes with ${r.replaced.map((c) => `"${c.was}"`).join(', ')}` : r?.asks?.join(' ') || (r?.newWords?.length ? `words I can not read yet: ${r.newWords.join(', ')}` : 'what I read back did not match'));
-      subject = subject.filter((x) => x.line !== line); subject.push({ line, kept, why, by }); if (kept) kb = t; renderSubject(); save(); return { kept, why, line, saysBack: r?.saysBack ?? [] }; },
+      subject = subject.filter((x) => x.line !== line); subject.push({ line, kept, why, by }); if (kept) kb = t; renderSubject(); save(); renderTiles(); return { kept, why, line, saysBack: r?.saysBack ?? [] }; },
     words() { return [...B.allowedWords(kb.world, B.engineSource)].sort(); },
     notes() { return notes.map((n) => ({ line: showNames(n.line), kept: n.kept, why: n.why ?? null, source: n.source?.url ?? n.source?.title ?? null })); },
     name(title, url) { const tok = tokenOf(title); if (tok) names.set(tok, { title: title.replace(/\s*\(.*\)$/, ''), url }); return tok; },
@@ -77,7 +77,7 @@ When the helper taught me, the helper asks me again.`;
     [/^the helper tells me (short )?lines( from it)?$/, 'tell', 'bigger.tell(line, source)'],
     [/^i answer the user$/, 'answer', 'reply with my answer'],
     [/^the helper tells the user what i said$/, 'relay', 'the helper replies with my answer'],
-    [/^i say what is still unknown$/, 'unknown', 'reply: what is still unknown'],
+    [/^i say (what is still unknown|why i do not know and ask for the line i need)$/, 'unknown', 'reply: why I do not know + the line I need'],
   ];
   const FACTS = [/^the user asks$/, /^i know$/, /^i do not know$/, /^i tried \d+ times?$/, /^i learned nothing new$/, /^the helper (finds a page|finds nothing|told me|taught me)$/, /^the user talks to claude$/, /^the helper is (claude|a small model|code)$/, /^the why is (a missing note|a word i can not read|a clash)$/];
   /* "Claude …" and "the small model …" name the helper doing the action; the helper fact says which one is here */
@@ -97,6 +97,10 @@ When the helper taught me, the helper asks me again.`;
     /* no notes on the name yet, or a name it has never seen: the web can help. Notes exist and a word is still unread: reword it */
     const noted = tok && notes.some((n) => n.kept && new RegExp(`\\b${tok}\\b`, 'i').test(n.line));
     return unread.length && noted && !failed.some(isName) ? { why: 'a word i can not read', words: unread, say: `I can not read: ${unread.join(', ')}. Ask me again with words I know.` } : { why: 'a missing note', words: r?.failedWords ?? [], say: `I have no note for this${r?.failedWords?.length ? ` (${r.failedWords.join(', ')})` : ''}. Find a page and tell me lines from it.` }; }
+  function shapeFor(q, tok) { const n = tok ? showNames(tok) : (phraseIn(q) ?? 'NAME'); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
+    if (/^\s*where\b/i.test(q)) return `${n} is in PLACE.`; if (m) return `${n} has NUMBER ${m[1]}.`; if (/^\s*can\b/i.test(q)) { const v = /^\s*can \S+(?: \S+)? (\w+)/i.exec(q)?.[1] ?? 'VERB'; return `${n} can ${v}." or "${n} can not ${v}.`; } if (h) return `${n} has NUMBER ${h[2]}s.`; return `${n} is a KIND.`; }
+  function askBack(last, q, tok) { const w = whyOf(last, q, tok); if (w.why === 'a word i can not read') return `Why: I can not read "${w.words.join('", "')}". What does it mean, in words I know? For example: "A ${w.words[0]} is a KIND."`;
+    return `Why: I have no note for this${w.words.length ? ` (${w.words.join(', ')})` : ''}. Tell me the line I need, like "${shapeFor(q, tok)}", with its source.`; }
   const helperFact = () => ($('wlmodel') && L.webllmReady() ? 'a small model' : 'code');
 
   /* ---------- the in-browser helper: a small model, short prompts ---------- */
@@ -137,7 +141,7 @@ Rex can not climb.`;
         else step('No model to reword it here, so it asks me as it is.', 'helper');
         last = bigger.ask(bq); f.know = last.status === 'clear'; if (!f.know) f.tried++; step(`Asks me again: "${showNames(last.question)}" · ${f.know ? `I know: ${showNames(last.answer)}` : 'I don\'t know'}`, f.know ? 'bigger' : 'helper'); }
       else if (line.action === 'clash') { answer = `My notes and the page do not agree: ${clash}. Which is right? A note changes only when you say so.`; }
-      else if ((line.action === 'search' || line.action === 'teachword') && f.helper === 'claude') { step(`Claude is the researcher in this mode: the question goes on the open list for Claude (${line.action === 'search' ? 'find a page' : 'teach me a word'}).`, 'helper'); answer = 'I don\'t know yet. It is on the open list for Claude in Chrome. When Claude has taught me, I answer it here.'; }
+      else if ((line.action === 'search' || line.action === 'teachword') && f.helper === 'claude') { step(`Claude is the researcher in this mode: the question goes on the open list for Claude (${line.action === 'search' ? 'find a page' : 'teach me a word'}).`, 'helper'); answer = `I don't know yet. ${askBack(last, q, tok)} It is on the open list for Claude in Chrome too: when Claude has taught me, I answer here.`; }
       else if (line.action === 'teachword') { step('Only Claude teaches me words here, so I ask again as it is.', 'helper'); f.event = 'the helper taught me'; }
       else if (line.action === 'search') { searches++; const ph = tok ? names.get(tok).title : phraseIn(q);
         if (!ph) { step('Nothing in the question to look up.', 'helper'); f.event = 'the helper finds nothing'; continue; }
@@ -154,7 +158,7 @@ Rex can not climb.`;
         const own = cap(chain ? `${subj} is ${showNames(last.answer)}` : showNames(last.because ? String(last.because).split(':').at(-1).trim() : last.answer)).replace(/([^.!?])$/, '$1.');
         answer = /^(yes|no)\b/i.test(last.answer) ? `${cap(last.answer)}. ${own}` : own; said = 'bigger';
         if (line.action === 'relay' && view.helper === 'llm') { try { const t = await llm(SAY_SYS, `User: ${q}\nBigger's answer: ${showNames(last.answer)}\nBigger's lines: ${showNames(last.lines.slice(0, 3).join(' '))}`, 60, run); if (t && t.toLowerCase().includes(showNames(last.answer).toLowerCase().split(' ').at(-1))) { answer = t; said = 'helper'; } } catch { /* my own words stand */ } } }
-      else if (line.action === 'unknown') { answer = `I don't know yet. ${last?.failedWords?.length ? `I have no note for: ${last.failedWords.join(', ')}.` : 'My notes do not say.'}${page ? ` I read ${page.title}.` : ''} It stays an open question.`; }
+      else if (line.action === 'unknown') { answer = `I don't know yet. ${askBack(last, q, tok)}${page ? ` I read ${page.title}.` : ''}`; }
     }
     if (answer == null) answer = 'I don\'t know yet. My lesson ran too many steps.';
     /* the gain, measured: a question answered from notes without a web search saves that page's tokens */
@@ -167,9 +171,16 @@ Rex can not climb.`;
     return { helper, step(t, who) { const li = el('li', who, t); ol.append(li); sum.textContent = `How it was routed · ${ol.children.length} steps`; }, done(r) { a.classList.remove('pending'); if (!ol.children.length) how.hidden = true; txt.textContent = r.answer; if (!r.known) a.classList.add('unknown');
       meta.replaceChildren(el('span', null, r.known ? (r.helper === 'claude' ? 'Claude, from Bigger\'s notes' : 'Bigger, from its notes') : 'Open question: no note yet'), ...(r.because ? [el('span', null, `because: ${r.because}`)] : []), ...(r.source ? [Object.assign(el('a', null, 'source'), { href: r.source, target: '_blank', rel: 'noopener' })] : []), ...(r.helper === 'claude' ? [] : [el('span', null, `${r.tokens} model tokens · ${(r.ms / 1000).toFixed(1)} s`)]), ...(r.saved ? [el('span', 'gain', `no web search · about ${r.saved} page tokens not re-read`)] : r.searches ? [el('span', null, `${r.searches} web search${r.searches > 1 ? 'es' : ''}`)] : []), ...(r.traced === false ? [el('span', 'warn', 'not traced to Bigger\'s notes')] : []), ...(!r.known && r.last ? [whyButton(r.last, q)] : [])); tally(r); } }; }
   function whyButton(last, q) { const b = el('button', 'btn sm', 'Why?'); b.type = 'button'; b.onclick = () => { b.replaceWith(el('span', 'why1', `I say: ${whyOf(last, q, nameIn(q)).say}`)); }; return b; }
+  /* does Bigger ask less as it is taught? every question to it (yours or Claude's) is logged as known or asked back */
+  const asks = []; let answered = 0, backed = 0, untraced = 0;
+  function logAsk(known) { asks.push(known); renderTiles(); }
+  function renderTiles() { const b = $('learn'); if (!b) return; const back = (xs) => xs.filter((k) => !k).length; const first = asks.slice(0, 5), last = asks.slice(-5);
+    const tile = (big, small) => { const t = el('div', 'tile'); t.append(el('b', null, big), el('span', null, small)); return t; };
+    b.replaceChildren(tile(`${backed}/${answered}`, 'questions answered from notes'), tile(String(untraced), 'answers made up'), tile(String(taught().length), 'lines taught'),
+      tile(asks.length > 5 ? `${back(first)} → ${back(last)}` : String(back(asks)), asks.length > 5 ? 'times Bigger asked back: first 5 → last 5' : 'times Bigger asked back')); }
   const gains = {}; const open = new Set(); const KEY = 'bigger-research-v1';
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ topic: $('topic')?.value ?? '', notes: notes.map((n) => ({ ...n, source: { title: n.source?.title, url: n.source?.url } })), names: [...names], open: [...open], subject })); } catch { /* private mode */ } }
-  function tally(r) { const g = (gains[r.helper ?? 'code'] ??= { asked: 0, known: 0, fromNotes: 0, saved: 0, tokens: 0, unknown: 0, untraced: 0 }); g.asked++; if (r.known) g.known++; if (r.saved) { g.fromNotes++; g.saved += r.saved; } g.tokens += r.tokens ?? 0; if (!r.known) g.unknown++; if (r.traced === false) g.untraced++;
+  function tally(r) { answered++; if (r.known) backed++; if (r.traced === false) untraced++; logAsk(!!r.known); const g = (gains[r.helper ?? 'code'] ??= { asked: 0, known: 0, fromNotes: 0, saved: 0, tokens: 0, unknown: 0, untraced: 0 }); g.asked++; if (r.known) g.known++; if (r.saved) { g.fromNotes++; g.saved += r.saved; } g.tokens += r.tokens ?? 0; if (!r.known) g.unknown++; if (r.traced === false) g.untraced++;
     const box = $('gains'); if (!box) return; box.replaceChildren(); for (const [h, x] of Object.entries(gains)) box.append(el('div', null, `With ${WHO[h] ?? h}: ${x.asked} asked · ${x.known} answered from notes (${x.fromNotes} with no web search, about ${x.saved} page tokens saved) · ${x.unknown} honest "don't know yet"${h === 'claude' ? ` · ${x.untraced} answers not traced to notes` : ` · ${x.tokens} model tokens · 0 answers written by the model`}`)); }
   let busy = Promise.resolve();
   function ask(q) { q = q.trim(); if (!q) return; const helper = mode === 'teach' ? 'claude' : mode === 'small' && L.webllmReady() ? 'llm' : 'code'; const v = message(q, helper);
@@ -210,7 +221,7 @@ Rex can not climb.`;
     $('subjteach').onclick = () => { for (const l of $('subjtext').value.split('\n').map((x) => x.trim()).filter(Boolean)) bigger.teachSubject(l, 'you'); $('subjtext').value = ''; };
     $('export').onclick = exportNotes; $('topic').oninput = save;
     try { const st = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (st) { $('topic').value = st.topic ?? ''; for (const [k, v] of st.names ?? []) names.set(k, v); notes = st.notes ?? []; for (const q of st.open ?? []) open.add(q); subject = st.subject ?? []; learnAll(); } } catch { /* a fresh start */ }
-    render(); renderOpen(); renderWords(); renderProgram(); renderSubject(); setMode('teach'); }
+    render(); renderOpen(); renderWords(); renderProgram(); renderSubject(); renderTiles(); setMode('teach'); }
   /* ---------- Claude in Chrome: the user talks to Claude; every question still enters Bigger first, and Bigger's lesson tells Claude what to do next ---------- */
   const str = (description) => ({ type: 'string', description }); const obj = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
   const chrome = { lastClear: null, tells: 0, tried: 0, chars: new Map(), last: null };
@@ -226,7 +237,7 @@ Rex can not climb.`;
       answer: mode === 'teach' ? 'Call answer_open with the user\'s question: I answer the user on the page myself.' : `Call show_answer with my answer${say ? `: "${say}"` : ''}. Add nothing of your own.`,
       teachword: 'Call subject_add with one short line that says what the word means, in words I know (bigger_words). Then call bigger_ask again.',
       relay: `Tell the user my answer${say ? `: "${say}"` : ''} with show_answer. Add nothing of your own.`,
-      unknown: mode === 'teach' ? 'Call answer_open with the user\'s question: I tell the user what is still unknown.' : `Call show_answer saying you don't know yet${chrome.last?.failedWords?.length ? ` (no note for: ${chrome.last.failedWords.join(', ')})` : ''}. Do not answer from the web or from what you know.` };
+      unknown: mode === 'teach' ? 'Call answer_open with the user\'s question: I tell the user why I do not know and the line I need.' : `Call show_answer saying you don't know yet${chrome.last?.failedWords?.length ? ` (no note for: ${chrome.last.failedWords.join(', ')})` : ''}. Do not answer from the web or from what you know.` };
     return { lesson_line: line.raw, do: DO[line.action] }; }
   const GUIDE = () => `Bigger is an English interface and database. ${mode === 'teach' ? 'In this mode the user talks to Bigger on the page, and you are its researcher and teacher: pick up the questions in bigger_open, research them, tell Bigger lines, teach it words with subject_add, then call answer_open so Bigger answers the user itself.' : 'In this mode you (Claude) talk to the user and Bigger is your notes: every question goes to Bigger first.'} Bigger routes everything with its lesson, the program below ("I" is Bigger, "the helper" is you):
 ${program().map((l) => l.raw).join('\n')}
@@ -234,7 +245,7 @@ How: call bigger_ask with the user's question. Every reply from bigger_ask and b
   const TOOLS = [
     { name: 'guide', description: 'START HERE: how Bigger routes your work (its lesson is the program) and how to answer only from it.', inputSchema: obj(), run: () => { setHelperLine('claude'); return { guide: GUIDE() }; } },
     { name: 'bigger_ask', description: 'Ask Bigger. Returns status clear (answer, because) or question (words it has no note for), and "next": what its lesson says you do now.', inputSchema: obj({ question: str('the user\'s question, e.g. "How many members does Wu-Tang Clan have?"') }, ['question']), run: ({ question }) => { const r = bigger.ask(question); chrome.last = r; if (r.status === 'clear') chrome.lastClear = r; else chrome.tried++;
-      chromeLog(`Looks in my notes: "${showNames(r.question)}" · ${r.status === 'clear' ? `I know: ${showNames(r.answer)}` : 'I don\'t know'}`); if (mode === 'teach') chatPair('Claude', question, r.status === 'clear' ? `I know: ${showNames(r.answer)}${r.because ? ` (because: ${showNames(String(r.because).replace(/->/g, '→'))})` : ''}` : 'I don\'t know yet.', r.status === 'clear'); const next = nextFor({ know: r.status === 'clear' }, r); chromeLog(`Lesson: "${next.lesson_line}"`, 'route');
+      chromeLog(`Looks in my notes: "${showNames(r.question)}" · ${r.status === 'clear' ? `I know: ${showNames(r.answer)}` : 'I don\'t know'}`); logAsk(r.status === 'clear'); if (mode === 'teach') chatPair('Claude', question, r.status === 'clear' ? `I know: ${showNames(r.answer)}${r.because ? ` (because: ${showNames(String(r.because).replace(/->/g, '→'))})` : ''}` : `I don't know yet. ${askBack(r, question, nameIn(question))}`, r.status === 'clear'); const next = nextFor({ know: r.status === 'clear' }, r); chromeLog(`Lesson: "${next.lesson_line}"`, 'route');
       return { ...r, answer: r.answer && showNames(r.answer), because: r.because && showNames(r.because), next }; } },
     { name: 'bigger_why', description: 'Ask Bigger why it did not know. Returns why ("a missing note" or "a word i can not read"), the words, and "next".', inputSchema: obj(), run: () => { const w = whyOf(chrome.last, chrome.last?.question ?? '', nameIn(chrome.last?.question ?? '')); chromeLog(`Claude asks me why · I say: ${w.say}`, 'bigger'); if (mode === 'teach') chatPair('Claude', 'Why?', w.say, false); const next = nextFor({ why: w.why }); chromeLog(`Lesson: "${next.lesson_line}"`, 'route'); return { ...w, next }; } },
     { name: 'bigger_tell', description: 'Tell Bigger one short fact line from a page you read, with its URL. Kept only if Bigger reads it back the same, its words are on page_text, and it does not clash with a note. Returns "next".', inputSchema: obj({ line: str('e.g. "Wu-Tang Clan has 9 members."'), url: str('the page you read it on'), title: str('the page title (a name of several words: Bigger joins it into one)'), page_text: str('the sentence(s) on the page the line comes from') }, ['line', 'url']), run: ({ line, url, title, page_text }) => { const tok = title ? bigger.name(title, url) : null; const r = bigger.tell(line, { url, title, token: tok, page: page_text ? { title: title ?? '', text: page_text } : null }); chrome.tells++; if (page_text) chrome.chars.set(url, (chrome.chars.get(url) ?? 0) + page_text.length); chromeLog(`Tells me: "${showNames(r.line)}" · ${r.kept ? 'kept' : `not kept: ${r.why}`}`); if (mode === 'teach') chatPair('Claude', `${showNames(r.line)}${url ? ` (from ${title ?? url})` : ''}`, r.kept ? 'Kept in my notes.' : `Not kept: ${r.why}`, r.kept);
