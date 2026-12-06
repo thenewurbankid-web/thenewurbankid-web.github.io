@@ -8,13 +8,21 @@
   const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
   const B = window.Bigger, R = window.RagDemo, D = window.Dict, L = window.LLM;
 
-  const LESSON = `When the user asks, the helper asks me.
-When I know, the helper tells the user what I said.
-When I do not know, the helper searches the web.
-When the helper finds a page, it tells me short lines from it.
-When the helper told me, it asks me again.
+  /* Every message comes to Bigger first. Bigger is the router: its lesson below is the whole program, in plain English.
+     A line is "When <facts>, <action>." Facts are joined by "and". The first line whose facts all hold runs.
+     The page only knows the actions (the API): look in my notes, the helper searches the web, the helper tells me lines, answer, say what is unknown. */
+  const LESSON = `When the user asks and the helper is Claude, Claude asks me.
+When the user asks, I look in my notes.
+When I know, I answer the user.
+When I tried 3 times, I say what is still unknown.
+When I do not know, the helper asks me why.
+When the why is a missing note, the helper searches the web.
+When the why is a word I can not read, the helper asks me again in my words.
+When the why is a clash, I ask the user which line is right.
+When the helper finds nothing, I say what is still unknown.
+When the helper finds a page, the helper tells me short lines from it.
 When I learned nothing new, I say what is still unknown.
-When the helper tried 3 times, I say what is still unknown.`;
+When the helper told me, the helper asks me again.`;
 
   /* ---------- Bigger: its notes, and the three calls (ask, tell, words) ---------- */
   let notes = []; let kb = R.teach('', []); const names = new Map(); // token -> { title, url }
@@ -26,12 +34,13 @@ When the helper tried 3 times, I say what is still unknown.`;
   /* a line is kept only if its words are on the page it came from (the name, the shape's little words and the page's numbers count) */
   const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
   const SHAPE = new Set(['is', 'a', 'an', 'has', 'in', 'can', 'not', 'are', 'have']);
-  function onPage(line, page, token) { if (!page) return null; const txt = `${page.title} ${page.text}`.toLowerCase(); const pw = new Set(txt.match(/[a-z0-9]+/g) ?? []); const flat = txt.replace(/[^a-z0-9]/g, '');
+  function onPage(line, page, token) { if (!page) return null; const txt = `${page.title} ${page.text}`.toLowerCase(); const pw = new Set(txt.match(/[a-z0-9]+/g) ?? []);
     const nums = new Set([...(txt.match(/\d+/g) ?? []), ...Object.entries(NUMW).filter(([k]) => pw.has(k)).map(([, v]) => String(v))]);
     for (const w of line.match(/[A-Za-z0-9]+/g) ?? []) { const lw = w.toLowerCase(); if (SHAPE.has(lw) || lw === String(token).toLowerCase()) continue;
       if (/^\d+$/.test(lw)) { if (!nums.has(lw)) return `"${w}" is not on the page`; continue; }
-      const stem = lw.replace(/(ies|es|s)$/, ''); if (pw.has(lw) || pw.has(stem) || (lw.length > 5 && flat.includes(lw)) || (stem.length > 3 && [...pw].some((x) => x.startsWith(stem)))) continue;
+      const base = (x) => x.replace(/(ies|es|s|ed|ing)$/, ''); const stem = base(lw); if (pw.has(lw) || [...pw].some((x) => base(x) === stem)) continue;
       return `"${w}" is not on the page`; }
+    if (/\bnot\b/i.test(line) && !/\b(not|cannot|unable|never|no)\b|n't/.test(txt)) return 'the page says no "not"';
     return null; }
   const bigger = {
     ask(question) { const q = joinNames(question).replace(/([^?])$/, '$1?'); const r = R.biggerRetrieve(kb, q); const ok = r.by === 'bigger' && !(r.missing ?? []).length && r.answer;
@@ -47,10 +56,37 @@ When the helper tried 3 times, I say what is still unknown.`;
     name(title, url) { const tok = tokenOf(title); if (tok) names.set(tok, { title: title.replace(/\s*\(.*\)$/, ''), url }); return tok; },
   };
 
-  /* ---------- the lesson drives the loop ---------- */
-  const lessonLines = () => ($('lesson')?.value ?? LESSON).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  const rule = (event) => { for (const l of lessonLines()) { const m = /^when (.+?), (.+?)\.?$/i.exec(l); if (m && m[1].toLowerCase() === event) return m[2].toLowerCase(); } return null; };
-  const tries = () => { for (const l of lessonLines()) { const m = /^when the helper tried (\d+) times?/i.exec(l); if (m) return Number(m[1]); } return 3; };
+  /* ---------- the router: Bigger's lesson is the program; these are its only actions (the API) ---------- */
+  const ACTIONS = [
+    [/^(i look in my notes|the helper asks me)( again)?$/, 'ask', 'bigger.ask(question)'],
+    [/^the helper asks me why$/, 'why', 'bigger.why()'],
+    [/^the helper asks me again in my words$/, 'rephrase', 'the helper rewords, then bigger.ask'],
+    [/^i ask the user which line is right$/, 'clash', 'reply: both lines, you pick'],
+    [/^the helper searches the web$/, 'search', 'the helper: web search'],
+    [/^the helper tells me (short )?lines( from it)?$/, 'tell', 'bigger.tell(line, source)'],
+    [/^i answer the user$/, 'answer', 'reply with my answer'],
+    [/^the helper tells the user what i said$/, 'relay', 'the helper replies with my answer'],
+    [/^i say what is still unknown$/, 'unknown', 'reply: what is still unknown'],
+  ];
+  const FACTS = [/^the user asks$/, /^i know$/, /^i do not know$/, /^i tried \d+ times?$/, /^i learned nothing new$/, /^the helper (finds a page|finds nothing|told me)$/, /^the helper is (claude|a small model|code)$/, /^the why is (a missing note|a word i can not read|a clash)$/];
+  /* "Claude …" and "the small model …" name the helper doing the action; the helper fact says which one is here */
+  const actor = (s) => s.replace(/^(claude|the small model|the model)\b/, 'the helper');
+  function program() { return ($('lesson')?.value ?? LESSON).split('\n').map((raw) => raw.trim()).filter((l) => l && !l.startsWith('#')).map((raw) => {
+    const m = /^when (.+?), (.+?)\.?$/i.exec(raw); if (!m) return { raw, ok: false, why: 'A line reads "When …, …."' };
+    const when = m[1].toLowerCase().split(/\s+and\s+/).map((c) => (/^the helper is /.test(c) ? c : actor(c))); const bad = when.find((c) => !FACTS.some((re) => re.test(c)));
+    const act = actor(m[2].toLowerCase()); const a = ACTIONS.find(([re]) => re.test(act));
+    if (bad) return { raw, ok: false, why: `I can't check "${bad}"` }; if (!a) return { raw, ok: false, why: `No action "${m[2]}"` };
+    return { raw, ok: true, when, action: a[1], api: a[2] }; }); }
+  /* facts: { event, know: true|false|null, tried, helper, nothingNew } */
+  function holds(c, f) { if (c === 'the user asks' || /^the helper (finds|told)/.test(c)) return f.event === c; if (c === 'i know') return f.know === true; if (c === 'i do not know') return f.know === false;
+    if (c === 'i learned nothing new') return !!f.nothingNew; const y = /^the why is (.+)$/.exec(c); if (y) return f.why === y[1]; const t = /^i tried (\d+)/.exec(c); if (t) return f.know === false && f.tried >= Number(t[1]); const h = /^the helper is (.+)$/.exec(c); if (h) return f.helper === h[1]; return false; }
+  const route = (f) => program().find((l) => l.ok && l.when.every((c) => holds(c, f))) ?? null;
+  function whyOf(r, q, tok) { const ok = new Set(bigger.words()); const isName = (w) => names.has(w) || new RegExp(`.\\b${w[0].toUpperCase()}${w.slice(1)}\\b`).test(q);
+    const failed = r?.failedWords ?? []; const unread = failed.filter((w) => !ok.has(w.toLowerCase()) && !ok.has(w.toLowerCase().replace(/e?s$/, '')) && !isName(w));
+    /* no notes on the name yet, or a name it has never seen: the web can help. Notes exist and a word is still unread: reword it */
+    const noted = tok && notes.some((n) => n.kept && new RegExp(`\\b${tok}\\b`, 'i').test(n.line));
+    return unread.length && noted && !failed.some(isName) ? { why: 'a word i can not read', words: unread, say: `I can not read: ${unread.join(', ')}. Ask me again with words I know.` } : { why: 'a missing note', words: r?.failedWords ?? [], say: `I have no note for this${r?.failedWords?.length ? ` (${r.failedWords.join(', ')})` : ''}. Find a page and tell me lines from it.` }; }
+  const helperFact = () => ($('wlmodel') && L.webllmReady() ? 'a small model' : 'code');
 
   /* ---------- the in-browser helper: a small model, short prompts ---------- */
   const NOTE_SYS = (token) => `You read a web page and tell Bigger short lines it can keep. Never copy a page sentence: cut each fact down to one of these shapes: NAME is a KIND. / NAME has NUMBER THINGS. / NAME is in PLACE. / NAME can VERB. / NAME can not VERB. One fact per line, at most 6 lines, numbers as digits, names as ONE word. Leave out years, dates and anything that does not fit a shape. The name is ${token}.
@@ -63,6 +99,8 @@ Rex is in Oslo.
 Rex can not climb.`;
   const ASK_SYS = 'Turn the user\'s question into ONE question for Bigger. Use one of these shapes: What is NAME? / How many THINGS does NAME have? / Where is NAME? / Can NAME VERB? / Is NAME a KIND? Use the name exactly as given, as one word. Reply with the question only.';
   const SAY_SYS = 'Tell the user Bigger\'s answer in one short sentence. Use ONLY Bigger\'s answer and its lines. Add nothing else.';
+  /* the code boxes the small model in: it never picks a step or replies; it writes lines, and only lines in these shapes reach Bigger */
+  const SHAPED = /^[A-Za-z][\w'-]*( [A-Za-z][\w'-]*){0,3} (is (a|an|in) [a-z][\w ]*|has \d+ [a-z]+|can( not)? [a-z]+)\.?$/;
   const cfg = () => ({ kind: 'webllm', model: $('wlmodel').value });
   const llm = async (sys, user, max, run) => { const x = await L.complete(cfg(), sys, user, max); run.tokens += (x.inTok ?? 0) + (x.outTok ?? 0); return x.text.trim(); };
 
@@ -75,49 +113,57 @@ Rex can not climb.`;
     for (const t of toks) { const w = t.toLowerCase(); if (!ok.has(w) && !ok.has(w.replace(/e?s$/, '')) && !/^(it|they|them|its|their)$/.test(w)) run.push(t); else flush(); } flush(); return best?.join(' ') ?? null; }
 
   async function runLoop(q, view) { const run = { tokens: 0, ms: performance.now() }; const step = (t, who = 'bigger') => view.step(t, who);
-    let action = rule('the user asks'), tried = 0, last = null, answer = null, page = null, n = 0; let tok = nameIn(q);
+    const helper = view.helper === 'llm' ? 'a small model' : 'code'; const f = { event: 'the user asks', know: null, tried: 0, helper, nothingNew: false };
+    let clash = null; let tok = nameIn(q), last = null, answer = null, page = null, searches = 0, n = 0, said = null;
     const forBigger = (x) => { let o = x; if (tok) o = o.replace(/\b(it|they|them)\b/i, tok).replace(/\b(its|their)\b/i, `${tok}'s`); return o; };
-    while (action && answer == null && n++ < 24) {
-      if (action === 'the helper asks me' || action === 'it asks me again') {
-        let bq = forBigger(q); if (view.helper === 'llm' && tok) { try { bq = (await llm(ASK_SYS, `Name: ${tok}\nUser: ${q}`, 30, run)).split('\n')[0] || bq; } catch (e) { step(`The model failed: ${e.message}`, 'llm'); } }
-        last = bigger.ask(bq); step(`Asks Bigger: "${showNames(last.question)}" · ${last.status === 'clear' ? `I know: ${showNames(last.answer)}` : `I don't know${last.failedWords.length ? ` (${last.failedWords.join(', ')})` : ''}`}`, last.status === 'clear' ? 'bigger' : 'helper');
-        action = last.status === 'clear' ? rule('i know') : tried >= tries() ? rule(`the helper tried ${tries()} times`) : rule('i do not know'); }
-      else if (action === 'the helper searches the web') { tried++; const ph = tok ? names.get(tok).title : phraseIn(q);
-        if (!ph) { step('Nothing in the question to look up.', 'helper'); action = rule(`the helper tried ${tries()} times`); tried = tries(); continue; }
-        step(`Searches the web for "${ph}" (search ${tried}).`, 'helper'); const r = await D.lookupPhrase(ph, []);
-        if (!r) { step('No page found.', 'helper'); page = null; action = tried >= tries() ? rule(`the helper tried ${tries()} times`) : rule('i do not know'); if (tried >= tries()) continue; action = rule(`the helper tried ${tries()} times`); tried = tries(); continue; }
-        tok = bigger.name(r.title, r.url); lastName = tok; pageTok.set(tok, Math.ceil(((r.extract ?? r.text ?? '').length + 200) / 4)); page = { title: r.title, text: r.extract ?? r.text, url: r.url, qid: r.qid }; step(`Found: ${r.title} (Wikipedia).`, 'helper'); action = rule('the helper finds a page'); }
-      else if (action.startsWith('it tells me short lines')) { let kept = 0; const src = { page, token: tok, title: page?.title, url: page?.url };
-        const lines = [];
-        if (view.helper === 'llm') { try { const t = await llm(NOTE_SYS(tok), `Web page (${page.title}): ${page.text}${last?.failedWords?.length ? `\nBigger still does not know: ${last.failedWords.join(', ')}.` : ''}`, 160, run); lines.push(...t.split(/\n|(?<=\.)\s+/).map((l) => l.replace(/^[\s\-*\d.)]+/, '').trim()).filter((l) => /[a-z]/i.test(l)).slice(0, 6)); } catch (e) { step(`The model failed: ${e.message}`, 'llm'); } }
+    while (answer == null && n++ < 24) { const line = route(f); if (!line) { answer = `I don't know yet. My lesson has no line for this (${f.event ?? (f.know ? 'I know' : 'I do not know')}).`; break; }
+      step(`Lesson: "${line.raw}"`, 'route'); f.event = null; f.know = null; f.nothingNew = false; f.why = null;
+      if (line.action === 'ask') { last = bigger.ask(forBigger(q)); f.know = last.status === 'clear'; if (!f.know) f.tried++;
+        step(`Looks in my notes: "${showNames(last.question)}" · ${f.know ? `I know: ${showNames(last.answer)}` : `I don't know${last.failedWords.length ? ` (no note for: ${last.failedWords.join(', ')})` : ''}`}`, f.know ? 'bigger' : 'helper'); }
+      else if (line.action === 'why') { const w = whyOf(last, q, tok); f.why = w.why; step(`${view.helper === 'llm' ? 'The small model' : 'The helper'} asks me why · I say: ${w.say}`, 'bigger'); }
+      else if (line.action === 'rephrase') { let bq = forBigger(q);
+        if (view.helper === 'llm') { try { bq = (await llm(ASK_SYS, `Name: ${tok ?? '(none)'}\nWords I can not read: ${whyOf(last, q, tok).words.join(', ')}\nUser: ${q}`, 30, run)).split('\n')[0] || bq; } catch (e) { step(`The model failed: ${e.message}`, 'llm'); } step(`The small model rewords it: "${bq}"`, 'llm'); }
+        else step('No model to reword it here, so it asks me as it is.', 'helper');
+        last = bigger.ask(bq); f.know = last.status === 'clear'; if (!f.know) f.tried++; step(`Asks me again: "${showNames(last.question)}" · ${f.know ? `I know: ${showNames(last.answer)}` : 'I don\'t know'}`, f.know ? 'bigger' : 'helper'); }
+      else if (line.action === 'clash') { answer = `My notes and the page do not agree: ${clash}. Which is right? A note changes only when you say so.`; }
+      else if (line.action === 'search') { searches++; const ph = tok ? names.get(tok).title : phraseIn(q);
+        if (!ph) { step('Nothing in the question to look up.', 'helper'); f.event = 'the helper finds nothing'; continue; }
+        step(`The helper searches the web for "${ph}".`, 'helper'); const r = await D.lookupPhrase(ph, []);
+        if (!r) { step('No page found.', 'helper'); f.event = 'the helper finds nothing'; continue; }
+        tok = bigger.name(r.title, r.url); lastName = tok; pageTok.set(tok, Math.ceil(((r.extract ?? r.text ?? '').length + 200) / 4)); page = { title: r.title, text: r.extract ?? r.text, url: r.url, qid: r.qid }; step(`Found: ${r.title} (Wikipedia).`, 'helper'); f.event = 'the helper finds a page'; }
+      else if (line.action === 'tell') { let kept = 0; const src = { page, token: tok, title: page?.title, url: page?.url }; const lines = [];
+        if (view.helper === 'llm' && page) { try { const t = await llm(NOTE_SYS(tok), `Web page (${page.title}): ${page.text}${last?.failedWords?.length ? `\nBigger still does not know: ${last.failedWords.join(', ')}.` : ''}`, 160, run); const shaped = t.split(/\n|(?<=\.)\s+/).map((l) => l.replace(/^[\s\-*\d.)]+/, '').trim()).filter((l) => /[a-z]/i.test(l)); const fit = shaped.filter((l) => SHAPED.test(l)); if (shaped.length > fit.length) step(`${shaped.length - fit.length} of the model's lines did not fit a note shape, so they never reached me.`, 'llm'); lines.push(...fit.slice(0, 6)); } catch (e) { step(`The model failed: ${e.message}`, 'llm'); } }
         if (page?.qid) { const d = await D.wikidata(page.qid); if (d) { const last1 = (s) => String(s).toLowerCase().split(/\s+/).at(-1).replace(/[^a-z]/g, ''); for (const k of new Set(d.kinds.map(last1).filter(Boolean))) lines.push(`${tok} is ${/^[aeiou]/.test(k) ? 'an' : 'a'} ${k}.`); if (d.parts.length && d.parts.length <= 10) lines.push(`${tok} has ${d.parts.length} members.`); src.wikidata = d.url; src.title = `${page.title} (Wikipedia + Wikidata API)`; page.text += ` ${d.kinds.join(' ')} ${d.parts.length} members`; } }
-        for (const l of lines) { const r = bigger.tell(l, src); if (r.kept && !r.already) kept++; step(`Tells Bigger: "${showNames(r.line)}" · ${r.already ? 'already in my notes' : r.kept ? 'kept' : `not kept: ${r.why}`}`, r.kept ? 'bigger' : 'helper'); }
-        action = kept === 0 && rule('i learned nothing new') ? rule('i learned nothing new') : rule('the helper told me'); }
-      else if (action.startsWith('the helper tells the user what i said')) {
+        for (const l of lines) { const r = bigger.tell(l, src); if (r.kept && !r.already) kept++; if (!r.kept && /clashes/.test(r.why ?? '')) { clash = `"${showNames(r.line)}" (page) and ${r.why.replace('it clashes with my note ', '')} (my note)`; } step(`Tells me: "${showNames(r.line)}" · ${r.already ? 'already in my notes' : r.kept ? 'kept' : `not kept: ${r.why}`}`, r.kept ? 'bigger' : 'helper'); }
+        f.event = 'the helper told me'; f.nothingNew = kept === 0; if (clash) f.why = 'a clash'; }
+      else if (line.action === 'answer' || line.action === 'relay') { if (!last || last.status !== 'clear') { answer = 'I don\'t know yet. I have not looked in my notes.'; break; }
         const chain = String(last.because ?? '').includes('->'); const subj = chain ? showNames(String(last.because).split('->')[0].trim()) : null;
         const own = cap(chain ? `${subj} is ${showNames(last.answer)}` : showNames(last.because ? String(last.because).split(':').at(-1).trim() : last.answer)).replace(/([^.!?])$/, '$1.');
-        const yesNo = /^(yes|no)\b/i.test(last.answer) ? `${cap(last.answer)}. ` : ''; answer = /^(yes|no)\b/i.test(last.answer) ? `${yesNo}${own}` : own;
-        if (view.helper === 'llm') { try { const t = await llm(SAY_SYS, `User: ${q}\nBigger's answer: ${showNames(last.answer)}\nBigger's lines: ${showNames(last.lines.slice(0, 3).join(' '))}`, 60, run); if (t && t.toLowerCase().includes(showNames(last.answer).toLowerCase().split(' ').at(-1))) answer = t; } catch { /* Bigger's own words stand */ } } }
-      else if (action.startsWith('i say what is still unknown')) answer = `I don't know yet. ${last?.failedWords?.length ? `I have no notes about: ${last.failedWords.join(', ')}.` : 'My notes do not say.'}${page ? ` I read ${page.title}.` : ''}`;
-      else { answer = `My lesson has no step for "${action}".`; } }
-    if (answer == null) answer = 'I don\'t know yet. My lesson has no next step.';
-    /* the gain, measured: a question answered from notes without reading a page again saves that page's tokens */
-    const saved = last?.status === 'clear' && tried === 0 && tok && pageTok.has(tok) ? pageTok.get(tok) : 0;
-    return { answer, because: last?.status === 'clear' && last.because ? showNames(String(last.because).replace(/->/g, '→')) : null, tokens: run.tokens, ms: performance.now() - run.ms, known: last?.status === 'clear', source: page?.url ?? (tok ? names.get(tok)?.url : null), saved, searches: tried }; }
-
+        answer = /^(yes|no)\b/i.test(last.answer) ? `${cap(last.answer)}. ${own}` : own; said = 'bigger';
+        if (line.action === 'relay' && view.helper === 'llm') { try { const t = await llm(SAY_SYS, `User: ${q}\nBigger's answer: ${showNames(last.answer)}\nBigger's lines: ${showNames(last.lines.slice(0, 3).join(' '))}`, 60, run); if (t && t.toLowerCase().includes(showNames(last.answer).toLowerCase().split(' ').at(-1))) { answer = t; said = 'helper'; } } catch { /* my own words stand */ } } }
+      else if (line.action === 'unknown') { answer = `I don't know yet. ${last?.failedWords?.length ? `I have no note for: ${last.failedWords.join(', ')}.` : 'My notes do not say.'}${page ? ` I read ${page.title}.` : ''} It stays an open question.`; }
+    }
+    if (answer == null) answer = 'I don\'t know yet. My lesson ran too many steps.';
+    /* the gain, measured: a question answered from notes without a web search saves that page's tokens */
+    const saved = last?.status === 'clear' && searches === 0 && tok && pageTok.has(tok) ? pageTok.get(tok) : 0;
+    return { answer, said, because: last?.status === 'clear' && last.because ? showNames(String(last.because).replace(/->/g, '→')) : null, tokens: run.tokens, ms: performance.now() - run.ms, known: last?.status === 'clear' && answer && !/^I don't know/.test(answer), source: page?.url ?? (tok ? names.get(tok)?.url : null), saved, searches, helper }; }
   /* ---------- the page ---------- */
+  const WHO = { code: 'no model (code reads the web)', 'a small model': 'a small model', claude: 'Claude' };
   function message(q, helper) { const box = $('chat'); box.querySelector('.empty')?.remove(); box.append(el('div', 'q', q));
     const a = el('div', 'a pending'); const how = el('details', 'how'); const sum = el('summary', null, 'Working…'); const ol = el('ol'); how.append(sum, ol); const txt = el('div', 'atext', '…'); const meta = el('div', 'meta'); a.append(txt, meta, how); box.append(a); a.scrollIntoView({ block: 'nearest' });
-    return { helper, step(t, who) { const li = el('li', who, t); ol.append(li); sum.textContent = `How I got this · ${ol.children.length} steps`; }, done(r) { a.classList.remove('pending'); if (!ol.children.length) how.hidden = true; txt.textContent = r.answer; if (!r.known) a.classList.add('unknown');
-      meta.replaceChildren(el('span', null, r.known ? 'From Bigger\'s notes' : 'Not in Bigger\'s notes'), ...(r.because ? [el('span', null, `because: ${r.because}`)] : []), ...(r.source ? [Object.assign(el('a', null, 'source'), { href: r.source, target: '_blank', rel: 'noopener' })] : []), el('span', null, `${r.tokens} model tokens · ${(r.ms / 1000).toFixed(1)} s`), ...(r.saved ? [el('span', 'gain', `no page re-read · about ${r.saved} tokens saved`)] : r.searches ? [el('span', null, `${r.searches} web search${r.searches > 1 ? 'es' : ''}`)] : []), ...(r.traced === false ? [el('span', 'warn', 'not traced to Bigger\'s notes')] : [])); tally(r); } }; }
-  const gains = { asked: 0, fromNotes: 0, saved: 0, searches: 0, untraced: 0, unknown: 0 };
-  const open = new Set(); const KEY = 'bigger-research-v1';
+    return { helper, step(t, who) { const li = el('li', who, t); ol.append(li); sum.textContent = `How it was routed · ${ol.children.length} steps`; }, done(r) { a.classList.remove('pending'); if (!ol.children.length) how.hidden = true; txt.textContent = r.answer; if (!r.known) a.classList.add('unknown');
+      meta.replaceChildren(el('span', null, r.known ? (r.helper === 'claude' ? 'Claude, from Bigger\'s notes' : 'Bigger, from its notes') : 'Open question: no note yet'), ...(r.because ? [el('span', null, `because: ${r.because}`)] : []), ...(r.source ? [Object.assign(el('a', null, 'source'), { href: r.source, target: '_blank', rel: 'noopener' })] : []), ...(r.helper === 'claude' ? [] : [el('span', null, `${r.tokens} model tokens · ${(r.ms / 1000).toFixed(1)} s`)]), ...(r.saved ? [el('span', 'gain', `no web search · about ${r.saved} page tokens not re-read`)] : r.searches ? [el('span', null, `${r.searches} web search${r.searches > 1 ? 'es' : ''}`)] : []), ...(r.traced === false ? [el('span', 'warn', 'not traced to Bigger\'s notes')] : [])); tally(r); } }; }
+  const gains = {}; const open = new Set(); const KEY = 'bigger-research-v1';
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ topic: $('topic')?.value ?? '', notes: notes.map((n) => ({ ...n, source: { title: n.source?.title, url: n.source?.url } })), names: [...names], open: [...open] })); } catch { /* private mode */ } }
-  function tally(r) { gains.asked++; if (r.saved) { gains.fromNotes++; gains.saved += r.saved; } gains.searches += r.searches ?? 0; if (r.traced === false) gains.untraced++; if (!r.known) gains.unknown++;
-    const g = $('gains'); if (g) g.textContent = `${gains.asked} asked · ${gains.fromNotes} answered from notes with no page re-read (about ${gains.saved} tokens saved) · ${gains.searches} web searches · ${gains.unknown} said "don't know" · ${gains.untraced} not traced to notes`; }
+  function tally(r) { const g = (gains[r.helper ?? 'code'] ??= { asked: 0, known: 0, fromNotes: 0, saved: 0, tokens: 0, unknown: 0, untraced: 0 }); g.asked++; if (r.known) g.known++; if (r.saved) { g.fromNotes++; g.saved += r.saved; } g.tokens += r.tokens ?? 0; if (!r.known) g.unknown++; if (r.traced === false) g.untraced++;
+    const box = $('gains'); if (!box) return; box.replaceChildren(); for (const [h, x] of Object.entries(gains)) box.append(el('div', null, `With ${WHO[h] ?? h}: ${x.asked} asked · ${x.known} answered from notes (${x.fromNotes} with no web search, about ${x.saved} page tokens saved) · ${x.unknown} honest "don't know yet"${h === 'claude' ? ` · ${x.untraced} answers not traced to notes` : ` · ${x.tokens} model tokens · 0 answers written by the model`}`)); }
   let busy = Promise.resolve();
   function ask(q) { q = q.trim(); if (!q) return; const helper = $('wlmodel') && L.webllmReady() ? 'llm' : 'code'; const v = message(q, helper);
     busy = busy.then(() => runLoop(q, v)).then((r) => { v.done(r); if (r.known) open.delete(q); else open.add(q); renderOpen(); save(); }, (e) => v.done({ answer: `Something went wrong: ${e.message}`, tokens: 0, ms: 0 })); return busy; }
+  /* the program pane: each lesson line is checked live against the facts Bigger can check and the actions the page can run */
+  function renderProgram() { const box = $('prog'); if (!box) return; box.replaceChildren(); for (const l of program()) { const r = el('div', l.ok ? 'pl ok' : 'pl bad'); r.append(el('span', null, l.ok ? '✓ ' : '✗ '), el('span', 'nl', l.raw), el('span', 'ns', l.ok ? ` → ${l.api}` : ` → ${l.why}`)); box.append(r); } }
+  const helperLines = new Set(); function setHelperLine(h) { if (h !== 'claude') for (const x of [...helperLines]) if (x !== 'claude') helperLines.delete(x); helperLines.add(h);
+    const s = $('subject'); if (s) s.textContent = [...helperLines].map((x) => `The helper is ${x === 'claude' ? 'Claude' : x}.${x === 'claude' ? ' (for questions from Claude in Chrome)' : ' (for questions typed here)'}`).join('\n'); }
   function render() { const box = $('notes'); if (!box) return; box.replaceChildren(); const kept = notes.filter((n) => n.kept);
     $('notecount').textContent = `${kept.length} kept${notes.length - kept.length ? `, ${notes.length - kept.length} not kept` : ''}`;
     if (!notes.length) { box.append(el('div', 'empty', 'Nothing yet. Ask a question: what the helper finds and Bigger keeps shows here.')); return; }
@@ -136,36 +182,52 @@ Rex can not climb.`;
 
   /* WebLLM setup: opt-in download, size shown; without WebGPU the code helper still runs (Wikipedia + Wikidata, no model) */
   function setup() {
-    $('lesson').value = LESSON; $('ask').onsubmit = (e) => { e.preventDefault(); const q = $('q').value; $('q').value = ''; ask(q); };
+    $('lesson').value = LESSON; $('lesson').oninput = renderProgram; $('lessonreset').onclick = () => { $('lesson').value = LESSON; renderProgram(); }; setHelperLine('code'); $('ask').onsubmit = (e) => { e.preventDefault(); const q = $('q').value; $('q').value = ''; ask(q); };
     for (const b of document.querySelectorAll('[data-q]')) b.onclick = (e) => { e.preventDefault(); ask(b.dataset.q); };
     const gpu = !!navigator.gpu; $('wlstatus').textContent = gpu ? 'Not loaded. Until it is, Bigger reads the web by code (Wikipedia and Wikidata), with no model.' : 'This browser has no WebGPU, so the model can not run here. Bigger still reads the web by code (Wikipedia and Wikidata), with no model.';
-    $('wlload').disabled = !gpu; $('wlload').onclick = async () => { $('wlload').disabled = true; try { await L.loadWebLLM($('wlmodel').value, (p) => { $('wlstatus').textContent = p.text ?? 'Loading…'; }); $('wlstatus').textContent = `${$('wlmodel').value.split('-Instruct')[0]} is ready. It is now the helper.`; $('helpername').textContent = 'the small model'; } catch (e) { $('wlstatus').textContent = `Could not load: ${e.message}`; $('wlload').disabled = false; } };
+    $('wlload').disabled = !gpu; $('wlload').onclick = async () => { $('wlload').disabled = true; try { await L.loadWebLLM($('wlmodel').value, (p) => { $('wlstatus').textContent = p.text ?? 'Loading…'; }); $('wlstatus').textContent = `${$('wlmodel').value.split('-Instruct')[0]} is ready. It is now the helper.`; setHelperLine('a small model'); } catch (e) { $('wlstatus').textContent = `Could not load: ${e.message}`; $('wlload').disabled = false; } };
     $('wq').oninput = renderWords; $('reset').onclick = () => { notes = []; names.clear(); open.clear(); renderOpen(); try { localStorage.removeItem(KEY); } catch {} lastName = null; learnAll(); render(); $('chat').replaceChildren(el('div', 'empty', 'Ask anything about a band, an animal, a place…')); };
     for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => { for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x === t); for (const p of document.querySelectorAll('.tabp')) p.hidden = p.id !== t.dataset.tab; };
     $('export').onclick = exportNotes; $('topic').oninput = save;
     try { const st = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (st) { $('topic').value = st.topic ?? ''; for (const [k, v] of st.names ?? []) names.set(k, v); notes = st.notes ?? []; for (const q of st.open ?? []) open.add(q); learnAll(); } } catch { /* a fresh start */ }
-    render(); renderOpen(); renderWords(); }
-
-  /* ---------- Claude in Chrome: Claude reads the web itself and uses Bigger as its note-taker ---------- */
+    render(); renderOpen(); renderWords(); renderProgram(); }
+  /* ---------- Claude in Chrome: the user talks to Claude; every question still enters Bigger first, and Bigger's lesson tells Claude what to do next ---------- */
   const str = (description) => ({ type: 'string', description }); const obj = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
-  const GUIDE = () => `You are the helper. Bigger is your note-taker and your database: it keeps only short checked lines and answers only from them. Follow Bigger's lesson (it is the loop; "I" is Bigger):
-${lessonLines().join('\n')}
-How: for every question, call bigger_ask first. If Bigger does not know, search and read the web yourself, then call bigger_tell with short lines (shapes: NAME is a KIND. / NAME has NUMBER THINGS. / NAME is in PLACE. / NAME can VERB. / NAME can not VERB.; a name of several words is fine, Bigger joins it) and the page URL. Then bigger_ask again. Answer phase: answer ONLY from what bigger_ask returns. Never answer from the web or from what you already know, even when you are sure; if Bigger does not know after your research, say you don't know. Post every answer with show_answer (the page checks it is traced to Bigger and shows the gain: questions answered from notes need no page re-read). Words Bigger knows: bigger_words.`;
+  const chrome = { lastClear: null, tells: 0, tried: 0, chars: new Map(), last: null };
+  /* the router's answer to Claude: which lesson line ran, and what that line means Claude does now */
+  function nextFor(f, r) { const line = route({ helper: 'claude', tried: chrome.tried, nothingNew: false, know: null, event: null, ...f }); if (!line) return { lesson_line: null, do: 'My lesson has no line for this. Tell the user you don\'t know yet.' };
+    const say = r?.answer ? showNames(r.answer) : null; const DO = {
+      ask: 'Call bigger_ask again with the user\'s question.',
+      why: 'Call bigger_why to hear why I do not know.',
+      rephrase: 'Call bigger_ask again, using only words I know (see bigger_words).',
+      clash: 'Call show_answer with both lines and their pages, and ask the user which is right. A note changes only when the user says so.',
+      search: 'Search the web and read one page. Then call bigger_tell with short lines from it (url, title, page_text).',
+      tell: 'Call bigger_tell with short lines from the page you read (url, title, page_text).',
+      answer: `Call show_answer with my answer${say ? `: "${say}"` : ''}. Add nothing of your own.`,
+      relay: `Tell the user my answer${say ? `: "${say}"` : ''} with show_answer. Add nothing of your own.`,
+      unknown: `Call show_answer saying you don't know yet${chrome.last?.failedWords?.length ? ` (no note for: ${chrome.last.failedWords.join(', ')})` : ''}. Do not answer from the web or from what you know.` };
+    return { lesson_line: line.raw, do: DO[line.action] }; }
+  const GUIDE = () => `Bigger is an English interface and database. You (Claude) talk to the user; every question goes to Bigger first, and Bigger routes it with its lesson, the program below ("I" is Bigger, "the helper" is you):
+${program().map((l) => l.raw).join('\n')}
+How: call bigger_ask with the user's question. Every reply from bigger_ask and bigger_tell has "next": the lesson line that ran and what to do now. Do exactly that. Answer ONLY with what bigger_ask returned, through show_answer. Never answer from the web or from what you already know, even when you are sure; "I don't know yet" is a good answer. Lines for bigger_tell use these shapes: NAME is a KIND. / NAME has NUMBER THINGS. / NAME is in PLACE. / NAME can VERB. / NAME can not VERB. (a name of several words is fine). Words Bigger knows: bigger_words.`;
   const TOOLS = [
-    { name: 'guide', description: 'START HERE: how to use Bigger as your note-taker, and its lesson (the loop to follow).', inputSchema: obj(), run: () => ({ guide: GUIDE() }) },
-    { name: 'bigger_ask', description: 'Ask Bigger a question. Returns status clear (with answer and because) or question (with the words it does not know).', inputSchema: obj({ question: str('a short question, e.g. "How many members does Wu-Tang Clan have?"') }, ['question']), run: ({ question }) => { const r = bigger.ask(question); chrome.lastClear = r.status === 'clear' ? r : chrome.lastClear; chromeLog(`Asks Bigger: "${showNames(r.question)}" · ${r.status === 'clear' ? `I know: ${showNames(r.answer)}` : 'I don\'t know'}`); return { ...r, answer: r.answer && showNames(r.answer), because: r.because && showNames(r.because) }; } },
-    { name: 'bigger_tell', description: 'Tell Bigger one short fact line from a page you read, with its URL. Bigger keeps it only if it reads it back the same, its words are on the page text you pass, and it does not clash with a note.', inputSchema: obj({ line: str('e.g. "Wu-Tang Clan has 9 members."'), url: str('the page you read it on'), title: str('the page title (a name of several words: Bigger joins it into one)'), page_text: str('the sentence(s) on the page the line comes from') }, ['line', 'url']), run: ({ line, url, title, page_text }) => { const tok = title ? bigger.name(title, url) : null; const r = bigger.tell(line, { url, title, token: tok, page: page_text ? { title: title ?? '', text: page_text } : null }); chrome.tells++; if (page_text) chrome.chars.set(url, (chrome.chars.get(url) ?? 0) + page_text.length); chromeLog(`Tells Bigger: "${showNames(r.line)}" · ${r.kept ? 'kept' : `not kept: ${r.why}`}`); return r; } },
+    { name: 'guide', description: 'START HERE: how Bigger routes your work (its lesson is the program) and how to answer only from it.', inputSchema: obj(), run: () => { setHelperLine('claude'); return { guide: GUIDE() }; } },
+    { name: 'bigger_ask', description: 'Ask Bigger. Returns status clear (answer, because) or question (words it has no note for), and "next": what its lesson says you do now.', inputSchema: obj({ question: str('the user\'s question, e.g. "How many members does Wu-Tang Clan have?"') }, ['question']), run: ({ question }) => { const r = bigger.ask(question); chrome.last = r; if (r.status === 'clear') chrome.lastClear = r; else chrome.tried++;
+      chromeLog(`Looks in my notes: "${showNames(r.question)}" · ${r.status === 'clear' ? `I know: ${showNames(r.answer)}` : 'I don\'t know'}`); const next = nextFor({ know: r.status === 'clear' }, r); chromeLog(`Lesson: "${next.lesson_line}"`, 'route');
+      return { ...r, answer: r.answer && showNames(r.answer), because: r.because && showNames(r.because), next }; } },
+    { name: 'bigger_why', description: 'Ask Bigger why it did not know. Returns why ("a missing note" or "a word i can not read"), the words, and "next".', inputSchema: obj(), run: () => { const w = whyOf(chrome.last, chrome.last?.question ?? '', nameIn(chrome.last?.question ?? '')); chromeLog(`Claude asks me why · I say: ${w.say}`, 'bigger'); const next = nextFor({ why: w.why }); chromeLog(`Lesson: "${next.lesson_line}"`, 'route'); return { ...w, next }; } },
+    { name: 'bigger_tell', description: 'Tell Bigger one short fact line from a page you read, with its URL. Kept only if Bigger reads it back the same, its words are on page_text, and it does not clash with a note. Returns "next".', inputSchema: obj({ line: str('e.g. "Wu-Tang Clan has 9 members."'), url: str('the page you read it on'), title: str('the page title (a name of several words: Bigger joins it into one)'), page_text: str('the sentence(s) on the page the line comes from') }, ['line', 'url']), run: ({ line, url, title, page_text }) => { const tok = title ? bigger.name(title, url) : null; const r = bigger.tell(line, { url, title, token: tok, page: page_text ? { title: title ?? '', text: page_text } : null }); chrome.tells++; if (page_text) chrome.chars.set(url, (chrome.chars.get(url) ?? 0) + page_text.length); chromeLog(`Tells me: "${showNames(r.line)}" · ${r.kept ? 'kept' : `not kept: ${r.why}`}`);
+      const next = nextFor({ event: 'the helper told me', why: !r.kept && /clashes/.test(r.why ?? '') ? 'a clash' : null }); chromeLog(`Lesson: "${next.lesson_line}"`, 'route'); return { ...r, next }; } },
     { name: 'bigger_words', description: 'The words Bigger knows (write lines with these, plus names).', inputSchema: obj(), run: () => ({ words: bigger.words() }) },
     { name: 'bigger_notes', description: 'Every note Bigger holds (kept or not) and its source.', inputSchema: obj(), run: () => ({ notes: bigger.notes() }) },
-    { name: 'show_answer', description: 'Post your answer to the user in the page chat (only what Bigger answered).', inputSchema: obj({ question: str('the user\'s question'), answer: str('Bigger\'s answer, in one sentence'), source: str('a URL') }, ['question', 'answer']), run: ({ question, answer, source }) => { const v = message(question, 'chrome'); for (const s of pendingLog.splice(0)) v.step(s, 'helper');
-      /* traced: the answer must carry what Bigger last answered; reused: no new note was told for it, so no page was read again */
-      const c = chrome.lastClear; const traced = !!c && String(answer).toLowerCase().includes(showNames(c.answer).toLowerCase().split(/\s+/).at(-1));
-      const saved = traced && chrome.tells === 0 ? Math.ceil(([...chrome.chars.values()].reduce((a, b) => a + b, 0) || 800) / 4) : 0;
-      v.done({ answer, tokens: 0, ms: 0, known: traced, source, traced, saved, searches: chrome.tells ? 1 : 0 }); chrome.tells = 0; chrome.lastClear = null;
-      return { ok: true, traced, note: traced ? 'Traced to Bigger\'s answer.' : 'This answer does not carry Bigger\'s last answer: only answer from Bigger.' }; } },
+    { name: 'show_answer', description: 'Post your answer in the page chat: only what Bigger answered, or that you don\'t know yet.', inputSchema: obj({ question: str('the user\'s question'), answer: str('Bigger\'s answer, in one sentence, or "I don\'t know yet."'), source: str('a URL') }, ['question', 'answer']), run: ({ question, answer, source }) => { const v = message(question, 'claude'); for (const [s, who] of pendingLog.splice(0)) v.step(s, who);
+      /* traced: the answer must carry what Bigger last answered (or honestly say it does not know); saved: no new note was told for it, so no page was read again */
+      const c = chrome.lastClear; const unknown = /\b(don'?t|do not) know\b/i.test(answer); const traced = unknown || (!!c && String(answer).toLowerCase().includes(showNames(c.answer).toLowerCase().split(/\s+/).at(-1)));
+      const saved = traced && !unknown && chrome.tells === 0 ? Math.ceil(([...chrome.chars.values()].reduce((a, b) => a + b, 0) || 800) / 4) : 0;
+      v.done({ answer, tokens: 0, ms: 0, known: traced && !unknown, source, traced, saved, searches: chrome.tells ? 1 : 0, helper: 'claude' }); if (unknown) open.add(question); else open.delete(question); renderOpen(); save(); chrome.tells = 0; chrome.tried = 0; chrome.lastClear = null; chrome.last = null;
+      return { ok: true, traced, note: traced ? 'Traced to Bigger.' : 'This answer does not carry Bigger\'s last answer: answer only with what Bigger said.' }; } },
   ];
-  const chrome = { lastClear: null, tells: 0, chars: new Map(), lastUrl: null };
-  const pendingLog = []; function chromeLog(t) { pendingLog.push(t); const c = $('chromechip'); if (c) { c.hidden = false; c.textContent = '● Claude in Chrome is using Bigger'; } }
+  const pendingLog = []; function chromeLog(t, who = 'helper') { pendingLog.push([t, who]); const c = $('chromechip'); if (c) { c.hidden = false; c.textContent = '● Claude in Chrome is using Bigger'; } }
   const API = {}; for (const t of TOOLS) API[t.name] = async (input) => t.run(input ?? {}); API.tools = TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })); API.ask = ask; window.BiggerSearch = API;
   const mc = navigator.modelContext; if (mc) { const defs = TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, execute: async (input) => { try { return { content: [{ type: 'text', text: JSON.stringify(await t.run(input ?? {})) }] }; } catch (e) { return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true }; } } }));
     try { if (mc.provideContext) mc.provideContext({ tools: defs }); else for (const d of defs) mc.registerTool(d); } catch (e) { console.warn('WebMCP registration failed:', e); } }

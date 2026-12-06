@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>b1663r: Bigger · web search with notes you can trust</title>
-<meta name="description" content="Ask a question. A helper reads the web, Bigger keeps short checked notes, and the answer comes only from those notes. Runs in your browser.">
+<title>b1663r: Bigger · an English interface and database for people and models</title>
+<meta name="description" content="Bigger plugs into your existing agents to make them predictable and readable: an English interface and database for people and models. Live demo: a research agent that answers only from checked notes.">
 <script>(() => { let t = null; try { t = localStorage.getItem("brag-theme"); } catch {} if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; document.documentElement.dataset.theme = t; })();</script>
 <style>
 :root, :root[data-theme="dark"] { color-scheme: dark; --bg: #1e1e1e; --panel: #252526; --line: #3c3c3c; --text: #d4d4d4; --dim: #9a9a9a; --accent: #3794ff; --btn: #0e639c; --bigger: #c586c0; --good: #4ec9b0; --bad: #f48771; --q: #0e639c; --a: #2d2d30; }
@@ -37,6 +37,11 @@ form#ask { display: flex; gap: 8px; margin: 18px 0 10px; } #q { flex: 1; font-si
 textarea#lesson { width: 100%; min-height: 190px; font: 13px/1.6 ui-monospace, Menlo, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 #topic { width: 100%; margin-top: 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); } .box .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; } .oq { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 14px; } .btn.sm { padding: 2px 10px; font-size: 13px; }
 #wq { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); } #wlist { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; max-height: 220px; overflow: auto; } #wlist .w { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; font-size: 13px; cursor: pointer; } #wentry { margin-top: 10px; } #wentry h3 { margin: 0; }
+.subj { margin: 0; font: 13px/1.6 ui-monospace, Menlo, monospace; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); white-space: pre-wrap; }
+#prog { font-size: 12px; margin-top: 4px; } #prog .pl { padding: 1px 0; } #prog .ok .ns { color: var(--good); } #prog .bad { color: var(--bad); } #prog .nl { font-family: ui-monospace, Menlo, monospace; }
+pre.code { font: 13px/1.55 ui-monospace, Menlo, monospace; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: auto; }
+.how li.route { color: var(--dim); font-style: italic; }
+#gains div { margin: 2px 0; }
 footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0; }
 </style>
 </head>
@@ -44,28 +49,36 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
 <header><h1><span class="b">b1663r</span><span class="s">Bigger</span></h1><button class="thm" id="thm" type="button" aria-label="Day or night">◐</button></header>
 <main>
   <section class="hero">
-    <h2>Ask the web. Get answers only from notes you can check.</h2>
-    <p class="lead">A helper reads the web. Bigger keeps short notes it has checked, and answers only from them. If it has no note, it says so instead of making something up.</p>
+    <h2>Make your agents predictable and readable.</h2>
+    <p class="lead">Bigger plugs into the agents and harnesses you already have. It is an English interface and database for people and models: you tell it facts, ask it questions, and program it, all in plain English. It answers only from what it holds, and says "I don't know yet" when it has nothing.</p>
   </section>
 
   <section id="what">
     <div class="three">
-      <div class="card"><b>1. The helper reads</b>A small model in your browser, or Claude in Chrome, finds a page and writes short lines like "Wu-Tang Clan has 9 members."</div>
-      <div class="card"><b>2. Bigger checks and keeps</b>A line is kept only if Bigger reads it back the same, its words are on the page, and it does not clash with a note.</div>
-      <div class="card"><b>3. You get the note</b>The answer comes from Bigger's notes, with the page it came from. A follow-up is answered from the notes, with no page read again.</div>
+      <div class="card"><b>Tell it</b>Short lines like "Wu-Tang Clan has 9 members." A line is kept only if Bigger reads it back the same, its words are on the page it came from, and it does not clash with a note.</div>
+      <div class="card"><b>Ask it</b>No query language. Bigger answers from its notes and says why. With no note, it says "I don't know yet" and keeps the question open. It never guesses.</div>
+      <div class="card"><b>Program it</b>Its lesson is the program: lines like "When I do not know, the helper searches the web." route every message. Edit a line and the behaviour changes, with no code.</div>
+    </div>
+  </section>
+
+  <section id="ways">
+    <h2>Two ways to use it</h2><p class="lead">The live proof below is a research agent for anything. Every message goes to Bigger first, and Bigger routes it with its lesson. The same lesson holds both ways.</p>
+    <div class="two" style="margin-top:0">
+      <div class="card"><b>1. You talk to Bigger. A small model reads.</b>The model only searches the web and tells Bigger short lines. It never answers you, so it can't make an answer up. A follow-up is answered from the notes with no model tokens at all.<div class="dim" style="margin-top:6px">Lesson line: "When I do not know and the helper is a small model, the small model searches the web."</div></div>
+      <div class="card"><b>2. You talk to Claude. Claude answers from Bigger.</b>Claude asks Bigger first, researches only when Bigger doesn't know, and answers only with what Bigger returns. Each answer is checked against the notes, and a repeat question needs no page read again.<div class="dim" style="margin-top:6px">Lesson line: "When I know and the helper is Claude, Claude tells the user what I said."</div></div>
     </div>
   </section>
 
   <section id="try">
-    <h2>Research</h2><p class="lead">Ask your own questions. Notes build up as you go, and every answer comes from them.</p>
-    <div class="tabs" role="tablist"><button class="on" type="button" data-tab="t-web">In your browser</button><button type="button" data-tab="t-chrome">With Claude in Chrome</button></div>
+    <h2>Research</h2><p class="lead">Ask your own questions. Notes build up as you go, and every answer comes from them. Bigger reads simple facts for now: what a thing is, how many it has, where it is, what it can or can not do. It does not keep years or dates yet. Anything else stays an open question, and that is on purpose.</p>
+    <div class="tabs" role="tablist"><button class="on" type="button" data-tab="t-web">1. You talk to Bigger (small model)</button><button type="button" data-tab="t-chrome">2. You talk to Claude (Claude in Chrome)</button></div>
     <div class="tabp setup" id="t-web">
-      Works right away: Bigger reads Wikipedia and Wikidata by code. For the full loop, load a small model as the helper (one download, it stays in your browser, needs WebGPU: Chrome or Edge).
+      Works right away: with no model, code reads Wikipedia and Wikidata for Bigger. Load a small model to be the helper that reads pages (one download, it stays in your browser, needs WebGPU: Chrome or Edge).
       <div class="row"><select id="wlmodel" aria-label="Model"><option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B (about 1 GB)</option><option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B (about 0.4 GB, for phones)</option></select><button class="btn" id="wlload" type="button">Load the model</button></div>
       <div id="wlstatus" aria-live="polite"></div>
     </div>
     <div class="tabp setup" id="t-chrome" hidden>
-      Claude does the research and uses Bigger as its research notes. It answers only from what Bigger returns, and the page checks each answer against Bigger's notes.
+      Claude talks to you. Every question goes to Bigger first, and each reply tells Claude the lesson line that ran and what to do next. Claude answers only with what Bigger returns, and the page checks each answer against the notes.
       <ol><li>Open this page in Chrome with the Claude in Chrome extension.</li><li>Tell Claude: <i>"Use this page's guide tool, then research: how many members does Wu-Tang Clan have?"</i></li><li>Watch the notes fill up below, then ask a follow-up and see it answered from the notes.</li></ol>
       <span class="chip" id="chromechip" hidden></span>
     </div>
@@ -75,14 +88,17 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <div id="chat" aria-live="polite"><div class="empty">Ask anything about a band, an animal, a place…</div></div>
     <div class="gains" id="gains"></div>
     <div class="three why">
-      <div class="card"><b>No made-up answers</b>Bigger answers only from a note it holds, with its source. Ask <a href="#" data-q="Does it have a drummer?">"Does it have a drummer?"</a>: no note, so it says it doesn't know. Notes whose words are not on the page are crossed out below.</div>
+      <div class="card"><b>Honest gaps, no made-up answers</b>Bigger answers only from a note it holds, with its source. Ask <a href="#" data-q="Does it have a drummer?">"Does it have a drummer?"</a>: no note, so it says "I don't know yet" and the question stays open. Lines whose words are not on the page are crossed out below.</div>
       <div class="card"><b>A store you query in plain English</b>No query language. Bigger works answers out from its notes and says why. Each answer shows its "because" line, and follow-ups like "it" use the chat.</div>
-      <div class="card"><b>Any API, in plain English</b>Wikidata is an API. Its data (what a thing is, how many parts it has) is turned into sentences by code and kept as notes, so you ask it in plain English. Any API can be read in the same way.</div>
+      <div class="card"><b>Code in plain English over an API</b>Bigger's API has a few actions: look in my notes, tell me a line, search the web, answer. The lesson strings them together, so the routing is plain English. Wikidata's data comes in the same way: turned into lines, then asked in English.</div>
     </div>
     <div class="two">
       <div class="box"><h3>Bigger's notes <span class="dim" id="notecount"></span></h3><div id="notes"></div><div class="row"><button class="btn" id="export" type="button">Export notes (.md)</button><button class="btn" id="reset" type="button">Start over</button></div>
         <h3 style="margin-top:16px">Open questions</h3><div id="open"></div><p class="dim">Your notes and open questions are saved in this browser, so you can come back later.</p></div>
-      <div class="box"><h3>The loop, in plain English</h3><p class="dim">This is Bigger's lesson, and it runs the loop. "I" is Bigger. Edit a line and ask again: the loop changes.</p><textarea id="lesson" spellcheck="false" aria-label="Bigger's lesson"></textarea></div>
+      <div class="box"><h3>The program, in plain English</h3><p class="dim">Bigger's lesson is the router. "I" is Bigger, "the helper" is the small model or Claude. The first line whose facts hold runs. Edit a line and ask again: the routing changes, with no code.</p>
+        <p class="dim" style="margin:8px 0 2px">Subject: who is here (the page fills this in)</p><pre id="subject" class="subj"></pre>
+        <p class="dim" style="margin:8px 0 2px">Lesson: the routing</p><textarea id="lesson" spellcheck="false" aria-label="Bigger's lesson"></textarea>
+        <p class="dim" style="margin:8px 0 2px">Each line, checked live: the action it runs in Bigger's API</p><div id="prog"></div><div class="row"><button class="btn sm" id="lessonreset" type="button">Put the lesson back</button></div></div>
     </div>
   </section>
 
@@ -92,7 +108,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <input id="wq" type="search" placeholder="Search a word" aria-label="Search the words Bigger knows"><div class="dim" id="wcount"></div><div id="wlist"></div><div id="wentry" hidden></div>
   </section>
 </main>
-<footer>Runs in your browser. Only the name you ask about is sent, to Wikipedia and Wikidata. Bigger is open source.</footer>
+<footer>Runs in your browser. Only the name you ask about is sent, to Wikipedia and Wikidata. This is a demo.</footer>
 <script>document.getElementById('thm').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('brag-theme', r.dataset.theme); } catch {} };</script>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
