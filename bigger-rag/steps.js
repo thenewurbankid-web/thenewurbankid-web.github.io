@@ -40,6 +40,39 @@
       const bad = []; for (const w of m[2].replace(/\bX\b/g, '').match(/[A-Za-z']+/g) ?? []) { const lw = w.toLowerCase(); if (ws.has(lw) || ws.has(lw.replace(/e?s$/, '')) || /^[A-Z]/.test(w) && w !== m[2].trim().split(/\s+/)[0]) continue; bad.push(w); }
       out.push({ line: l, ok: !bad.length, why: bad.length ? bad.map((w) => { const c = close(w.toLowerCase(), ws); return `I don't know "${w}"${c.length ? `. Words I know that look close: ${c.join(', ')}` : ''}`; }).join('. ') : null }); }
     return out; }
+  /* ---------- step 1 as a form: one word per box; every word Bigger can not read gets a "define it" box, in words it knows ---------- */
+  const F = { facts: [{ name: 'Tom', rel: 'is a', num: '', word: 'cat' }, { name: 'Tom', rel: 'has', num: '4', word: 'paws' }, { name: 'Tom', rel: 'is in the', num: '', word: 'garden' }, { name: 'Tom', rel: 'can', num: '', word: 'jump' }],
+    verb: 'show', qs: { what: true, many: 'paws', where: true, can: 'jump' }, defs: {} };
+  const sing = (w) => w.toLowerCase().replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1');
+  function knows(w) { if (!w) return true; const ws = known(); const lw = w.toLowerCase(); return ws.has(lw) || ws.has(sing(lw)) || !!F.defs[sing(lw)]?.ok; }
+  /* a noun Bigger can not read is defined as "A WORD is a KNOWN." and the known word may itself need defining: the chain goes down until every word is known */
+  function defChain(w, seen = new Set()) { const k = sing(w); if (!w || knows(w) && !F.defs[k] || seen.has(k)) return []; seen.add(k); const d = (F.defs[k] ??= { to: '', ok: false });
+    d.ok = !!d.to && /^[a-z]+$/i.test(d.to) && (knows(d.to) || defChain(d.to, seen).every((x) => x.ok)) && d.to.toLowerCase() !== k; return [{ word: k, ...d }, ...(d.to ? defChain(d.to, seen) : [])]; }
+  const factLine = (f) => f.rel === 'has' ? `${f.name} has ${f.num || 'NUMBER'} ${f.word || 'WORD'}.` : `${f.name} ${f.rel} ${f.word || 'WORD'}.`;
+  const lessonLine = () => `When asked to ${F.verb || 'WORD'} X, I answer: ${[F.qs.what && 'What is X?', F.qs.many && `How many ${F.qs.many} does X have?`, F.qs.where && 'Where is X?', F.qs.can && `Can X ${F.qs.can}?`].filter(Boolean).join(' ')}`;
+  function problems() { const out = []; const verb = (w, where) => { if (w && !knows(w)) { const c = close(w.toLowerCase(), known()); out.push(`"${w}" (${where}): Bigger can not keep what a new action means yet. Use an action it knows${c.length ? `, like ${c.join(', ')}` : ''}.`); } };
+    for (const f of F.facts) { if (!/^[A-Z][a-z]+$/.test(f.name)) out.push(`"${f.name}": a name is one word with a capital letter.`); if (f.rel === 'has' && !/^([1-9]|10)$/.test(f.num)) out.push(`"${f.num}": Bigger reads numbers 1 to 10 for now.`);
+      if (!/^[a-z]+$/i.test(f.word)) out.push(`"${f.word}": one word only.`); else if (f.rel === 'can') verb(f.word, 'an action'); }
+    verb(F.verb, 'the lesson'); if (F.qs.can) verb(F.qs.can, 'a question');
+    for (const w of [...F.facts.filter((f) => f.rel !== 'can').map((f) => f.word), F.qs.many].filter(Boolean)) for (const d of defChain(w)) if (!d.ok) out.push(`"${d.word}": Bigger does not know this word. Define it below with a word it knows.`);
+    return [...new Set(out)]; }
+  function renderForm() { const box = $('s1-form'); if (!box) return; box.replaceChildren(); const inp = (val, set, ph, w = 9) => { const i = el('input', `w1${val && !knows(val) && !/^[A-Z0-9]/.test(val) ? ' unk' : ''}`); i.value = val; i.placeholder = ph; i.size = w; i.onchange = () => { set(i.value.trim()); renderForm(); }; return i; };
+    box.append(el('div', 'lbl', 'Subject: what Bigger knows'));
+    F.facts.forEach((f, i) => { const r = el('div', 'frow'); const sel = el('select'); for (const o of ['is a', 'has', 'is in the', 'can']) { const op = el('option', null, o); op.selected = o === f.rel; sel.append(op); } sel.onchange = () => { f.rel = sel.value; renderForm(); };
+      r.append(inp(f.name, (v) => { f.name = v; }, 'Name', 7), sel); if (f.rel === 'has') r.append(inp(f.num, (v) => { f.num = v; }, 'number', 3)); r.append(inp(f.word, (v) => { f.word = v; }, 'word'));
+      const x = el('button', 'btn sm', '✕'); x.type = 'button'; x.title = 'Remove'; x.onclick = () => { F.facts.splice(i, 1); renderForm(); }; r.append(x); box.append(r); });
+    const add = el('button', 'btn sm', '+ a line'); add.type = 'button'; add.onclick = () => { F.facts.push({ name: F.facts[0]?.name ?? 'Tom', rel: 'is a', num: '', word: '' }); renderForm(); }; box.append(add);
+    box.append(el('div', 'lbl', 'Lesson: what Bigger does with it')); const l = el('div', 'frow'); l.append(el('span', null, 'When asked to'), inp(F.verb, (v) => { F.verb = v; }, 'word', 8), el('span', null, 'X, I answer:')); box.append(l);
+    const q = el('div', 'frow qs'); const cb = (k, label, word) => { const s = el('label'); const c = el('input'); c.type = 'checkbox'; c.checked = !!F.qs[k]; c.onchange = () => { F.qs[k] = c.checked ? (word ?? true) : false; renderForm(); }; s.append(c, el('span', null, ` ${label}`)); if (word !== undefined && F.qs[k]) s.append(inp(F.qs[k], (v) => { F.qs[k] = v; }, 'word', 7)); return s; };
+    q.append(cb('what', 'What is X?'), cb('many', 'How many … does X have?', F.qs.many || 'paws'), cb('where', 'Where is X?'), cb('can', 'Can X …?', F.qs.can || 'jump')); box.append(q);
+    /* define-it boxes: one per unknown word, chained down */
+    const chains = [...F.facts.filter((f) => f.rel !== 'can').map((f) => f.word), F.qs.many].filter(Boolean).flatMap((w) => defChain(w)); const seen = new Set();
+    for (const d of chains) { if (seen.has(d.word)) continue; seen.add(d.word); const r = el('div', `frow def${d.ok ? ' ok' : ''}`); r.append(el('span', null, `Define it: A ${d.word} is a`), inp(d.to, (v) => { F.defs[d.word].to = v.toLowerCase(); }, 'known word', 8), el('span', 'dim', d.ok ? '✓' : '(use one word Bigger knows, or define that too)')); box.append(r); }
+    const lines = [...[...seen].filter((w) => F.defs[w]?.ok).map((w) => `A ${w} is a ${F.defs[w].to}.`), ...F.facts.map(factLine), lessonLine()];
+    box.append(el('div', 'lbl', 'The same, as plain English lines'), Object.assign(el('pre', 'subj'), { textContent: lines.join('\n') }));
+    const pr = problems(); const pe = el('ul', 'kept'); for (const p of pr) pe.append(el('li', 'bad', `✗ ${p}`)); if (pr.length) box.append(pe);
+    $('s1-go').disabled = pr.length > 0; $('s1-go').title = pr.length ? 'Fix the marked words first' : ''; $('s1-ask').value = `${cap(F.verb)} ${F.facts[0]?.name ?? 'Tom'}.`; }
+  const formLines = () => { const defs = Object.entries(F.defs).filter(([, d]) => d.ok).map(([w, d]) => `A ${w} is a ${d.to}.`); return { subject: [...defs.reverse(), ...F.facts.map(factLine)].join('\n'), lesson: lessonLine() }; };
   const bubble = (box, who, text, cls = '') => { const d = el('div', `sb ${who === 'You' ? 'q' : 'a'} ${cls}`); d.append(el('span', 'who', who), el('div', null, text)); box.append(d); return d; };
   function answerBubble(box, q, r) { if (!r.ok) { bubble(box, 'Bigger', `I don't know yet. ${why(q, r)}`, 'unknown'); return; }
     const d = bubble(box, 'Bigger', cap(String(r.answer)).replace(/([^.!?])$/, '$1.')); const c = chain(r.because);
@@ -48,10 +81,10 @@
   function tally() { const t = $('s-tally'); if (t) t.textContent = `${play.lines.length} lines taught · asked ${play.asked} times · asked back ${play.back} times`; }
 
   function setup() { if (!$('steps')) return;
-    $('s1-go').onclick = () => { const box = $('s1-out'); box.replaceChildren(); const res = teach($('s1-subject').value);
+    renderForm(); $('s1-go').onclick = () => { const box = $('s1-out'); box.replaceChildren(); const FL = formLines(); const res = teach(FL.subject);
       const ul = el('ul', 'kept'); for (const r of res.filter((x) => !x.lesson)) ul.append(el('li', r.kept ? 'ok' : 'bad', `${r.kept ? '✓' : '✗'} ${r.line}${r.already ? ' (already known)' : r.kept ? '' : ` (not kept: ${r.why})`}`)); box.append(el('div', 'dim', 'Bigger read each line back:'), ul);
-      const chk = check($('s1-lesson').value); const ul2 = el('ul', 'kept'); for (const c of chk) ul2.append(el('li', c.ok ? 'ok' : 'bad', `${c.ok ? '✓' : '✗'} ${c.line}${c.ok ? '' : ` (${c.why})`}`)); box.append(el('div', 'dim', 'Bigger checked the lesson:'), ul2);
-      const job = run($('s1-lesson').value, $('s1-ask').value); bubble(box, 'You', $('s1-ask').value);
+      const chk = check(FL.lesson); const ul2 = el('ul', 'kept'); for (const c of chk) ul2.append(el('li', c.ok ? 'ok' : 'bad', `${c.ok ? '✓' : '✗'} ${c.line}${c.ok ? '' : ` (${c.why})`}`)); box.append(el('div', 'dim', 'Bigger checked the lesson:'), ul2);
+      const job = run(FL.lesson, $('s1-ask').value); bubble(box, 'You', $('s1-ask').value);
       if (!job) { bubble(box, 'Bigger', 'My lesson has no line for this. A line reads: When asked to WORD X, I answer: QUESTION? QUESTION?', 'unknown'); tally(); return; }
       const d = bubble(box, 'Bigger', `Lesson: "${job.line}"`, 'route'); for (const q of job.qs) { const r = ask(q); d.append(el('div', r.ok ? 'line' : 'line unknown', `${q} ${r.ok ? cap(String(r.answer)) : `I don't know yet. ${why(q, r)}`}`)); } tally(); };
     const asker = (inId, outId) => () => { const q = $(inId).value.trim(); if (!q) return; const box = $(outId); bubble(box, 'You', q); answerBubble(box, q, ask(q)); tally(); };

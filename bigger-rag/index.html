@@ -53,6 +53,9 @@ textarea.small { width: 100%; min-height: 54px; font: 13px/1.5 ui-monospace, Men
 .pin { flex: 1; min-width: 180px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .sout { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .sout:empty { display: none; } .sb { max-width: 92%; padding: 8px 12px; border-radius: 12px; font-size: 15px; } .sb.q { align-self: flex-end; background: var(--q); color: #fff; } .sb.a { align-self: flex-start; background: var(--a); border: 1px solid var(--line); } .sb.unknown { color: var(--dim); } .sb .who { display: block; font-size: 11px; opacity: .75; } .sb .meta { font-size: 12px; color: var(--dim); margin-top: 4px; } .sb .line { font-size: 14px; margin-top: 3px; } .sb .line.unknown { color: var(--dim); } .sb.route > div:first-of-type { font-size: 12px; color: var(--dim); font-style: italic; }
 ul.kept, ol.links { margin: 4px 0; padding-left: 20px; font-size: 13px; } ul.kept { list-style: none; padding-left: 0; } ul.kept .ok, ol.links .you { color: var(--good); } ul.kept .bad { color: var(--bad); } ol.links .knew { color: var(--bigger); } #prog .off { color: var(--dim); }
+.sform { margin-top: 8px; font-size: 14px; } .frow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; } .frow input.w1 { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); } .frow input.unk { border-color: var(--bad); } .frow select { padding: 4px 6px; } .frow.def { margin-left: 18px; color: var(--bigger); } .frow.def.ok { color: var(--good); } .frow.qs label { margin-right: 10px; } .sform .lbl { margin-top: 8px; }
+.wgraph { font-size: 13px; margin-top: 8px; } .wgraph details { margin: 2px 0; } .wgraph .gkids { margin-left: 18px; display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; } .wgraph .gkids > details { flex-basis: 100%; } .wgraph .w { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 1px 7px; font-size: 13px; cursor: pointer; } .wgraph .w.root { color: var(--bigger); font-weight: 600; } ul.shapes { font: 13px/1.6 ui-monospace, Menlo, monospace; margin: 0; padding-left: 18px; }
+.gedit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; font-size: 14px; } .gedit .pin { flex: 0 1 160px; min-width: 120px; }
 footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0; }
 </style>
 </head>
@@ -68,11 +71,8 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <h2>Step by step</h2><p class="lead">Five small steps, each one idea, building up to the full demo below. Steps 1 to 4 share one Bigger: what you teach in step 1 is what it knows after.</p>
 
     <div class="step"><div class="sn">1</div><div class="sbody"><h3>Teach it about something, and what to do with it</h3>
-      <p class="dim">The subject is what Bigger knows. The lesson is what it does with it. Both are plain English. Run it and check the output.</p>
-      <div class="two tight"><div><div class="lbl">Subject</div><textarea id="s1-subject" class="small" spellcheck="false">Tom is a cat.
-Tom has 4 legs.
-Tom is in the garden.</textarea></div>
-      <div><div class="lbl">Lesson</div><textarea id="s1-lesson" class="small" spellcheck="false">When asked to describe X, I answer: What is X? How many legs does X have? Where is X?</textarea></div></div>
+      <p class="dim">The subject is what Bigger knows. The lesson is what it does with it. One word per box. A word Bigger can't read gets a "define it" box, filled in with a word it knows, and the words you define become your subject's own words. Run it and check the output. In the full demo, Claude does this defining for you.</p>
+      <div id="s1-form" class="sform"></div>
       <div class="row"><input id="s1-ask" class="pin" type="text" value="Describe Tom." aria-label="Ask"><button class="btn sm primary" id="s1-go" type="button">Teach and run</button></div>
       <div id="s1-out" class="sout"></div></div></div>
 
@@ -138,6 +138,8 @@ Tom is in the garden.</textarea></div>
   <section id="words">
     <h2>Words Bigger knows</h2>
     <p class="lead">Bigger understands only what it was taught. These are its words. A note it can't read with them is not kept. Pick a word to see how Bigger reads it.</p>
+    <details id="wgraphd" class="more"><summary>The whole word graph: every word Bigger knows, linked up to "thing"</summary><div id="wgraph" class="wgraph"></div></details>
+    <h3 style="margin:14px 0 4px;font-size:15px">Lines Bigger reads</h3><ul id="wshapes" class="shapes"></ul>
     <input id="wq" type="search" placeholder="Search a word" aria-label="Search the words Bigger knows"><div class="dim" id="wcount"></div><div id="wlist"></div><div id="wentry" hidden></div>
   </section>
 </main>
