@@ -48,6 +48,11 @@ textarea.small { width: 100%; min-height: 54px; font: 13px/1.5 ui-monospace, Men
 .evt { align-self: center; font-size: 13px; color: var(--bigger); border: 1px dashed var(--line); border-radius: 999px; padding: 3px 12px; }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 6px; } @media (max-width: 720px) { .tiles { grid-template-columns: repeat(2, 1fr); } } .tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); } .tile b { display: block; font-size: 22px; color: var(--good); } .tile span { font-size: 12px; color: var(--dim); }
 .notesbox { margin-top: 18px; } details.more { margin-top: 10px; } details.more > summary { cursor: pointer; color: var(--accent); font-size: 14px; } details.prog > .box { margin-top: 10px; }
+.step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 18px 0; border-top: 1px solid var(--line); } .sn { width: 28px; height: 28px; border-radius: 50%; background: var(--btn); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; } .sn.inl { display: inline-grid; vertical-align: middle; margin-right: 6px; }
+.step h3 { margin: 2px 0 4px; font-size: 17px; } .two.tight { margin-top: 8px; gap: 10px; } .lbl { font-size: 12px; color: var(--dim); }
+.pin { flex: 1; min-width: 180px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.sout { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .sout:empty { display: none; } .sb { max-width: 92%; padding: 8px 12px; border-radius: 12px; font-size: 15px; } .sb.q { align-self: flex-end; background: var(--q); color: #fff; } .sb.a { align-self: flex-start; background: var(--a); border: 1px solid var(--line); } .sb.unknown { color: var(--dim); } .sb .who { display: block; font-size: 11px; opacity: .75; } .sb .meta { font-size: 12px; color: var(--dim); margin-top: 4px; } .sb .line { font-size: 14px; margin-top: 3px; } .sb .line.unknown { color: var(--dim); } .sb.route > div:first-of-type { font-size: 12px; color: var(--dim); font-style: italic; }
+ul.kept, ol.links { margin: 4px 0; padding-left: 20px; font-size: 13px; } ul.kept { list-style: none; padding-left: 0; } ul.kept .ok, ol.links .you { color: var(--good); } ul.kept .bad { color: var(--bad); } ol.links .knew { color: var(--bigger); } #prog .off { color: var(--dim); }
 footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0; }
 </style>
 </head>
@@ -59,25 +64,41 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <p class="lead">Bigger plugs into the agents and harnesses you already have. It is an English interface and database for people and models: you tell it facts, ask it questions, and program it, all in plain English. It answers only from what it holds, and says "I don't know yet" when it has nothing.</p>
   </section>
 
-  <section id="what">
-    <div class="three">
-      <div class="card"><b>Tell it</b>Short lines like "Wu-Tang Clan has 9 members." A line is kept only if Bigger reads it back the same, its words are on the page it came from, and it does not clash with a note.</div>
-      <div class="card"><b>Ask it</b>No query language. Bigger answers from its notes and says why. With no note, it says "I don't know yet" and keeps the question open. It never guesses.</div>
-      <div class="card"><b>Program it</b>Its lesson is the program: lines like "When I do not know, the helper searches the web." route every message. Edit a line and the behaviour changes, with no code.</div>
-    </div>
-  </section>
+  <section id="steps">
+    <h2>Step by step</h2><p class="lead">Five small steps, each one idea, building up to the full demo below. Steps 1 to 4 share one Bigger: what you teach in step 1 is what it knows after.</p>
 
-  <section id="ways">
-    <h2>How it works here</h2><p class="lead">The live proof below is a research agent for anything. You talk to two: Claude in Chrome in its panel, and Bigger in this page's chat. Every message goes to Bigger first, and Bigger routes it with its lesson.</p>
-    <div class="three">
-      <div class="card" hidden><b>1. Small model, through Bigger</b>You talk to Bigger. A small model in your browser only reads the web and tells Bigger short lines. It never answers you. With no model loaded, code reads Wikipedia and Wikidata instead.</div>
-      <div class="card" hidden><b>2. Claude, with Bigger as its notes</b>You talk to Claude in Chrome. Claude asks Bigger first, researches when Bigger doesn't know, and answers only with what Bigger returns.</div>
-      <div class="card"><b>You ask Bigger</b>In the chat below. It answers only from what it holds, and says "I don't know yet" when it has nothing. That question goes on the open list.</div><div class="card"><b>Claude researches and teaches</b>In Claude in Chrome, ask Claude to research. It takes the open questions, reads the web, tells Bigger short lines, and teaches it words it can't read. You see each line arrive in the chat.</div><div class="card"><b>Bigger answers you</b>Bigger answers in the chat from what it was taught, with its "because" line and source. Claude never answers for it.</div>
-    </div>
+    <div class="step"><div class="sn">1</div><div class="sbody"><h3>Teach it about something, and what to do with it</h3>
+      <p class="dim">The subject is what Bigger knows. The lesson is what it does with it. Both are plain English. Run it and check the output.</p>
+      <div class="two tight"><div><div class="lbl">Subject</div><textarea id="s1-subject" class="small" spellcheck="false">Tom is a cat.
+Tom has 4 legs.
+Tom is in the garden.</textarea></div>
+      <div><div class="lbl">Lesson</div><textarea id="s1-lesson" class="small" spellcheck="false">When asked to describe X, I answer: What is X? How many legs does X have? Where is X?</textarea></div></div>
+      <div class="row"><input id="s1-ask" class="pin" type="text" value="Describe Tom." aria-label="Ask"><button class="btn sm primary" id="s1-go" type="button">Teach and run</button></div>
+      <div id="s1-out" class="sout"></div></div></div>
+
+    <div class="step"><div class="sn">2</div><div class="sbody"><h3>Ask what it doesn't know</h3>
+      <p class="dim">No guessing. It says why it doesn't know, and asks for the line it needs.</p>
+      <div class="row"><input id="s2-q" class="pin" type="text" value="How many tails does Tom have?" aria-label="Ask"><button class="btn sm primary" id="s2-go" type="button">Ask</button></div>
+      <div id="s2-out" class="sout"></div></div></div>
+
+    <div class="step"><div class="sn">3</div><div class="sbody"><h3>Teach the missing line</h3>
+      <p class="dim">Give it the line it asked for. The same question now has an answer, and it asks back less.</p>
+      <div class="row"><input id="s3-line" class="pin" type="text" value="Tom has 1 tail." aria-label="Teach a line"><button class="btn sm primary" id="s3-go" type="button">Teach, then ask again</button></div>
+      <div id="s3-out" class="sout"></div></div></div>
+
+    <div class="step"><div class="sn">4</div><div class="sbody"><h3>It understands</h3>
+      <p class="dim">You never said Tom is an animal. Bigger understands it from your line and what it already knew, and shows each link: taught by you, or known before.</p>
+      <div class="row"><input id="s4-q" class="pin" type="text" value="Is Tom an animal?" aria-label="Ask"><button class="btn sm primary" id="s4-go" type="button">Ask</button></div>
+      <div id="s4-out" class="sout"></div><div class="dim" id="s-tally"></div></div></div>
+
+    <div class="step"><div class="sn">5</div><div class="sbody"><h3>It routes: the lesson is the program</h3>
+      <p class="dim">The research loop is a lesson too: "When I do not know, the helper asks me why." / "When the why is a missing note, the helper searches the web." Each line runs one action of Bigger's API. Here code reads Wikipedia for it, with no model. Every step shows the line that ran.</p>
+      <div class="row"><input id="s5-q" class="pin" type="text" value="What is a kiwi?" aria-label="Ask"><button class="btn sm primary" id="s5-go" type="button">Run the loop</button></div>
+      <div id="s5-out" class="sout"></div></div></div>
   </section>
 
   <section id="try">
-    <h2>Research</h2><p class="lead">Ask your own questions. Notes build up as you go, and every answer comes from them. Bigger reads simple facts for now: what a thing is, how many it has, where it is, what it can or can not do. It does not keep years or dates yet. Anything else stays an open question, and that is on purpose.</p>
+    <h2><span class="sn inl">6</span> The full demo: Claude teaches Bigger</h2><p class="lead">You talk to Bigger here, and to Claude in Chrome in its panel. Ask your own questions. Notes build up as you go, and every answer comes from them. Bigger reads simple facts for now: what a thing is, how many it has, where it is, what it can or can not do. It does not keep years or dates yet. Anything else stays an open question, and that is on purpose.</p>
     <div class="tabs" role="tablist"><button type="button" data-mode="small" hidden>1. Small model</button><button type="button" data-mode="notes" hidden>2. Claude, Bigger as notes</button><button class="on" type="button" data-mode="teach">Claude teaches Bigger</button></div>
     <div class="tabp setup" data-mode="small">
       You talk to Bigger. Load a small model to read the web for it (one download, it stays in your browser, needs WebGPU: Chrome or Edge). Until then, code reads Wikipedia and Wikidata, with no model.
@@ -110,7 +131,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
       <div class="box"><p class="dim">Bigger's lesson is the router. "I" is Bigger, "the helper" is the small model or Claude. The first line whose facts hold runs. Edit a line and ask again: the routing changes, with no code.</p>
         <p class="dim" style="margin:8px 0 2px">Who is here (the page fills this in)</p><pre id="subject" class="subj"></pre>
         <p class="dim" style="margin:8px 0 2px">Lesson: the routing</p><textarea id="lesson" spellcheck="false" aria-label="Bigger's lesson"></textarea>
-        <p class="dim" style="margin:8px 0 2px">Each line, checked live: the action it runs in Bigger's API</p><div id="prog"></div><div class="row"><button class="btn sm" id="lessonreset" type="button">Put the lesson back</button></div></div>
+        <p class="dim" style="margin:8px 0 2px">Each line, checked live: the action it runs in Bigger's API</p><div id="prog"></div><div class="row"><input id="progq" class="pin" type="text" value="Can a kiwi fly?" aria-label="Test question"><button class="btn sm primary" id="progrun" type="button">Run the lesson</button><button class="btn sm" id="lessonreset" type="button">Put the lesson back</button></div><div id="progout" class="sout"></div></div>
     </details>
   </section>
 
@@ -127,5 +148,6 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
 <script src="dict.js"></script>
 <script src="llm.js"></script>
 <script src="search.js"></script>
+<script src="steps.js"></script>
 </body>
 </html>
