@@ -130,7 +130,9 @@ Rex can not climb.`;
   function renderWords() { const q = $('wq').value.trim().toLowerCase(); const ws = bigger.words().filter((w) => !q || w.startsWith(q)); $('wcount').textContent = `${bigger.words().length} words${q ? `, ${ws.length} start with "${q}"` : ''}`;
     const box = $('wlist'); box.replaceChildren(); for (const w of ws.slice(0, 400)) { const b = el('button', 'w', w); b.type = 'button'; b.onclick = () => showWord(w); box.append(b); } }
   function showWord(w) { const job = B.baseLessons.map((x) => x.line).find((l) => new RegExp(`^the word "${w}" `, 'i').test(l)); const uses = [...B.baseLessons.map((x) => x.line), ...notes.filter((n) => n.kept).map((n) => n.line)].filter((l) => new RegExp(`\\b${w}\\b`, 'i').test(l)).slice(0, 6);
-    const d = $('wentry'); d.hidden = false; d.replaceChildren(el('h3', null, w)); if (job) d.append(el('p', null, `How I read it: ${job}`)); if (uses.length) { d.append(el('p', 'dim', 'Lines I was taught with it:')); const ul = el('ul'); for (const l of uses) ul.append(el('li', null, showNames(l))); d.append(ul); } }
+    const d = $('wentry'); d.hidden = false; d.replaceChildren(el('h3', null, w)); if (job) d.append(el('p', null, `How I read it: ${job}`));
+    /* what the word is, traced up to "thing" (the engine's words API): a kind of thing, an action of a thing, or a property of a thing */
+    try { const u = R.usesOf(kb); const rd = u?.readings(w); const tr = rd?.readings?.find((x) => x.trace?.length)?.trace ?? []; if (tr.length) { d.append(el('p', 'dim', 'What it is, traced up to "thing":')); const ol = el('ol', 'trace'); for (const t of tr.flatMap((x) => x.split(/(?<=\.)\s+/))) ol.append(el('li', null, t)); d.append(ol); } } catch { /* no trace yet */ } if (uses.length) { d.append(el('p', 'dim', 'Lines I was taught with it:')); const ul = el('ul'); for (const l of uses) ul.append(el('li', null, showNames(l))); d.append(ul); } }
 
   /* WebLLM setup: opt-in download, size shown; without WebGPU the code helper still runs (Wikipedia + Wikidata, no model) */
   function setup() {
