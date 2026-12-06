@@ -56,6 +56,7 @@ ul.kept, ol.links { margin: 4px 0; padding-left: 20px; font-size: 13px; } ul.kep
 .sform { margin-top: 8px; font-size: 14px; } .frow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; } .frow input.w1 { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); } .frow input.unk { border-color: var(--bad); } .frow select { padding: 4px 6px; } .frow.def { margin-left: 18px; color: var(--bigger); } .frow.def.ok { color: var(--good); } .frow.qs label { margin-right: 10px; } .sform .lbl { margin-top: 8px; }
 .wgraph { font-size: 13px; margin-top: 8px; } .wgraph details { margin: 2px 0; } .wgraph .gkids { margin-left: 18px; display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; } .wgraph .gkids > details { flex-basis: 100%; } .wgraph .w { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 1px 7px; font-size: 13px; cursor: pointer; } .wgraph .w.root { color: var(--bigger); font-weight: 600; } ul.shapes { font: 13px/1.6 ui-monospace, Menlo, monospace; margin: 0; padding-left: 18px; }
 .gedit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; font-size: 14px; } .gedit .pin { flex: 0 1 160px; min-width: 120px; }
+.cy { height: 560px; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; background: var(--panel); } .cybar { margin-top: 8px; font-size: 14px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px; }
 footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0; }
 </style>
 </head>
@@ -137,13 +138,15 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
 
   <section id="words">
     <h2>Words Bigger knows</h2>
-    <p class="lead">Bigger understands only what it was taught. These are its words. A note it can't read with them is not kept. Pick a word to see how Bigger reads it.</p>
-    <details id="wgraphd" class="more"><summary>The whole word graph: every word Bigger knows, linked up to "thing"</summary><div id="wgraph" class="wgraph"></div></details>
+    <p class="lead">Bigger understands only what it was taught. This is its whole word graph: each word points to what it is a kind of, up to "thing". You and Claude can both edit it, and every edit is a taught line Bigger reads back first. Edit a line and the graph changes; edit the graph and the lines change.</p>
+    <div class="row"><button class="btn primary" id="cyopen" type="button">Open the graph editor</button><input id="cyfind" class="pin" type="search" placeholder="Find a word in the graph" aria-label="Find a word"><button class="btn sm" id="cyfit" type="button">Fit</button><span class="dim" id="cycount"></span></div>
+    <div id="cybar" class="cybar" hidden></div><div id="cy" class="cy" hidden></div>
+    <details id="wgraphd" class="more"><summary>The whole word graph as a list</summary><div id="wgraph" class="wgraph"></div></details>
     <h3 style="margin:14px 0 4px;font-size:15px">Lines Bigger reads</h3><ul id="wshapes" class="shapes"></ul>
     <input id="wq" type="search" placeholder="Search a word" aria-label="Search the words Bigger knows"><div class="dim" id="wcount"></div><div id="wlist"></div><div id="wentry" hidden></div>
   </section>
 </main>
-<footer>Runs in your browser. Only the name you ask about is sent, to Wikipedia and Wikidata. This is a demo.</footer>
+<footer>Runs in your browser. The graph uses Cytoscape.js (MIT). Only the name you ask about is sent, to Wikipedia and Wikidata. This is a demo.</footer>
 <script>document.getElementById('thm').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('brag-theme', r.dataset.theme); } catch {} };</script>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
@@ -151,5 +154,6 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
 <script src="llm.js"></script>
 <script src="search.js"></script>
 <script src="steps.js"></script>
+<script src="graph.js"></script>
 </body>
 </html>

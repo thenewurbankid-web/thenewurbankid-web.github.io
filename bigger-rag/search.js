@@ -175,7 +175,7 @@ Rex can not climb.`;
   /* does Bigger ask less as it is taught? every question to it (yours or Claude's) is logged as known or asked back */
   const asks = []; let answered = 0, backed = 0, untraced = 0;
   function logAsk(known) { asks.push(known); renderTiles(); }
-  function renderTiles() { const b = $('learn'); if (!b) return; const back = (xs) => xs.filter((k) => !k).length; const first = asks.slice(0, 5), last = asks.slice(-5);
+  function renderTiles() { window.dispatchEvent(new Event('bigger-changed')); const b = $('learn'); if (!b) return; const back = (xs) => xs.filter((k) => !k).length; const first = asks.slice(0, 5), last = asks.slice(-5);
     const tile = (big, small) => { const t = el('div', 'tile'); t.append(el('b', null, big), el('span', null, small)); return t; };
     b.replaceChildren(tile(`${backed}/${answered}`, 'questions answered from notes'), tile(String(untraced), 'answers made up'), tile(String(taught().length), 'lines taught'),
       tile(asks.length > 5 ? `${back(first)} → ${back(last)}` : String(back(asks)), asks.length > 5 ? 'times Bigger asked back: first 5 → last 5' : 'times Bigger asked back')); }
@@ -293,7 +293,7 @@ How: call bigger_ask with the user's question. Every reply from bigger_ask and b
   /* one conversation with Bigger: what you and Claude say to it sit in the same chat, each labelled */
   function chatPair(who, said, reply, ok = true) { const box = $('chat'); box.querySelector('.empty')?.remove(); const q = el('div', `q ${who === 'Claude' ? 'claude' : ''}`); q.append(el('span', 'who', who), document.createTextNode(said)); const a = el('div', `a${ok ? '' : ' unknown'}`); a.append(el('span', 'who', 'Bigger'), el('div', 'atext', reply)); box.append(q, a); a.scrollIntoView({ block: 'nearest' }); }
   const pendingLog = []; function chromeLog(t, who = 'helper') { pendingLog.push([t, who]); const c = $('chromechip'); if (c) { c.hidden = false; c.textContent = '● Claude in Chrome is using Bigger'; } }
-  const API = {}; for (const t of TOOLS) API[t.name] = async (input) => t.run(input ?? {}); API.tools = TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })); API.ask = ask; API.runIn = (q, boxId) => { const v = message(q, 'code', boxId, true); v.how.open = true; return runLoop(q, v).then((r) => v.done(r)); }; window.BiggerSearch = API;
+  const API = {}; for (const t of TOOLS) API[t.name] = async (input) => t.run(input ?? {}); API.tools = TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })); API.ask = ask; API.teachAs = (line, by = 'you') => bigger.teachSubject(line, by); API.takeBack = (line) => bigger.takeBack(line); API.runIn = (q, boxId) => { const v = message(q, 'code', boxId, true); v.how.open = true; return runLoop(q, v).then((r) => v.done(r)); }; window.BiggerSearch = API;
   const mc = navigator.modelContext; if (mc) { const defs = TOOLS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, execute: async (input) => { try { return { content: [{ type: 'text', text: JSON.stringify(await t.run(input ?? {})) }] }; } catch (e) { return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true }; } } }));
     try { if (mc.provideContext) mc.provideContext({ tools: defs }); else for (const d of defs) mc.registerTool(d); } catch (e) { console.warn('WebMCP registration failed:', e); } }
 
