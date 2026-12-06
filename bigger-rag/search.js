@@ -57,7 +57,11 @@ When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
     if (/\bnot\b/i.test(line) && !/\b(not|cannot|unable|never|no)\b|n't/.test(txt)) return 'the page says no "not"';
     return null; }
   const bigger = {
-    ask(question) { const q = joinNames(question).replace(/([^?])$/, '$1?'); const r = R.biggerRetrieve(kb, q); const ok = r.by === 'bigger' && !(r.missing ?? []).length && r.answer;
+    ask(question) { const q = joinNames(question).replace(/([^?])$/, '$1?'); const r = R.biggerRetrieve(kb, q); const ok = r.by === 'bigger' && !(r.missing ?? []).length && r.answer && !/^i don'?t know/i.test(String(r.answer));
+      /* not known: answer by trying, from the taught asking-words lines ('"Who can X?" asks for each one Y where "Can Y X?" says yes.') */
+      if (!ok && B.trying) { try { const t = B.trying.answerByTrying(B.engine, B.brain, kb.world.W, q, B.trying.lines, baseNames()); if (t?.did === 'answer' && t.by && !/^i don'?t know/i.test(String(t.said))) { const ys = t.said.split(', ').map((y) => showNames([...names.keys()].find((k) => k.toLowerCase() === y) ?? cap(y))); const who = ys.length > 1 ? `${ys.slice(0, -1).join(', ')} and ${ys.at(-1)}` : ys[0];
+          /* the question said back with the names in it: "Who can bark?" -> "Zorb and Blip can bark." */ let rest = q.replace(/^\s*who\s+/i, '').replace(/\?$/, ''); if (ys.length > 1) rest = rest.replace(/^(has|is|was)\b/i, (v) => ({ has: 'have', is: 'are', was: 'were' })[v.toLowerCase()]);
+          return { question: q, status: 'clear', answer: /^\s*who\b/i.test(q) ? `${who} ${showNames(rest)}` : who, because: null, lines: [t.by, ...t.why.split('; ')], failedWords: [] }; } } catch { /* the plain answer stands */ } }
       return { question: q, status: ok ? 'clear' : 'question', answer: ok ? r.answer : null, because: ok ? r.because ?? null : null, lines: ok ? r.lines ?? [] : [], failedWords: r.missing ?? [] }; },
     tell(line0, source = {}) { const line = joinNames(String(line0).trim()).replace(/([^.!])$/, '$1.');
       if (notes.some((n) => n.kept && n.line === line)) return { kept: true, already: true, line };
@@ -128,7 +132,9 @@ When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
     let t = /"(.+)"/.exec(l.raw)[1]; for (const [k, v] of Object.entries(fill)) t = t.split(k).join(v); return t; }
   const orList = (ws) => ws.length > 1 ? `${ws.slice(0, -1).join(', ')} or ${ws.at(-1)}` : ws[0];
   function askBack(last, q, tok) { const w0 = whyOf(last, q, tok); const unread = w0.why === 'a word i can not read' ? w0.words : w0.unread ?? [];
-    const parts = unread.length ? [says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) })] : [says('i have no note', { DOUBT: B.asking?.doubtOfAnswer ? B.asking.doubtOfAnswer(shapeFor(q, tok).q, { said: "I don't know" }) : 'I do not know this.' }), says('i need a line', (({ q: qq, line }) => ({ QUESTION: qq, LINE: line }))(shapeFor(q, tok)))].filter(Boolean);
+    const parts = unread.length ? [says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) })] : (() => { const sh = shapeFor(q, tok); const own = /^\s*(who|why|when|which)\b/i.test(q); const noSubject = /^It\b/.test(sh.line);
+      /* the child's question for what it can not answer: the user's own question when it starts with an asking word, else the plain question about its subject */
+      return [says('i have no note', { DOUBT: B.asking?.doubtOfAnswer ? B.asking.doubtOfAnswer(own || noSubject ? q.trim().replace(/([^?])$/, '$1?') : sh.q, { said: "I don't know" }) : 'I do not know this.' }), own || noSubject ? null : says('i need a line', { QUESTION: sh.q, LINE: sh.line })]; })().filter(Boolean);
     if (parts.length) return parts.join(' '); const w = whyOf(last, q, tok); if (w.why === 'a word i can not read') return `Why: I can not read "${w.words.join('", "')}". What does it mean, in words I know? For example: "A ${w.words[0]} is a KIND."`;
     if (w.unread?.length) return `Why: I can not read "${w.unread.join('", "')}" yet, and I have no note on it. Tell me the line I need, like "${shapeFor(q, tok)}", with its source, or what "${w.unread.at(-1)}" means in words I know.`;
     return `Why: I have no note for this${w.words.length ? ` (${w.words.join(', ')})` : ''}. Tell me the line I need, like "${shapeFor(q, tok)}", with its source.`; }
@@ -276,7 +282,7 @@ Rex can not climb.`;
     $('wlload').disabled = !gpu; $('wlload').onclick = async () => { $('wlload').disabled = true; try { await L.loadWebLLM($('wlmodel').value, (p) => { $('wlstatus').textContent = p.text ?? 'Loading…'; }); $('wlstatus').textContent = `${$('wlmodel').value.split('-Instruct')[0]} is ready. It is now the helper.`; setMode('small'); } catch (e) { $('wlstatus').textContent = `Could not load: ${e.message}`; $('wlload').disabled = false; } };
     $('wq').oninput = renderWords; $('wgraphd').ontoggle = () => { if ($('wgraphd').open) renderGraph(); }; renderShapes(); $('reset').onclick = () => { notes = []; subject = []; renderSubject(); names.clear(); open.clear(); renderOpen(); try { localStorage.removeItem(KEY); } catch {} lastName = null; learnAll(); render(); $('chat').replaceChildren(el('div', 'empty', 'Ask anything about a band, an animal, a place…')); };
     for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => setMode(t.dataset.mode);
-    lintInto($('tl'), 'tllint'); lintInto($('q'), 'qlint'); lintInto($('subjtext'), 'subjlint', true); renderWordCard();
+    setTimeout(loadForms, 1500); lintInto($('tl'), 'tllint'); lintInto($('q'), 'qlint'); lintInto($('subjtext'), 'subjlint', true); renderWordCard();
     $('tellf').onsubmit = (e) => { e.preventDefault(); const l = $('tl').value.trim(); if (!l) return; $('tl').value = ''; $('tl').dispatchEvent(new Event('input')); $('tellmsg').textContent = ''; if (asking?.A.stack.length) { replyToAsk(l); return; } const doubts = doubtsOf(l); if (doubts.length) { meetLine(l); return; } const r = bigger.tell(l, { title: 'you' }); chatPair('You', showNames(r.line), r.kept ? (r.said ?? 'Kept in my notes.') : `Not kept: ${r.why}`, r.kept); };
     $('subjteach').onclick = () => { for (const l of $('subjtext').value.split('\n').map((x) => x.trim()).filter(Boolean)) bigger.teachSubject(l, 'you'); $('subjtext').value = ''; };
     $('export').onclick = exportNotes; $('topic').oninput = save;
@@ -365,11 +371,14 @@ How: call bigger_ask with the user's question. Every reply from bigger_ask and b
   /* ---------- asking about words Bigger can not read (Bigger's asking API: meet -> ask -> answer, depth first) ----------
      A line with words Bigger can not read is not stored. Bigger asks about the first word, from the place it sits in the line;
      a word met inside an answer is asked about first, then Bigger goes back to the older word. Each answer that reads is taught as a line. */
+  let baseNamesCache = null; const baseNames = () => (baseNamesCache ??= new Set([...(R.teach('', []).world.W.w.keys())]));
+  /* word forms (Simple English Wiktionary, CC BY-SA 4.0, forms only) for the asking chain's form questions: loaded once, when Bigger first asks */
+  let forms = null; const loadForms = () => forms ?? fetch('forms.json').then((r) => r.json()).then((j) => (forms = j.words)).catch(() => (forms = {}));
   let asking = null; // { A: the open-words stack, W: a copy of Bigger's world for this talk, line: the line that started it }
   /* every doubt in the line, in line order: words Bigger does not know, and known words it could not keep here (the engine's asking chain) */
   const doubtsOf = (l) => { try { return B.asking.doubtsIn(B.engine, B.brain, kb.world.W, joinNames(l)); } catch { return []; } };
   const openLine = (q) => q?.open?.length > 1 ? `Words I am asking about, first to last: ${q.open.join(', ')}.` : '';
-  function meetLine(l) { const line = joinNames(l).replace(/([^.!?])$/, '$1.'); asking = { A: B.asking.newAsking(), W: B.engine.thought(kb.world.W), line };
+  function meetLine(l) { const line = joinNames(l).replace(/([^.!?])$/, '$1.'); asking = { A: B.asking.newAsking(), W: B.engine.thought(kb.world.W), line }; if (forms) asking.A.forms = forms; else loadForms().then(() => { if (asking) asking.A.forms = forms; });
     const q = B.asking.meet(B.engine, B.brain, asking.W, asking.A, line);
     chatPair('You', showNames(line), [`I did not keep this line yet. I have a question about "${q.word}".`, q.ask, openLine(q)].filter(Boolean).join(' '), false); }
   function replyToAsk(l, who = 'You') { const said0 = joinNames(l).replace(/([^.!?])$/, '$1.'); const skipped = /^(i don'?t know|i do not know|dunno|skip|no more|pass)\b/i.test(said0.trim()); const line = skipped ? 'skip' : said0;

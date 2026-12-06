@@ -159,7 +159,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <input id="wq" type="search" placeholder="Search a word" aria-label="Search the words Bigger knows"><div class="dim" id="wcount"></div><div id="wlist"></div><div id="wentry" hidden></div>
   </section>
 </main>
-<footer>Runs in your browser. The graph uses Cytoscape.js (MIT). Only the name you ask about is sent, to Wikipedia and Wikidata. This is a demo.</footer>
+<footer>Runs in your browser. The graph uses Cytoscape.js (MIT). Word forms come from <a href="https://simple.wiktionary.org">Simple English Wiktionary</a> (CC BY-SA 4.0, forms only). Only the name you ask about is sent, to Wikipedia and Wikidata. This is a demo.</footer>
 <script>document.getElementById('thm').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('brag-theme', r.dataset.theme); } catch {} };</script>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
