@@ -103,24 +103,29 @@
     if (v instanceof Date || v instanceof RegExp) return v;
     const m = Object.create(Object.getPrototypeOf(v)); seen.set(v, m); for (const k of Reflect.ownKeys(v)) { const d = Object.getOwnPropertyDescriptor(v, k); if ('value' in d) d.value = copyWorld(d.value, seen); Object.defineProperty(m, k, d); } return m; }
   /* the school lines read once per engine (bigger.js), kept frozen: every teach starts from a copy */
-  let baseCache = null;
-  function baseWorld(b) { if (baseCache?.b !== b) { const world = b.buildWorld(b.engine, b.brain, b.baseLessons, []); baseCache = { b, W: world.W, world, told: b.knows(copyWorld(world.W)).told }; }
-    return { W: baseCache.W, told: baseCache.told, ...baseCache.world }; }
-  function teach(paraText, chat = []) {
+  /* TWO BIGGERS (owner Dec 6 03:30): the chat Bigger has the inner knowledge (the base plus the names it already knew, "Tom is a boy.");
+     each example's Bigger starts from the base only, so what you teach there ("Tom is a cat.") is the first Tom and never leaks into the chat */
+  const baseCaches = new Map(); const lessonsFor = (b, inner) => (inner ? [...b.baseLessons, ...(b.namesLessons ?? [])] : b.baseLessons);
+  function baseWorld(b, inner = false) { let c = baseCaches.get(inner); if (c?.b !== b) { const world = b.buildWorld(b.engine, b.brain, lessonsFor(b, inner), []); c = { b, W: world.W, world, told: b.knows(copyWorld(world.W)).told }; baseCaches.set(inner, c); }
+    return { W: c.W, told: c.told, ...c.world }; }
+  function teach(paraText, chat = [], opts = {}) { const inner = !!opts.inner;
     const b = B(); const pack = []; const report = []; const lines = [...chunksOf(paraText).flatMap((c) => factsOf(c.text).map((line) => ({ line, from: 'paragraphs', para: c.id }))), ...chat.map((line) => ({ line, from: 'chat' }))];
     /* speed (same result): the school lines are read ONCE per engine and copied; each new line is read on a copy of the world
        so far, the way buildWorld reads a pack (one story, in order), instead of rebuilding everything twice per line */
-    const base = baseWorld(b); const ok0 = b.allowedWords(base, b.engineSource);
+    const base = baseWorld(b, inner); const ok0 = b.allowedWords(base, b.engineSource);
     const readOn = (W, e) => { const X = copyWorld(W); X.source = e.source.name; b.engine.execute(e.line, b.brain, X); X.source = null; return X; };
     const replay = (pk) => pk.reduce(readOn, base.W);
     const entry = (line, from) => ({ line, source: { layer: 3, name: from === 'chat' ? 'chat' : 'paragraphs' } });
-    let Wrun = base.W, kRun = base.told;
+    let Wrun = base.W, kRun = base.told, lastRes = null, shadowed = false;
     for (const { line, from, para } of lines) {
       const e = entry(line, from); let gate = null;
       /* a line told in the chat goes through the say-back gate: Bigger says it back, and keeps it only if that matches (or asks) */
-      const Wnext = from === 'chat' && b.sayBackGate ? (() => { const X = copyWorld(Wrun); const before = b.believe(X); X.source = e.source.name; const res = b.engine.execute(e.line, b.brain, X); X.source = null; gate = b.sayBackGate(e.line, before, X, res); return X; })() : readOn(Wrun, e);
+      const Wnext = from === 'chat' && b.sayBackGate ? (() => { const X = copyWorld(Wrun); const before = b.believe(X); X.source = e.source.name; const res = b.engine.execute(e.line, b.brain, X); lastRes = res; X.source = null; gate = b.sayBackGate(e.line, before, X, res); return X; })() : readOn(Wrun, e);
+      /* two of one name ("Tom is a cat." when the Tom it knew is a boy): attention picks by context; told now wins in THIS session's world only */
+      let WnextA = Wnext; if (gate?.verdict === 'ask' && b.attention?.nameInSession) { const misfit = (lastRes?.signals ?? []).find((x) => x.type === 'misfit');
+        if (misfit) { const X2 = copyWorld(Wrun); X2.source = e.source.name; const a = b.attention.nameInSession(b.engine, b.brain, X2, e.line, misfit); X2.source = null; if (a.kept) { WnextA = X2; gate = { verdict: 'guess', guess: a.guess, why: a.why }; shadowed = true; } } }
       if (gate?.verdict === 'ask') { report.push({ line, from, para, kept: false, clash: null, saysBack: [], newWords: [], replaced: [], asks: gate.ask ?? [], gate }); continue; }
-      const k0 = kRun; const now = b.knows(Wnext).told;
+      const k0 = kRun; const now = b.knows(WnextA).told;
       const added = now.filter((s) => !k0.includes(s)); const clash = clashOf(k0, now);
       const unknown = [...new Set((line.toLowerCase().match(/[a-z]+'[a-z]+|[a-z]+/g) ?? []).filter((w) => !known(ok0, w) && !pack.some((e) => e.line.toLowerCase().match(/[a-z]+'[a-z]+|[a-z]+/g)?.includes(w))))];
       const r = { line, from, para, kept: false, clash, saysBack: added, newWords: unknown, replaced: [], guess: gate?.verdict === 'guess' ? gate.guess : null, gate };
@@ -131,11 +136,12 @@
       /* engine step 23: a clashing line is read too, so the engine holds both and NOTICES the clash; what to say then is
          the BRAG subject's ("When two lines clash, I ask which is right."). Order no longer decides the answer. */
       r.kept = added.length > 0 || !!r.clash; if (r.clash) r.bothHeld = true;
-      if (r.kept) { pack.push(e); if (r.replaced.length) Wrun = replay(pack); else Wrun = Wnext; kRun = b.knows(Wrun).told; } else if (r.replaced.length) { Wrun = replay(pack); kRun = b.knows(Wrun).told; }
+      if (r.kept) { pack.push(e); if (r.replaced.length) Wrun = replay(pack); else Wrun = WnextA; kRun = b.knows(Wrun).told; } else if (r.replaced.length) { Wrun = replay(pack); kRun = b.knows(Wrun).told; }
       report.push(r);
     }
-    const world = b.buildWorld(b.engine, b.brain, b.baseLessons, pack);
-    return { world, pack, report, told: b.knows(world.W).told, school: new Set(base.told), readAfter: (extra) => b.knows(extra.reduce(readOn, Wrun)).told };
+    const world = b.buildWorld(b.engine, b.brain, lessonsFor(b, inner), pack);
+    if (shadowed) world.W = Wrun; /* a replay would lose the session's shadowed name: keep the world as read */
+    return { inner, world, pack, report, told: b.knows(world.W).told, school: new Set(base.told), readAfter: (extra) => b.knows(extra.reduce(readOn, Wrun)).told };
   }
   /* a change is a CLASH when reading a line makes Bigger drop a fact it held (the cows move from the barn to the field), say the
      same fact with another number (3 pigs / 5 pigs) or flip can / can not. Not a clash: learning a closer kind ("a girl is a
@@ -179,7 +185,7 @@
   function check(kb, chunk) { /* a passage, read on top of the facts: does any of it clash? */
     const b = B();
     const extra = chunk.sents.map((line) => ({ line, source: { layer: 3, name: `passage ${chunk.id}` } }));
-    const now = kb.readAfter ? kb.readAfter(extra) : b.knows(b.buildWorld(b.engine, b.brain, b.baseLessons, [...kb.pack, ...extra]).W).told;
+    const now = kb.readAfter ? kb.readAfter(extra) : b.knows(b.buildWorld(b.engine, b.brain, lessonsFor(b, kb.inner), [...kb.pack, ...extra]).W).told;
     const why = clashOf(kb.told, now); return { clash: !!why, why: why ?? [] };
   }
   /* Bigger's groups widen the search: for each word of the question, the kind it belongs to and the things of that kind */
@@ -299,5 +305,9 @@
     if (usesBase?.b !== b) { const U = b.words.newUses(), W = b.engine.newWorld(); for (const l of b.baseLessons) { W.source = l.source.name; b.words.readLine(b.engine.execute, l.line, b.brain, W, U); W.source = null; } b.engine.execute('', b.brain, W); usesBase = { b, U, W }; }
     const U = copyWorld(usesBase.U), W = copyWorld(usesBase.W); for (const e of kb.pack) { W.source = e.source.name; b.words.readLine(b.engine.execute, e.line, b.brain, W, U); W.source = null; }
     kb.uses = { U, W, C: b.words.conceptsOf(U), readings: (w) => b.words.tracedReadingsOf(U, W, w, kb.uses.C) }; return kb.uses; }
-  g.RagDemo = { biggerRetrieve, usesOf, search, read, widen, clashOf, sourceOf, chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
+  /* NAMES BY CONTEXT (owner Dec 6 03:28 'prefer cat as per context'): the names Bigger already knew (Tom is a boy, ...) are not in the
+     session's world, so a name you tell is the first one with that name. They stay as "what I already knew": asked only when the session
+     never told that name, and shown next to a taught name as "another Tom". */
+  const alsoKnew = (name) => (B().namesLessons ?? []).map((l) => l.line).filter((l) => new RegExp(`^${name}\\s`).test(l));
+  g.RagDemo = { alsoKnew, biggerRetrieve, usesOf, search, read, widen, clashOf, sourceOf, chunksOf, factsOf, index, teach, plainRag, biggerRag, terms, tokens, check };
 })();

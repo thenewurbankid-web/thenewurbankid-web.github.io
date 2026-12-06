@@ -19,8 +19,11 @@
     if (r.by === 'bigger' && /^yes/i.test(String(r.answer))) return null; const was = R.biggerRetrieve(t, `What is ${m[1]}?`);
     return `I already know a ${m[1]}${was.by === 'bigger' && was.answer && !/^i don'?t know/i.test(was.answer) ? `: ${m[1]} is ${was.answer}` : ''}. Is this another ${m[1]}? Give this one another name.`; }
   /* ask: Bigger's answer and the chain it rests on, each link marked taught by you or known before */
-  function ask(q) { play.asked++; const r = R.biggerRetrieve(play.kb, q.replace(/([^?])$/, '$1?')); const ok = r.by === 'bigger' && !(r.missing ?? []).length && r.answer;
-    if (!ok) play.back++; return { ok, answer: ok ? r.answer : null, because: ok ? r.because ?? '' : '', missing: r.missing ?? [] }; }
+  const nameIn = (q) => q.split(/\s+/).slice(1).map((w) => w.replace(/[^A-Za-z]/g, '')).find((w) => /^[A-Z][a-z]+$/.test(w)) ?? null;
+  const toldName = (n) => play.lines.some((l) => new RegExp(`\\b${n}\\b`).test(l));
+  function ask(q0) { play.asked++; const q = q0.replace(/([^?])$/, '$1?'); let r = R.biggerRetrieve(play.kb, q); const ok = r.by === 'bigger' && !(r.missing ?? []).length && r.answer && !/^i don'?t know/i.test(String(r.answer)); const knew = false;
+    const n = nameIn(q);
+    if (!ok) play.back++; return { ok, answer: ok ? r.answer : null, because: ok ? r.because ?? '' : '', missing: r.missing ?? [], knew, other: n && toldName(n) ? R.alsoKnew(n) : [] }; }
   const mine = (a, b) => play.lines.some((l) => new RegExp(`^(a |an )?${a}s? (is|are) (a |an )?${b}s?\\.$`, 'i').test(l));
   function chain(because, q = '') { if (!because.includes('->')) return null; const [path] = because.split(':'); const ks = path.split('->').map((x) => x.trim()); const r0 = ks.indexOf('something'); if (r0 > 0) ks.length = r0 + 1; /* the chain ends at its root */
     const named = (w) => new RegExp(`\\b${cap(w)}\\b`).test(q); const an = (w) => (/^[aeiou]/.test(w) ? 'an' : 'a');
@@ -47,7 +50,7 @@
       out.push({ line: l, ok: !bad.length, why: bad.length ? bad.map((w) => { const c = close(w.toLowerCase(), ws); return `I don't know "${w}"${c.length ? `. Words I know that look close: ${c.join(', ')}` : ''}`; }).join('. ') : null }); }
     return out; }
   /* ---------- step 1 as a form: one word per box; every word Bigger can not read gets a "define it" box, in words it knows ---------- */
-  const F = { facts: [{ name: 'Felix', rel: 'is a', num: '', word: 'cat' }, { name: 'Felix', rel: 'has', num: '4', word: 'paws' }, { name: 'Felix', rel: 'is in the', num: '', word: 'garden' }, { name: 'Felix', rel: 'can', num: '', word: 'jump' }],
+  const F = { facts: [{ name: 'Tom', rel: 'is a', num: '', word: 'cat' }, { name: 'Tom', rel: 'has', num: '4', word: 'paws' }, { name: 'Tom', rel: 'is in the', num: '', word: 'garden' }, { name: 'Tom', rel: 'can', num: '', word: 'jump' }],
     verb: 'show', qs: { what: true, many: 'paws', where: true, can: 'jump' }, defs: {} };
   const sing = (w) => w.toLowerCase().replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1');
   function knows(w) { if (!w) return true; const ws = known(); const lw = w.toLowerCase(); return ws.has(lw) || ws.has(sing(lw)) || !!F.defs[sing(lw)]?.ok; }
@@ -67,7 +70,7 @@
     F.facts.forEach((f, i) => { const r = el('div', 'frow'); const sel = el('select'); for (const o of ['is a', 'has', 'is in the', 'can']) { const op = el('option', null, o); op.selected = o === f.rel; sel.append(op); } sel.onchange = () => { f.rel = sel.value; renderForm(); };
       r.append(inp(f.name, (v) => { f.name = v; }, 'Name', 7), sel); if (f.rel === 'has') r.append(inp(f.num, (v) => { f.num = v; }, 'number', 3)); r.append(inp(f.word, (v) => { f.word = v; }, 'word'));
       const x = el('button', 'btn sm', '✕'); x.type = 'button'; x.title = 'Remove'; x.onclick = () => { F.facts.splice(i, 1); renderForm(); }; r.append(x); box.append(r); });
-    const add = el('button', 'btn sm', '+ a line'); add.type = 'button'; add.onclick = () => { F.facts.push({ name: F.facts[0]?.name ?? 'Felix', rel: 'is a', num: '', word: '' }); renderForm(); }; box.append(add);
+    const add = el('button', 'btn sm', '+ a line'); add.type = 'button'; add.onclick = () => { F.facts.push({ name: F.facts[0]?.name ?? 'Tom', rel: 'is a', num: '', word: '' }); renderForm(); }; box.append(add);
     box.append(el('div', 'lbl', 'Lesson: what Bigger does with it')); const l = el('div', 'frow'); l.append(el('span', null, 'When asked to'), inp(F.verb, (v) => { F.verb = v; }, 'word', 8), el('span', null, 'X, I answer:')); box.append(l);
     const q = el('div', 'frow qs'); const cb = (k, label, word) => { const s = el('label'); const c = el('input'); c.type = 'checkbox'; c.checked = !!F.qs[k]; c.onchange = () => { F.qs[k] = c.checked ? (word ?? true) : false; renderForm(); }; s.append(c, el('span', null, ` ${label}`)); if (word !== undefined && F.qs[k]) s.append(inp(F.qs[k], (v) => { F.qs[k] = v; }, 'word', 7)); return s; };
     q.append(cb('what', 'What is X?'), cb('many', 'How many … does X have?', F.qs.many || 'paws'), cb('where', 'Where is X?'), cb('can', 'Can X …?', F.qs.can || 'jump')); box.append(q);
@@ -77,16 +80,17 @@
     const lines = [...[...seen].filter((w) => F.defs[w]?.ok).map((w) => `A ${w} is a ${F.defs[w].to}.`), ...F.facts.map(factLine), lessonLine()];
     box.append(el('div', 'lbl', 'The same, as plain English lines'), Object.assign(el('pre', 'subj'), { textContent: lines.join('\n') }));
     const pr = problems(); const pe = el('ul', 'kept'); for (const p of pr) pe.append(el('li', 'bad', `✗ ${p}`)); if (pr.length) box.append(pe);
-    $('s1-go').disabled = pr.length > 0; $('s1-go').title = pr.length ? 'Fix the marked words first' : ''; $('s1-ask').value = `${cap(F.verb)} ${F.facts[0]?.name ?? 'Felix'}.`;
-    /* steps 2 to 4 ask about the name you teach here */ const nm = F.facts[0]?.name ?? 'Felix'; if (nm !== shownName) { const sw = (id) => { const e = $(id); if (e) e.value = e.value.split(shownName).join(nm); }; sw('s2-q'); sw('s3-line'); sw('s4-q'); document.querySelectorAll('.s-name').forEach((x) => { x.textContent = nm; }); shownName = nm; } }
-  let shownName = 'Felix';
+    $('s1-go').disabled = pr.length > 0; $('s1-go').title = pr.length ? 'Fix the marked words first' : ''; $('s1-ask').value = `${cap(F.verb)} ${F.facts[0]?.name ?? 'Tom'}.`;
+    /* steps 2 to 4 ask about the name you teach here */ const nm = F.facts[0]?.name ?? 'Tom'; if (nm !== shownName) { const sw = (id) => { const e = $(id); if (e) e.value = e.value.split(shownName).join(nm); }; sw('s2-q'); sw('s3-line'); sw('s4-q'); document.querySelectorAll('.s-name').forEach((x) => { x.textContent = nm; }); shownName = nm; } }
+  let shownName = 'Tom';
   const formLines = () => { const defs = Object.entries(F.defs).filter(([, d]) => d.ok).map(([w, d]) => `A ${w} is a ${d.to}.`); return { subject: [...defs.reverse(), ...F.facts.map(factLine)].join('\n'), lesson: lessonLine() }; };
-  const bubble = (box, who, text, cls = '') => { const d = el('div', `sb ${who === 'You' ? 'q' : 'a'} ${cls}`); d.append(el('span', 'who', who), el('div', null, text)); box.append(d); return d; };
+  const bubble = (box, who, text, cls = '') => { const d = el('div', `sb ${who === 'You' ? 'q' : 'a'} ${cls}`); d.append(el('span', 'who', who === 'Bigger' ? "This example's Bigger" : who), el('div', null, text)); box.append(d); return d; };
   function answerBubble(box, q, r) { if (!r.ok) { bubble(box, 'Bigger', `I don't know yet. ${why(q, r)}`, 'unknown'); return; }
     /* a bare number reads as its line: "Felix has 1 tail." */ const said = /^\d+$/.test(String(r.answer)) && /\bhas\b/.test(r.because) ? r.because.replace(/^[a-z]+/, (n) => (new RegExp(`\\b${cap(n)}\\b`).test(q) ? cap(n) : n)) : String(r.answer);
     const d = bubble(box, 'Bigger', cap(said).replace(/([^.!?])$/, '$1.')); const c = chain(r.because, q);
     if (c && c.length > 1) { d.append(el('div', 'meta', 'Understood, not taught. It rests on:')); const ol = el('ol', 'links'); for (const k of c) ol.append(el('li', k.taught ? 'you' : 'knew', `${k.text} ${k.taught ? '(you taught it)' : '(Bigger already knew)'}`)); d.append(ol); }
-    else if (r.because && r.because.toLowerCase() !== said.toLowerCase().replace(/\.$/, '')) d.append(el('div', 'meta', `because: ${r.because}`)); }
+    else if (r.because && r.because.toLowerCase() !== said.toLowerCase().replace(/\.$/, '')) d.append(el('div', 'meta', `because: ${r.because}`));
+    if (r.other?.length) d.append(el('div', 'meta', `This is the ${nameIn(q)} you told this example's Bigger. The chat Bigger knows another ${nameIn(q)}: ${r.other.join(' ')}`)); }
   function tally() { const t = $('s-tally'); if (t) t.textContent = `${play.lines.length} lines taught · asked ${play.asked} times · asked back ${play.back} times`; }
 
   function setup() { if (!$('steps')) return;
