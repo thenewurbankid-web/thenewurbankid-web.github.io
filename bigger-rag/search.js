@@ -119,7 +119,7 @@ When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
     if (h) return { q: `Does ${n} have ${h[2]}s?`, line: `${n} has … ${h[2]}s.` }; return { q: `What is ${n}?`, line: `${n} is a …` }; }
   /* after an answer: if Bigger holds more lines on the topic it offers them; if not, it asks for the next line it is missing */
   let moreQueue = [];
-  function followUp(q, tok, said) { const topic = tok ? showNames(tok) : (subjOf(q) ?? null); if (!topic) return null; const key = (tok ?? topic).toLowerCase().replace(/\s+/g, '');
+  function followUp(q, tok, said) { if (/^\s*who\b/i.test(q)) return null; /* a who-answer names the ones; their own notes are a new question */ const topic = tok ? showNames(tok) : (subjOf(q) ?? null); if (!topic) return null; const key = (tok ?? topic).toLowerCase().replace(/\s+/g, '');
     const about = taught().filter((l) => new RegExp(`\\b${key}\\b`, 'i').test(l) || new RegExp(`\\b${key}\\b`, 'i').test(showNames(l))).map((l) => cap(showNames(l))); const rest = about.filter((l) => l.toLowerCase() !== said.toLowerCase() && !said.toLowerCase().includes(l.toLowerCase().replace(/\.$/, '')));
     moreQueue = rest; moreTopic = { topic, about: [...about, said] }; if (rest.length) return says('i know more', { PHRASE: topic }); return askNext(); }
   let moreTopic = null;
@@ -339,10 +339,10 @@ How: call bigger_ask with the user's question. Every reply from bigger_ask and b
   /* every row was checked on Bigger: the teach line is kept and the question answers from it (test /tmp/claude-0/demo/ask1/q2.cjs) */
   const WORDCARD = [
     ['is a', 'Zorb is a cat.', 'What is Zorb?'], ['is a kind of', 'A zorb is a kind of animal.', 'What is a zorb?'], ['is (how it is)', 'Zorb is big.', 'Is Zorb big?'],
-    ['is not', 'Zorb is not small.', 'Is Zorb small?'], ["isn't", "Zorb isn't a cat.", 'Is Zorb a cat?'], ['are', 'Zorbs are big.', 'Are zorbs big?'], ['can', 'Zorb can jump.', 'Can Zorb jump?'], ['what can … do', 'Zorb can run.', 'What can Zorb do?'], ["can't", "Zorb can't fly.", 'Can Zorb fly?'],
+    ['is not', 'Zorb is not small.', 'Is Zorb small?'], ["isn't", "Zorb isn't a cat.", 'Is Zorb a cat?'], ['are', 'Zorbs are big.', 'Are zorbs big?'], ['can', 'Zorb can jump.', 'Can Zorb jump?'], ['what can … do', 'Zorb can run.', 'What can Zorb do?'], ['who', 'Zorb can bark.', 'Who can bark?'], ["can't", "Zorb can't fly.", 'Can Zorb fly?'],
     ['has', 'Zorb has 4 legs.', 'How many legs does Zorb have?'], ['does … have', 'Zorb has a tail.', 'Does Zorb have a tail?'], ['is in', 'Zorb is in the garden.', 'Where is Zorb?'],
     ['thing', 'A zorb is a thing.', 'What is a thing?'], ['something', 'A sound is something.', 'Is a sound something?'], ['yes / more', '', 'yes (after "Do you want to know more?")']];
-  const NOT_YET_WORDS = ['will', "won't", 'someone', 'why', 'which', '"Zorb is animal." without "a"'];
+  const NOT_YET_WORDS = ['will and won\'t questions ("Will Zorb run?")', 'someone', 'why', 'which', '"Zorb is animal." without "a"'];
   function renderWordCard() { const b = $('wordcardbody'); if (!b) return; const t = el('table'); const hd = el('tr'); for (const h of ['Word', 'Teach', 'Ask']) hd.append(el('th', '', h)); t.append(hd);
     for (const [w, teach, q] of WORDCARD) { const tr = el('tr'); tr.append(el('td', '', w)); for (const [txt, box] of [[teach, 'tl'], [q, 'q']]) { const td = el('td'); if (txt) { const c = el('code', '', txt); c.title = 'Put it in the box'; c.onclick = () => { $(box).value = txt.replace(/ \(.*\)$/, ''); $(box).focus(); $(box).dispatchEvent(new Event('input')); }; td.append(c); } tr.append(td); } t.append(tr); }
     b.replaceChildren(t, el('p', 'dim', `Not read yet: ${NOT_YET_WORDS.join(' · ')}. Use the words above instead.`)); }
