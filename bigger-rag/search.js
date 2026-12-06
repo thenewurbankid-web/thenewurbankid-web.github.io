@@ -12,14 +12,11 @@
      A line is "When <facts>, <action>." Facts are joined by "and". The first line whose facts all hold runs.
      The page only knows the actions (the API): look in my notes, the helper searches the web, the helper tells me lines, answer, say what is unknown. */
   const LESSON = `When the user asks what a thing is, I say "All I know is a thing. Some things I know: WORDS."
-When the user asks and the user talks to Claude, Claude asks me.
 When the user asks, I look in my notes.
-When I know and the user talks to Claude, Claude tells the user what I said.
 When I know, I answer the user.
 When I tried 3 times, I say why I do not know and ask for the line I need.
 When I do not know, the helper asks me why.
 When the why is a missing note, the helper searches the web.
-When the why is a word I can not read and the helper is Claude, Claude teaches me the word.
 When the why is a word I can not read, the helper asks me again in my words.
 When the why is a clash, I ask the user which line is right.
 When the helper finds nothing, I say why I do not know and ask for the line I need.
@@ -30,7 +27,6 @@ When the helper taught me, the helper asks me again.
 When I do not know a word, I say "I do not know what PHRASE is. Tell me: Is PHRASE a kind of thing? Is it something a thing does? Is it something of a thing?"
 When I have no note, I say "DOUBT"
 When I need a line, I say "Tell me: LINE"
-When I wait for Claude, I say "I will ask Claude to help me."
 When I know more, I say "I know more on PHRASE. Do you want to know more?"
 When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
 
@@ -87,17 +83,17 @@ When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
 
   /* ---------- the router: Bigger's lesson is the program; these are its only actions (the API) ---------- */
   const ACTIONS = [
-    [/^(i look in my notes|the helper asks me)( again)?$/, 'ask', 'bigger.ask(question)'],
-    [/^the helper asks me why$/, 'why', 'bigger.why()'],
-    [/^the helper asks me again in my words$/, 'rephrase', 'the helper rewords, then bigger.ask'],
-    [/^i ask the user which line is right$/, 'clash', 'reply: both lines, you pick'],
-    [/^the helper teaches me the word$/, 'teachword', 'bigger.teachSubject(line)'],
-    [/^i say ".+"$/, 'say', 'the words of my reply'],
-    [/^the helper searches the web$/, 'search', 'the helper: web search'],
-    [/^the helper tells me (short )?lines( from it)?$/, 'tell', 'bigger.tell(line, source)'],
-    [/^i answer the user$/, 'answer', 'reply with my answer'],
-    [/^the helper tells the user what i said$/, 'relay', 'the helper replies with my answer'],
-    [/^i say (what is still unknown|why i do not know and ask for the line i need)$/, 'unknown', 'reply: why I do not know + the line I need'],
+    [/^(i look in my notes|the helper asks me)( again)?$/, 'ask', 'looks in its notes'],
+    [/^the helper asks me why$/, 'why', 'says why it does not know'],
+    [/^the helper asks me again in my words$/, 'rephrase', 'asks again in simpler words'],
+    [/^i ask the user which line is right$/, 'clash', 'shows both lines, you pick'],
+    [/^the helper teaches me the word$/, 'teachword', 'learns the word'],
+    [/^i say ".+"$/, 'say', 'says these words'],
+    [/^the helper searches the web$/, 'search', 'reads Wikipedia and Wikidata'],
+    [/^the helper tells me (short )?lines( from it)?$/, 'tell', 'keeps short lines from the page'],
+    [/^i answer the user$/, 'answer', 'answers you'],
+    [/^the helper tells the user what i said$/, 'relay', 'passes on its answer'],
+    [/^i say (what is still unknown|why i do not know and ask for the line i need)$/, 'unknown', 'says why it does not know and what it needs'],
   ];
   const FACTS = [/^the user asks$/, /^i know$/, /^i do not know$/, /^i tried \d+ times?$/, /^i learned nothing new$/, /^the helper (finds a page|finds nothing|told me|taught me)$/, /^the user talks to claude$/, /^the user asks what a thing is$/, /^i do not know a word$/, /^i have no note$/, /^i need a line$/, /^i wait for claude$/, /^i know more$/, /^i know no more$/, /^the helper is (claude|a small model|code)$/, /^the why is (a missing note|a word i can not read|a clash)$/];
   /* "Claude …" and "the small model …" name the helper doing the action; the helper fact says which one is here */
@@ -181,7 +177,7 @@ Rex can not climb.`;
       else if (line.action === 'why') { const w = whyOf(last, q, tok); f.why = w.why; step(`${view.helper === 'llm' ? 'The small model' : 'The helper'} asks me why · I say: ${w.say}`, 'bigger'); }
       else if (line.action === 'rephrase') { let bq = forBigger(q);
         if (view.helper === 'llm') { try { bq = (await llm(ASK_SYS, `Name: ${tok ?? '(none)'}\nWords I can not read: ${whyOf(last, q, tok).words.join(', ')}\nUser: ${q}`, 30, run)).split('\n')[0] || bq; } catch (e) { step(`The model failed: ${e.message}`, 'llm'); } step(`The small model rewords it: "${bq}"`, 'llm'); }
-        else step('No model to reword it here, so it asks me as it is.', 'helper');
+        else { step('No one here can reword it, so I ask you.', 'helper'); answer = askBack(last, q, tok); break; }
         last = bigger.ask(bq); f.know = last.status === 'clear'; if (!f.know) f.tried++; step(`Asks me again: "${showNames(last.question)}" · ${f.know ? `I know: ${showNames(last.answer)}` : 'I don\'t know'}`, f.know ? 'bigger' : 'helper'); }
       else if (line.action === 'clash') { answer = `My notes and the page do not agree: ${clash}. Which is right? A note changes only when you say so.`; }
       else if ((line.action === 'search' || line.action === 'teachword') && f.helper === 'claude') { step(`Claude is the researcher in this mode: the question goes on the open list for Claude (${line.action === 'search' ? 'find a page' : 'teach me a word'}).`, 'helper'); answer = [askBack(last, q, tok), says('i wait for claude')].filter(Boolean).join(' '); }
@@ -285,7 +281,7 @@ Rex can not climb.`;
     $('lesson').value = LESSON; $('lesson').oninput = renderProgram; $('lessonreset').onclick = () => { $('lesson').value = LESSON; renderProgram(); }; $('progrun').onclick = () => { const q = $('progq').value.trim(); if (!q) return; $('progout').replaceChildren(); API.runIn(q, 'progout'); }; setHelperLine('code'); $('ask').onsubmit = (e) => { e.preventDefault(); const q = $('q').value; $('q').value = ''; $('q').dispatchEvent(new Event('input')); if (asking?.A.stack.length && q.trim() && !/\?\s*$/.test(q)) { replyToAsk(q.trim()); return; } ask(q); };
     for (const b of document.querySelectorAll('[data-q]')) b.onclick = (e) => { e.preventDefault(); ask(b.dataset.q); };
     const gpu = !!navigator.gpu; $('wlstatus').textContent = gpu ? 'Not loaded. Until it is, Bigger reads the web by code (Wikipedia and Wikidata), with no model.' : 'This browser has no WebGPU, so the model can not run here. Bigger still reads the web by code (Wikipedia and Wikidata), with no model.';
-    $('wlload').disabled = !gpu; $('wlload').onclick = async () => { $('wlload').disabled = true; try { await L.loadWebLLM($('wlmodel').value, (p) => { $('wlstatus').textContent = p.text ?? 'Loading…'; }); $('wlstatus').textContent = `${$('wlmodel').value.split('-Instruct')[0]} is ready. It is now the helper.`; setMode('small'); } catch (e) { $('wlstatus').textContent = `Could not load: ${e.message}`; $('wlload').disabled = false; } };
+    if ($('wlload')) $('wlload').disabled = !gpu; if ($('wlload')) $('wlload').onclick = async () => { $('wlload').disabled = true; try { await L.loadWebLLM($('wlmodel').value, (p) => { $('wlstatus').textContent = p.text ?? 'Loading…'; }); $('wlstatus').textContent = `${$('wlmodel').value.split('-Instruct')[0]} is ready. It is now the helper.`; setMode('small'); } catch (e) { $('wlstatus').textContent = `Could not load: ${e.message}`; $('wlload').disabled = false; } };
     $('wq').oninput = renderWords; $('wgraphd').ontoggle = () => { if ($('wgraphd').open) renderGraph(); }; renderShapes(); $('reset').onclick = () => { notes = []; subject = []; renderSubject(); names.clear(); open.clear(); renderOpen(); try { localStorage.removeItem(KEY); } catch {} lastName = null; learnAll(); render(); $('chat').replaceChildren(el('div', 'empty', 'Ask anything about a band, an animal, a place…')); };
     for (const t of document.querySelectorAll('.tabs button')) t.onclick = () => setMode(t.dataset.mode);
     setTimeout(loadForms, 1500); lintInto($('tl'), 'tllint'); lintInto($('q'), 'qlint'); lintInto($('subjtext'), 'subjlint', true); renderWordCard();
@@ -293,7 +289,7 @@ Rex can not climb.`;
     $('subjteach').onclick = () => { for (const l of $('subjtext').value.split('\n').map((x) => x.trim()).filter(Boolean)) bigger.teachSubject(l, 'you'); $('subjtext').value = ''; };
     $('export').onclick = exportNotes; $('topic').oninput = save;
     try { const st = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (st) { $('topic').value = st.topic ?? ''; for (const [k, v] of st.names ?? []) names.set(k, v); notes = st.notes ?? []; for (const q of st.open ?? []) open.add(q); subject = st.subject ?? []; learnAll(); } } catch { /* a fresh start */ }
-    render(); renderOpen(); renderWords(); renderProgram(); renderSubject(); renderTiles(); setMode('teach'); }
+    render(); renderOpen(); renderWords(); renderProgram(); renderSubject(); renderTiles(); setMode('small'); }
   /* ---------- Claude in Chrome: the user talks to Claude; every question still enters Bigger first, and Bigger's lesson tells Claude what to do next ---------- */
   const str = (description) => ({ type: 'string', description }); const obj = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
   const chrome = { lastClear: null, tells: 0, tried: 0, chars: new Map(), last: null };

@@ -66,6 +66,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
 .wordcard { margin: 6px 0 10px; } .wordcard summary { cursor: pointer; color: var(--accent); }
 .wordcard table { width: 100%; border-collapse: collapse; font-size: .92em; margin-top: 6px; } .wordcard td, .wordcard th { text-align: left; padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; } .wordcard code { cursor: pointer; }
 .definerow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; } .definerow input { flex: 1; min-width: 200px; }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -107,21 +108,9 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
   </section>
 
   <section id="try">
-    <h2><span class="sn inl">6</span> The full demo: Claude teaches Bigger</h2><p class="lead">You talk to Bigger here, and to Claude in Chrome in its panel. Ask your own questions. Notes build up as you go, and every answer comes from them. Bigger reads simple facts for now: what a thing is, how many it has, where it is, what it can or can not do. It does not keep years or dates yet. Anything else stays an open question, and that is on purpose.</p>
-    <div class="tabs" role="tablist"><button type="button" data-mode="small" hidden>1. Small model</button><button type="button" data-mode="notes" hidden>2. Claude, Bigger as notes</button><button class="on" type="button" data-mode="teach">Claude teaches Bigger</button></div>
-    <div class="tabp setup" data-mode="small">
-      You talk to Bigger. Load a small model to read the web for it (one download, it stays in your browser, needs WebGPU: Chrome or Edge). Until then, code reads Wikipedia and Wikidata, with no model.
-      <div class="row"><select id="wlmodel" aria-label="Model"><option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B (about 1 GB)</option><option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B (about 0.4 GB, for phones)</option></select><button class="btn" id="wlload" type="button">Load the model</button></div>
-      <div id="wlstatus" aria-live="polite"></div>
-    </div>
-    <div class="tabp setup" data-mode="notes" hidden>
-      You talk to Claude in Chrome. Every question goes to Bigger first, and each reply tells Claude the lesson line that ran and what to do next. Claude answers only with what Bigger returns, and the page checks each answer against the notes.
-      <ol><li>Open this page in Chrome with the Claude in Chrome extension.</li><li>Tell Claude: <i>"Use this page's guide tool, then research: how many members does Wu-Tang Clan have?"</i></li><li>Watch the notes fill up below. Ask a follow-up and see it answered from the notes.</li></ol>
-    </div>
-    <div class="tabp setup" data-mode="teach" hidden>
-      No model download: Claude in Chrome is the researcher. You ask Bigger here. What it can't answer yet goes on the open list. Claude in Chrome researches those, tells Bigger lines, and teaches it words in the research subject. Then Bigger answers you here itself.
-      <ol><li>Ask your questions below.</li><li>Tell Claude in Chrome: <i>"Use this page's guide tool, then work through the open questions."</i></li><li>Watch the notes and the subject fill up, and see Bigger answer in the chat.</li></ol>
-    </div>
+    <h2><span class="sn inl">6</span> Your research assistant</h2><p class="lead">Ask about anything. Bigger looks in its notes first. When it has no note, it reads Wikipedia and Wikidata, keeps only short lines whose words are on the page, and answers only from those notes, with the source. When it still does not know, it says so and asks you. Nothing to install.</p>
+    <div class="tabs" role="tablist" hidden><button class="on" type="button" data-mode="small">Research assistant</button></div>
+    <div class="tabp setup" data-mode="small"><span id="wlstatus" hidden></span></div>
     <span class="chip" id="chromechip" hidden></span>
     <form id="ask"><input id="q" type="text" autocomplete="off" placeholder="Ask about a band, an animal, a place…" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
     <div class="lint" id="qlint" aria-live="polite"></div>
@@ -132,6 +121,12 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <details class="wordcard" id="wordcard"><summary>Words that work, like a query language</summary><div id="wordcardbody"></div></details>
     <div class="definerow" id="definerow" hidden></div>
     <div id="chat" aria-live="polite"><div class="empty">Ask anything about a band, an animal, a place…</div></div>
+    <details class="more prog" open><summary>Set it up in plain English: the lines your assistant follows</summary>
+      <div class="box"><p class="dim">These lines are your assistant's whole set-up. "I" is Bigger, "the helper" is whoever reads the web for it. When a question comes in, the first line that fits runs. Change a line, or take one out, and ask again: it now works the new way. Each line is checked as you type, and a word it can not use is marked.</p>
+        <pre id="subject" class="subj" hidden></pre>
+        <p class="dim" style="margin:8px 0 2px">What your assistant does, one line each</p><textarea id="lesson" spellcheck="false" aria-label="Bigger's lesson"></textarea>
+        <p class="dim" style="margin:8px 0 2px">Each line, checked as you type: what it makes your assistant do</p><div id="prog"></div><div class="row"><input id="progq" class="pin" type="text" value="Can a kiwi fly?" aria-label="Test question"><button class="btn sm primary" id="progrun" type="button">Run the lesson</button><button class="btn sm" id="lessonreset" type="button">Put the lesson back</button></div><div id="progout" class="sout"></div></div>
+    </details>
     <div class="tiles" id="learn"></div><details class="more"><summary>Every count</summary><div class="gains" id="gains"></div></details>
     <div class="three why">
       <div class="card"><b>Honest gaps, no made-up answers</b>Bigger answers only from a note it holds, with its source. Ask <a href="#" data-q="Does it have a drummer?">"Does it have a drummer?"</a>: no note, so it says "I don't know yet" and the question stays open. Lines whose words are not on the page are crossed out below.</div>
@@ -141,12 +136,6 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <div class="box notesbox"><h3>Bigger's notes <span class="dim" id="notecount"></span></h3><input id="topic" type="text" placeholder="Name this research (optional), e.g. Hip hop groups" aria-label="Research topic"><div id="notes"></div><div class="row"><button class="btn" id="export" type="button">Export notes (.md)</button><button class="btn" id="reset" type="button">Start over</button></div>
         <h3 style="margin-top:16px">Research subject <span class="dim">lines that help Bigger read the topic, from you or Claude</span></h3><div id="subjcheck"></div><textarea id="subjtext" class="small" spellcheck="false" placeholder="A drummer is a member who plays drums." aria-label="Add subject lines"></textarea><div class="lint" id="subjlint"></div><div class="row"><button class="btn sm" id="subjteach" type="button">Teach these lines</button></div>
         <h3 style="margin-top:16px">Open questions</h3><div id="open"></div><p class="dim">Your notes and open questions are saved in this browser, so you can come back later.</p></div>
-    <details class="more prog"><summary>See how Bigger routes it: the program, in plain English</summary>
-      <div class="box"><p class="dim">Bigger's lesson is the router. "I" is Bigger, "the helper" is the small model or Claude. The first line whose facts hold runs. Edit a line and ask again: the routing changes, with no code.</p>
-        <p class="dim" style="margin:8px 0 2px">Who is here (the page fills this in)</p><pre id="subject" class="subj"></pre>
-        <p class="dim" style="margin:8px 0 2px">Lesson: the routing</p><textarea id="lesson" spellcheck="false" aria-label="Bigger's lesson"></textarea>
-        <p class="dim" style="margin:8px 0 2px">Each line, checked live: the action it runs in Bigger's API</p><div id="prog"></div><div class="row"><input id="progq" class="pin" type="text" value="Can a kiwi fly?" aria-label="Test question"><button class="btn sm primary" id="progrun" type="button">Run the lesson</button><button class="btn sm" id="lessonreset" type="button">Put the lesson back</button></div><div id="progout" class="sout"></div></div>
-    </details>
   </section>
 
   <section id="words">
