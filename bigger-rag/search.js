@@ -333,16 +333,16 @@ How: call bigger_ask with the user's question. Every reply from bigger_ask and b
   /* every row was checked on Bigger: the teach line is kept and the question answers from it (test /tmp/claude-0/demo/ask1/q2.cjs) */
   const WORDCARD = [
     ['is a', 'Zorb is a cat.', 'What is Zorb?'], ['is a kind of', 'A zorb is a kind of animal.', 'What is a zorb?'], ['is (how it is)', 'Zorb is big.', 'Is Zorb big?'],
-    ['is not', 'Zorb is not small.', 'Is Zorb small?'], ['are', 'Zorbs are big.', 'Are zorbs big?'], ['can', 'Zorb can jump.', 'Can Zorb jump?'], ["can't", "Zorb can't fly.", 'Can Zorb fly?'],
+    ['is not', 'Zorb is not small.', 'Is Zorb small?'], ["isn't", "Zorb isn't a cat.", 'Is Zorb a cat?'], ['are', 'Zorbs are big.', 'Are zorbs big?'], ['can', 'Zorb can jump.', 'Can Zorb jump?'], ['what can … do', 'Zorb can run.', 'What can Zorb do?'], ["can't", "Zorb can't fly.", 'Can Zorb fly?'],
     ['has', 'Zorb has 4 legs.', 'How many legs does Zorb have?'], ['does … have', 'Zorb has a tail.', 'Does Zorb have a tail?'], ['is in', 'Zorb is in the garden.', 'Where is Zorb?'],
     ['thing', 'A zorb is a thing.', 'What is a thing?'], ['something', 'A sound is something.', 'Is a sound something?'], ['yes / more', '', 'yes (after "Do you want to know more?")']];
-  const NOT_YET_WORDS = ['will', "won't", "isn't", 'someone', 'who', 'why', 'which', 'What can Zorb do?', '"Zorb is animal." without "a"'];
+  const NOT_YET_WORDS = ['will', "won't", 'someone', 'why', 'which', '"Zorb is animal." without "a"'];
   function renderWordCard() { const b = $('wordcardbody'); if (!b) return; const t = el('table'); const hd = el('tr'); for (const h of ['Word', 'Teach', 'Ask']) hd.append(el('th', '', h)); t.append(hd);
     for (const [w, teach, q] of WORDCARD) { const tr = el('tr'); tr.append(el('td', '', w)); for (const [txt, box] of [[teach, 'tl'], [q, 'q']]) { const td = el('td'); if (txt) { const c = el('code', '', txt); c.title = 'Put it in the box'; c.onclick = () => { $(box).value = txt.replace(/ \(.*\)$/, ''); $(box).focus(); $(box).dispatchEvent(new Event('input')); }; td.append(c); } tr.append(td); } t.append(tr); }
     b.replaceChildren(t, el('p', 'dim', `Not read yet: ${NOT_YET_WORDS.join(' · ')}. Use the words above instead.`)); }
   let knownCache = null;
   const knownSet = () => { if (knownCache?.kb !== kb) knownCache = { kb, set: new Set(bigger.words().map((w) => w.toLowerCase())) }; return knownCache.set; };
-  const isKnownWord = (w, ok = knownSet()) => { const l = w.toLowerCase().replace(/'s$/, ''); return ok.has(l) || /^\d+$/.test(l) || ok.has(l.replace(/n't$/, '')) || [l.replace(/ies$/, 'y'), l.replace(/es$/, ''), l.replace(/s$/, '')].some((x) => x !== l && ok.has(x)) || [...names.keys()].some((t) => t.toLowerCase() === l); };
+  const isKnownWord = (w, ok = knownSet()) => { const l = w.toLowerCase().replace(/'s$/, ''); return ok.has(l) || /^\d+$/.test(l) || (/n't$/.test(l) && ok.has(({ wo: 'will', ca: 'can', sha: 'shall' })[l.slice(0, -3)] ?? l.slice(0, -3))) || [l.replace(/ies$/, 'y'), l.replace(/es$/, ''), l.replace(/s$/, '')].some((x) => x !== l && ok.has(x)) || [...names.keys()].some((t) => t.toLowerCase() === l); };
   /** the words of a line Bigger can not read yet. A capital word inside the line is a name (a new name is fine); so is the first word when the line names it. */
   function checkLine(line) { const ok = knownSet(); const out = []; const words = [...String(line).matchAll(/[A-Za-z][A-Za-z']*/g)];
     words.forEach((m, i) => { const w = m[0]; if (isKnownWord(w, ok)) return; if (/^[A-Z]/.test(w) && (i > 0 || /^(is|has|can|are|can't)$/i.test(words[1]?.[0] ?? ''))) return; out.push({ word: w, at: m.index, close: closeWords(w.toLowerCase(), ok) }); });

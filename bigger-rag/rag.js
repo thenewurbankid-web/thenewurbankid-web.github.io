@@ -122,7 +122,7 @@
       if (gate?.verdict === 'ask') { report.push({ line, from, para, kept: false, clash: null, saysBack: [], newWords: [], replaced: [], asks: gate.ask ?? [], gate }); continue; }
       const k0 = kRun; const now = b.knows(Wnext).told;
       const added = now.filter((s) => !k0.includes(s)); const clash = clashOf(k0, now);
-      const unknown = [...new Set((line.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => !known(ok0, w) && !pack.some((e) => e.line.toLowerCase().match(/[a-z]+/g)?.includes(w))))];
+      const unknown = [...new Set((line.toLowerCase().match(/[a-z]+'[a-z]+|[a-z]+/g) ?? []).filter((w) => !known(ok0, w) && !pack.some((e) => e.line.toLowerCase().match(/[a-z]+'[a-z]+|[a-z]+/g)?.includes(w))))];
       const r = { line, from, para, kept: false, clash, saysBack: added, newWords: unknown, replaced: [], guess: gate?.verdict === 'guess' ? gate.guess : null, gate };
       if (from === 'chat' && added.length && clash) { /* the user's correction wins: take out the lines that said the old fact */
         for (const c of clash) for (const old of report) if (old.kept && old.saysBack.includes(c.was)) { old.kept = false; old.replacedBy = line; const i = pack.findIndex((e) => e.line === old.line); if (i >= 0) pack.splice(i, 1); r.replaced.push(c); }
@@ -157,7 +157,8 @@
     const seen = new Set(); const uniq = out.filter((c) => { const k = c.was + '|' + c.now; if (seen.has(k)) return false; seen.add(k); return true; });
     return uniq.length ? uniq : null;
   }
-  const known = (ok, w) => ok.has(w) || (w.endsWith('s') && ok.has(w.slice(0, -1))) || (w.endsWith('es') && ok.has(w.slice(0, -2))) || (w.endsWith('ies') && ok.has(w.slice(0, -3) + 'y')) || /^\d+$/.test(w);
+  /* a n't word ("isn't", "won't") is known when its word and "not" are: the n't ending is taught in logic-words */
+  const known = (ok, w) => (/n't$/.test(w) && ok.has('not') && known(ok, ({ wo: 'will', ca: 'can', sha: 'shall' })[w.slice(0, -3)] ?? w.slice(0, -3))) || /'s$/.test(w) && known(ok, w.slice(0, -2)) || ok.has(w) || (w.endsWith('s') && ok.has(w.slice(0, -1))) || (w.endsWith('es') && ok.has(w.slice(0, -2))) || (w.endsWith('ies') && ok.has(w.slice(0, -3) + 'y')) || /^\d+$/.test(w);
 
   /* a passage CLASHES with what Bigger was told when reading it on top of the facts makes Bigger drop a fact it held
      (the hat moves from the bed to the box), or say the same fact with another number (3 pigs / 5 pigs), or flip can / can not */
