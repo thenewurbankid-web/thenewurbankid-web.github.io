@@ -58,6 +58,14 @@ ul.kept, ol.links { margin: 4px 0; padding-left: 20px; font-size: 13px; } ul.kep
 .gedit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; font-size: 14px; } .gedit .pin { flex: 0 1 160px; min-width: 120px; }
 .cy { height: 560px; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; background: var(--panel); } .cybar { margin-top: 8px; font-size: 14px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px; }
 footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0; }
+
+.lint { min-height: 1.3em; font-size: .92em; margin: 4px 2px 6px; color: var(--dim); white-space: pre-wrap; }
+.lint .unk { color: var(--text); text-decoration: underline wavy var(--bad); text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+.lint .unk:focus-visible { outline: 2px solid var(--accent); }
+.hint { font-size: .9em; margin: 6px 2px; }
+.wordcard { margin: 6px 0 10px; } .wordcard summary { cursor: pointer; color: var(--accent); }
+.wordcard table { width: 100%; border-collapse: collapse; font-size: .92em; margin-top: 6px; } .wordcard td, .wordcard th { text-align: left; padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; } .wordcard code { cursor: pointer; }
+.definerow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; } .definerow input { flex: 1; min-width: 200px; }
 </style>
 </head>
 <body>
@@ -116,8 +124,13 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     </div>
     <span class="chip" id="chromechip" hidden></span>
     <form id="ask"><input id="q" type="text" autocomplete="off" placeholder="Ask about a band, an animal, a place…" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
+    <div class="lint" id="qlint" aria-live="polite"></div>
     <div class="tries"><button type="button" data-q="What is Wu-Tang Clan?">What is Wu-Tang Clan?</button><button type="button" data-q="How many members does it have?">How many members does it have?</button><button type="button" data-q="Where is it from?">Where is it from?</button><button type="button" data-q="Does it have a drummer?">Does it have a drummer?</button><button type="button" data-q="Can a kiwi fly?">Can a kiwi fly?</button></div>
-    <form id="tellf" class="tellf"><input id="tl" type="text" autocomplete="off" placeholder="Or tell Bigger a line, e.g. Kiwi can not fly." aria-label="Tell Bigger a line"><button class="btn" type="submit">Tell</button><span class="dim" id="tellmsg"></span></form>
+    <form id="tellf" class="tellf"><input id="tl" type="text" autocomplete="off" placeholder="Or tell Bigger a short line, e.g. Kiwi can't fly." aria-label="Tell Bigger a line"><button class="btn" type="submit">Tell</button><span class="dim" id="tellmsg"></span></form>
+    <div class="lint" id="tllint" aria-live="polite"></div>
+    <p class="hint dim">Short lines read best, three or four words: <b>Kiwi is a bird.</b> · <b>Kiwi is small.</b> · <b>Kiwi can't fly.</b> · <b>Kiwi has 2 legs.</b> · <b>Kiwi is in Newzealand.</b> A wiggly line marks a word Bigger can't read yet. Click it to define it.</p>
+    <details class="wordcard" id="wordcard"><summary>Words that work, like a query language</summary><div id="wordcardbody"></div></details>
+    <div class="definerow" id="definerow" hidden></div>
     <div id="chat" aria-live="polite"><div class="empty">Ask anything about a band, an animal, a place…</div></div>
     <div class="tiles" id="learn"></div><details class="more"><summary>Every count</summary><div class="gains" id="gains"></div></details>
     <div class="three why">
@@ -126,7 +139,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
       <div class="card"><b>Code in plain English over an API</b>Bigger's API has a few actions: look in my notes, tell me a line, search the web, answer. The lesson strings them together, so the routing is plain English. Wikidata's data comes in the same way: turned into lines, then asked in English.</div>
     </div>
     <div class="box notesbox"><h3>Bigger's notes <span class="dim" id="notecount"></span></h3><input id="topic" type="text" placeholder="Name this research (optional), e.g. Hip hop groups" aria-label="Research topic"><div id="notes"></div><div class="row"><button class="btn" id="export" type="button">Export notes (.md)</button><button class="btn" id="reset" type="button">Start over</button></div>
-        <h3 style="margin-top:16px">Research subject <span class="dim">lines that help Bigger read the topic, from you or Claude</span></h3><div id="subjcheck"></div><textarea id="subjtext" class="small" spellcheck="false" placeholder="A drummer is a member who plays drums." aria-label="Add subject lines"></textarea><div class="row"><button class="btn sm" id="subjteach" type="button">Teach these lines</button></div>
+        <h3 style="margin-top:16px">Research subject <span class="dim">lines that help Bigger read the topic, from you or Claude</span></h3><div id="subjcheck"></div><textarea id="subjtext" class="small" spellcheck="false" placeholder="A drummer is a member who plays drums." aria-label="Add subject lines"></textarea><div class="lint" id="subjlint"></div><div class="row"><button class="btn sm" id="subjteach" type="button">Teach these lines</button></div>
         <h3 style="margin-top:16px">Open questions</h3><div id="open"></div><p class="dim">Your notes and open questions are saved in this browser, so you can come back later.</p></div>
     <details class="more prog"><summary>See how Bigger routes it: the program, in plain English</summary>
       <div class="box"><p class="dim">Bigger's lesson is the router. "I" is Bigger, "the helper" is the small model or Claude. The first line whose facts hold runs. Edit a line and ask again: the routing changes, with no code.</p>
