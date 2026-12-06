@@ -11,7 +11,8 @@
   /* Every message comes to Bigger first. Bigger is the router: its lesson below is the whole program, in plain English.
      A line is "When <facts>, <action>." Facts are joined by "and". The first line whose facts all hold runs.
      The page only knows the actions (the API): look in my notes, the helper searches the web, the helper tells me lines, answer, say what is unknown. */
-  const LESSON = `When the user asks and the user talks to Claude, Claude asks me.
+  const LESSON = `When the user asks what a thing is, I say "All I know is a thing. Some things I know: WORDS."
+When the user asks and the user talks to Claude, Claude asks me.
 When the user asks, I look in my notes.
 When I know and the user talks to Claude, Claude tells the user what I said.
 When I know, I answer the user.
@@ -28,10 +29,10 @@ When the helper told me, the helper asks me again.
 When the helper taught me, the helper asks me again.
 When I do not know a word, I say "I do not know what PHRASE is. Tell me: Is PHRASE a kind of thing? Is it something a thing does? Is it something of a thing?"
 When I have no note, I say "I do not know this."
-When I need a line, I say "Tell me: LINE"
+When I need a line, I say "QUESTION Tell me: LINE"
 When I wait for Claude, I say "I will ask Claude to help me."
 When I know more, I say "I know more on PHRASE. Do you want to know more?"
-When I know no more, I say "I want to know more. Tell me: LINE"`;
+When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
 
   /* ---------- Bigger: its notes, and the three calls (ask, tell, words) ---------- */
   let notes = []; let kb = R.teach('', []); const names = new Map(); // token -> { title, url }
@@ -87,7 +88,7 @@ When I know no more, I say "I want to know more. Tell me: LINE"`;
     [/^the helper tells the user what i said$/, 'relay', 'the helper replies with my answer'],
     [/^i say (what is still unknown|why i do not know and ask for the line i need)$/, 'unknown', 'reply: why I do not know + the line I need'],
   ];
-  const FACTS = [/^the user asks$/, /^i know$/, /^i do not know$/, /^i tried \d+ times?$/, /^i learned nothing new$/, /^the helper (finds a page|finds nothing|told me|taught me)$/, /^the user talks to claude$/, /^i do not know a word$/, /^i have no note$/, /^i need a line$/, /^i wait for claude$/, /^i know more$/, /^i know no more$/, /^the helper is (claude|a small model|code)$/, /^the why is (a missing note|a word i can not read|a clash)$/];
+  const FACTS = [/^the user asks$/, /^i know$/, /^i do not know$/, /^i tried \d+ times?$/, /^i learned nothing new$/, /^the helper (finds a page|finds nothing|told me|taught me)$/, /^the user talks to claude$/, /^the user asks what a thing is$/, /^i do not know a word$/, /^i have no note$/, /^i need a line$/, /^i wait for claude$/, /^i know more$/, /^i know no more$/, /^the helper is (claude|a small model|code)$/, /^the why is (a missing note|a word i can not read|a clash)$/];
   /* "Claude …" and "the small model …" name the helper doing the action; the helper fact says which one is here */
   const actor = (s) => s.replace(/^(claude|the small model|the model)\b/, 'the helper');
   function program() { return ($('lesson')?.value ?? LESSON).split('\n').map((raw) => raw.trim()).filter((l) => l && !l.startsWith('#')).map((raw) => {
@@ -95,11 +96,11 @@ When I know no more, I say "I want to know more. Tell me: LINE"`;
     const when = m[1].toLowerCase().split(/\s+and\s+/).map((c) => (/^the helper is /.test(c) ? c : actor(c))); const bad = when.find((c) => !FACTS.some((re) => re.test(c)));
     const act = actor(m[2].toLowerCase()); const a = ACTIONS.find(([re]) => re.test(act));
     if (bad) return { raw, ok: false, why: `I can't check "${bad}"` }; if (!a) return { raw, ok: false, why: `No action "${m[2]}"` };
-    if (a[1] === 'say') { const ws = new Set(bigger.words()); const unk = (/"(.+)"/.exec(m[2])[1].replace(/(^|[.?!:]\s+)([A-Z])(?=[a-z])/g, (x, p1, c) => p1 + c.toLowerCase()).match(/[A-Za-z']+/g) ?? []).filter((w) => !/^(PHRASE|LINE|WORDS)$/.test(w) && !/^[A-Z][a-z]/.test(w) && w !== 'I' && !ws.has(w.toLowerCase())); /* a capital word mid-sentence is a name */
+    if (a[1] === 'say') { const ws = new Set(bigger.words()); const unk = (/"(.+)"/.exec(m[2])[1].replace(/(^|[.?!:]\s+)([A-Z])(?=[a-z])/g, (x, p1, c) => p1 + c.toLowerCase()).match(/[A-Za-z']+/g) ?? []).filter((w) => !/^(PHRASE|LINE|WORDS|QUESTION)$/.test(w) && !/^[A-Z][a-z]/.test(w) && w !== 'I' && !ws.has(w.toLowerCase()) && !ws.has(w.toLowerCase().replace(/e?s$/, ''))); /* a capital word mid-sentence is a name */
       if (unk.length) return { raw, ok: false, why: `I can only say words I know. I do not know: ${unk.join(', ')}` }; }
     return { raw, ok: true, when, action: a[1], api: a[2] }; }); }
   /* facts: { event, know: true|false|null, tried, helper, nothingNew } */
-  function holds(c, f) { if (c === 'the user asks' || /^the helper (finds|told|taught)/.test(c)) return f.event === c; if (c === 'the user talks to claude') return !!f.talks; if (c === 'i know') return f.know === true; if (c === 'i do not know') return f.know === false;
+  function holds(c, f) { if (c === 'the user asks' || /^the helper (finds|told|taught)/.test(c)) return f.event === c; if (c === 'the user talks to claude') return !!f.talks; if (c === 'the user asks what a thing is') return f.event === 'the user asks' && /^thing$/i.test(subjOf(f.q ?? '') ?? ''); if (c === 'i know') return f.know === true; if (c === 'i do not know') return f.know === false;
     if (c === 'i learned nothing new') return !!f.nothingNew; const y = /^the why is (.+)$/.exec(c); if (y) return f.why === y[1]; const t = /^i tried (\d+)/.exec(c); if (t) return f.know === false && f.tried >= Number(t[1]); const h = /^the helper is (.+)$/.exec(c); if (h) return f.helper === h[1]; return false; }
   const route = (f) => program().find((l) => l.ok && l.when.every((c) => holds(c, f))) ?? null;
   function whyOf(r, q, tok) { const ok = new Set(bigger.words()); const isName = (w) => names.has(w) || new RegExp(`.\\b${w[0].toUpperCase()}${w.slice(1)}\\b`).test(q);
@@ -107,23 +108,25 @@ When I know no more, I say "I want to know more. Tell me: LINE"`;
     /* no notes on the name yet, or a name it has never seen: the web can help. Notes exist and a word is still unread: reword it */
     const noted = tok && notes.some((n) => n.kept && new RegExp(`\\b${tok}\\b`, 'i').test(n.line));
     return unread.length && noted && !failed.some(isName) ? { why: 'a word i can not read', words: unread, say: says('i do not know a word', { PHRASE: orList(unread), WORDS: orList(unread) }) ?? `I do not know what ${orList(unread)} is.` } : { why: 'a missing note', words: failed, unread, say: unread.length ? (says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) }) ?? `I do not know what ${orList(unread)} is.`) : `I have no note for this${failed.length ? ` (${failed.join(', ')})` : ''}. Find a page and tell me lines from it.` }; }
-  function shapeFor(q, tok) { const subj = /^\s*(?:what|who|where)\s+(?:is|are|was|were)\s+(?:a |an |the )?(.+?)\s*(?:from)?\?*$/i.exec(q)?.[1] ?? /\b(?:does|do|did|can|is)\s+(?:a |an |the )?([a-z][\w-]*(?: [a-z][\w-]*)?)\b/i.exec(q)?.[1]; const n = cap(tok ? showNames(tok) : (phraseIn(q) ?? subj ?? 'NAME')); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
-    if (/^\s*where\b/i.test(q)) return `${n} is in PLACE.`; if (m) return `${n} has NUMBER ${m[1]}.`; if (/^\s*can\b/i.test(q)) { const v = /^\s*can \S+(?: \S+)? (\w+)/i.exec(q)?.[1] ?? 'VERB'; return `${n} can ${v}." or "${n} can not ${v}.`; } if (h) return `${n} has NUMBER ${h[2]}s.`; return `${n} is a KIND.`; }
+  function shapeFor(q, tok) { const subj = subjOf(q); const n = cap(tok ? showNames(tok) : (phraseIn(q) ?? subj ?? 'it')); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
+    if (/^\s*where\b/i.test(q)) return { q: `Where is ${n}?`, line: `${n} is in …` }; if (m) return { q: `How many ${m[1]} does ${n} have?`, line: `${n} has … ${m[1]}.` };
+    if (/^\s*can\b/i.test(q)) { const v = /^\s*can \S+(?: \S+)? (\w+)/i.exec(q)?.[1] ?? 'do'; return { q: `Can ${n} ${v}?`, line: `${n} can ${v}. / ${n} can not ${v}.` }; }
+    if (h) return { q: `Does ${n} have ${h[2]}s?`, line: `${n} has … ${h[2]}s.` }; return { q: `What is ${n}?`, line: `${n} is a …` }; }
   /* after an answer: if Bigger holds more lines on the topic it offers them; if not, it asks for the next line it is missing */
   let moreQueue = [];
   function followUp(q, tok, said) { const topic = tok ? showNames(tok) : (subjOf(q) ?? null); if (!topic) return null; const key = (tok ?? topic).toLowerCase().replace(/\s+/g, '');
     const about = taught().filter((l) => l.toLowerCase().replace(/\s+/g, '').includes(key)).map((l) => cap(showNames(l))); const rest = about.filter((l) => l.toLowerCase() !== said.toLowerCase() && !said.toLowerCase().includes(l.toLowerCase().replace(/\.$/, '')));
     moreQueue = rest; moreTopic = { topic, about }; if (rest.length) return says('i know more', { PHRASE: topic }); return askNext(); }
   let moreTopic = null;
-  function askNext() { if (!moreTopic) return null; const N = cap(moreTopic.topic); const need = [[/ is an? /i, `${N} is a KIND.`], [/ has \d+/i, `${N} has NUMBER THINGS.`], [/ is in /i, `${N} is in PLACE.`], [/ can /i, `${N} can ACTION.`]].find(([re]) => !moreTopic.about.some((l) => re.test(l)));
-    return need ? says('i know no more', { LINE: need[1] }) : null; }
+  function askNext() { if (!moreTopic) return null; const N = cap(moreTopic.topic); const need = [[/ is an? /i, { q: `What is ${N}?`, line: `${N} is a …` }], [/ has \d+/i, { q: `What does ${N} have?`, line: `${N} has …` }], [/ is in /i, { q: `Where is ${N}?`, line: `${N} is in …` }], [/ can /i, { q: `What can ${N} do?`, line: `${N} can …` }]].find(([re]) => !moreTopic.about.some((l) => re.test(l)));
+    return need ? says('i know no more', { QUESTION: need[1].q, LINE: need[1].line }) : null; }
   function subjOf(q) { return /^\s*(?:what|who|where)\s+(?:is|are|was|were)\s+(?:a |an |the )?(.+?)\s*(?:from)?\?*$/i.exec(q)?.[1] ?? /\b(?:does|do|did|can|is)\s+(?:a |an |the )?([a-z][\w-]*(?: [a-z][\w-]*)?)\b/i.exec(q)?.[1] ?? null; }
   /* how Bigger words its "why": the lesson's say lines, WORDS and LINE filled in */
   function says(fact, fill = {}) { const l = program().find((x) => x.ok && x.action === 'say' && x.when.length === 1 && x.when[0] === fact); if (!l) return null;
     let t = /"(.+)"/.exec(l.raw)[1]; for (const [k, v] of Object.entries(fill)) t = t.split(k).join(v); return t; }
   const orList = (ws) => ws.length > 1 ? `${ws.slice(0, -1).join(', ')} or ${ws.at(-1)}` : ws[0];
   function askBack(last, q, tok) { const w0 = whyOf(last, q, tok); const unread = w0.why === 'a word i can not read' ? w0.words : w0.unread ?? [];
-    const parts = unread.length ? [says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) })] : [says('i have no note'), says('i need a line', { LINE: unread.length && w0.why === 'a word i can not read' ? `A ${unread[0]} is a KIND.` : shapeFor(q, tok) })].filter(Boolean);
+    const parts = unread.length ? [says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) })] : [says('i have no note'), says('i need a line', (({ q: qq, line }) => ({ QUESTION: qq, LINE: line }))(shapeFor(q, tok)))].filter(Boolean);
     if (parts.length) return parts.join(' '); const w = whyOf(last, q, tok); if (w.why === 'a word i can not read') return `Why: I can not read "${w.words.join('", "')}". What does it mean, in words I know? For example: "A ${w.words[0]} is a KIND."`;
     if (w.unread?.length) return `Why: I can not read "${w.unread.join('", "')}" yet, and I have no note on it. Tell me the line I need, like "${shapeFor(q, tok)}", with its source, or what "${w.unread.at(-1)}" means in words I know.`;
     return `Why: I have no note for this${w.words.length ? ` (${w.words.join(', ')})` : ''}. Tell me the line I need, like "${shapeFor(q, tok)}", with its source.`; }
@@ -154,7 +157,7 @@ Rex can not climb.`;
     for (const t of toks) { const w = t.toLowerCase(); if (!ok.has(w) && !ok.has(w.replace(/e?s$/, '')) && !/^(it|they|them|its|their)$/.test(w)) run.push(t); else flush(); } flush(); return best?.join(' ') ?? null; }
 
   async function runLoop(q, view) { const run = { tokens: 0, ms: performance.now() }; const step = (t, who = 'bigger') => view.step(t, who);
-    const helper = view.helper === 'llm' ? 'a small model' : view.helper === 'claude' ? 'claude' : 'code'; const f = { event: 'the user asks', know: null, tried: 0, helper, nothingNew: false };
+    const helper = view.helper === 'llm' ? 'a small model' : view.helper === 'claude' ? 'claude' : 'code'; const f = { event: 'the user asks', know: null, tried: 0, helper, nothingNew: false, q };
     let clash = null; let tok = nameIn(q), last = null, answer = null, page = null, searches = 0, n = 0, said = null;
     const forBigger = (x) => { let o = x; if (tok) o = o.replace(/\b(it|they|them)\b/i, tok).replace(/\b(its|their)\b/i, `${tok}'s`); return o; };
     while (answer == null && n++ < 24) { const line = route(f); if (!line) { answer = `I don't know yet. My lesson has no line for this (${f.event ?? (f.know ? 'I know' : 'I do not know')}).`; break; }
@@ -181,9 +184,10 @@ Rex can not climb.`;
         f.event = 'the helper told me'; f.nothingNew = kept === 0; if (clash) f.why = 'a clash'; }
       else if (line.action === 'answer' || line.action === 'relay') { if (!last || last.status !== 'clear') { answer = 'I don\'t know yet. I have not looked in my notes.'; break; }
         const chain = String(last.because ?? '').includes('->'); const subj = chain ? showNames(String(last.because).split('->')[0].trim()) : null;
-        const own = cap(chain ? `${subj} is ${showNames(last.answer)}` : showNames(last.because ? String(last.because).split(':').at(-1).trim() : last.answer)).replace(/([^.!?])$/, '$1.');
+        const own = cap(chain && /^(a|an) /i.test(String(last.answer)) ? `${subj} is a kind of ${showNames(String(last.answer).replace(/^(a|an) /i, ''))}` : chain ? `${subj} is ${showNames(last.answer)}` : showNames(last.because ? String(last.because).split(':').at(-1).trim() : last.answer)).replace(/([^.!?])$/, '$1.');
         answer = /^(yes|no)\b/i.test(last.answer) ? `${cap(last.answer)}. ${own}` : own; said = 'bigger'; answer = [answer, followUp(q, tok, answer)].filter(Boolean).join(' ');
         if (line.action === 'relay' && view.helper === 'llm') { try { const t = await llm(SAY_SYS, `User: ${q}\nBigger's answer: ${showNames(last.answer)}\nBigger's lines: ${showNames(last.lines.slice(0, 3).join(' '))}`, 60, run); if (t && t.toLowerCase().includes(showNames(last.answer).toLowerCase().split(' ').at(-1))) { answer = t; said = 'helper'; } } catch { /* my own words stand */ } } }
+      else if (line.action === 'say') { const g = wordGraph(); const kids = (g.down.thing ?? []).filter((w) => g.down[w]?.length).sort((a, b) => g.down[b].length - g.down[a].length).slice(0, 8); answer = /"(.+)"/.exec(line.raw)[1].split('WORDS').join(orList(kids.length ? kids : (g.down.thing ?? []).slice(0, 8)).replace(/ or /, ' and ')); said = 'bigger'; last = { status: 'clear', answer, because: null, lines: [] }; }
       else if (line.action === 'unknown') { answer = askBack(last, q, tok); }
     }
     if (answer == null) answer = 'I don\'t know yet. My lesson ran too many steps.';
