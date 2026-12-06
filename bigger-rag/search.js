@@ -29,7 +29,9 @@ When the helper taught me, the helper asks me again.
 When I do not know a word, I say "I do not know what PHRASE is. Tell me: Is PHRASE a kind of thing? Is it something a thing does? Is it something of a thing?"
 When I have no note, I say "I do not know this."
 When I need a line, I say "Tell me: LINE"
-When I wait for Claude, I say "I will ask Claude to help me."`;
+When I wait for Claude, I say "I will ask Claude to help me."
+When I know more, I say "I know more on PHRASE. Do you want to know more?"
+When I know no more, I say "I want to know more. Tell me: LINE"`;
 
   /* ---------- Bigger: its notes, and the three calls (ask, tell, words) ---------- */
   let notes = []; let kb = R.teach('', []); const names = new Map(); // token -> { title, url }
@@ -85,7 +87,7 @@ When I wait for Claude, I say "I will ask Claude to help me."`;
     [/^the helper tells the user what i said$/, 'relay', 'the helper replies with my answer'],
     [/^i say (what is still unknown|why i do not know and ask for the line i need)$/, 'unknown', 'reply: why I do not know + the line I need'],
   ];
-  const FACTS = [/^the user asks$/, /^i know$/, /^i do not know$/, /^i tried \d+ times?$/, /^i learned nothing new$/, /^the helper (finds a page|finds nothing|told me|taught me)$/, /^the user talks to claude$/, /^i do not know a word$/, /^i have no note$/, /^i need a line$/, /^i wait for claude$/, /^the helper is (claude|a small model|code)$/, /^the why is (a missing note|a word i can not read|a clash)$/];
+  const FACTS = [/^the user asks$/, /^i know$/, /^i do not know$/, /^i tried \d+ times?$/, /^i learned nothing new$/, /^the helper (finds a page|finds nothing|told me|taught me)$/, /^the user talks to claude$/, /^i do not know a word$/, /^i have no note$/, /^i need a line$/, /^i wait for claude$/, /^i know more$/, /^i know no more$/, /^the helper is (claude|a small model|code)$/, /^the why is (a missing note|a word i can not read|a clash)$/];
   /* "Claude …" and "the small model …" name the helper doing the action; the helper fact says which one is here */
   const actor = (s) => s.replace(/^(claude|the small model|the model)\b/, 'the helper');
   function program() { return ($('lesson')?.value ?? LESSON).split('\n').map((raw) => raw.trim()).filter((l) => l && !l.startsWith('#')).map((raw) => {
@@ -105,8 +107,17 @@ When I wait for Claude, I say "I will ask Claude to help me."`;
     /* no notes on the name yet, or a name it has never seen: the web can help. Notes exist and a word is still unread: reword it */
     const noted = tok && notes.some((n) => n.kept && new RegExp(`\\b${tok}\\b`, 'i').test(n.line));
     return unread.length && noted && !failed.some(isName) ? { why: 'a word i can not read', words: unread, say: says('i do not know a word', { PHRASE: orList(unread), WORDS: orList(unread) }) ?? `I do not know what ${orList(unread)} is.` } : { why: 'a missing note', words: failed, unread, say: unread.length ? (says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) }) ?? `I do not know what ${orList(unread)} is.`) : `I have no note for this${failed.length ? ` (${failed.join(', ')})` : ''}. Find a page and tell me lines from it.` }; }
-  function shapeFor(q, tok) { const n = cap(tok ? showNames(tok) : (phraseIn(q) ?? 'NAME')); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
+  function shapeFor(q, tok) { const subj = /^\s*(?:what|who|where)\s+(?:is|are|was|were)\s+(?:a |an |the )?(.+?)\s*(?:from)?\?*$/i.exec(q)?.[1] ?? /\b(?:does|do|did|can|is)\s+(?:a |an |the )?([a-z][\w-]*(?: [a-z][\w-]*)?)\b/i.exec(q)?.[1]; const n = cap(tok ? showNames(tok) : (phraseIn(q) ?? subj ?? 'NAME')); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
     if (/^\s*where\b/i.test(q)) return `${n} is in PLACE.`; if (m) return `${n} has NUMBER ${m[1]}.`; if (/^\s*can\b/i.test(q)) { const v = /^\s*can \S+(?: \S+)? (\w+)/i.exec(q)?.[1] ?? 'VERB'; return `${n} can ${v}." or "${n} can not ${v}.`; } if (h) return `${n} has NUMBER ${h[2]}s.`; return `${n} is a KIND.`; }
+  /* after an answer: if Bigger holds more lines on the topic it offers them; if not, it asks for the next line it is missing */
+  let moreQueue = [];
+  function followUp(q, tok, said) { const topic = tok ? showNames(tok) : (subjOf(q) ?? null); if (!topic) return null; const key = (tok ?? topic).toLowerCase().replace(/\s+/g, '');
+    const about = taught().filter((l) => l.toLowerCase().replace(/\s+/g, '').includes(key)).map((l) => cap(showNames(l))); const rest = about.filter((l) => l.toLowerCase() !== said.toLowerCase() && !said.toLowerCase().includes(l.toLowerCase().replace(/\.$/, '')));
+    moreQueue = rest; moreTopic = { topic, about }; if (rest.length) return says('i know more', { PHRASE: topic }); return askNext(); }
+  let moreTopic = null;
+  function askNext() { if (!moreTopic) return null; const N = cap(moreTopic.topic); const need = [[/ is an? /i, `${N} is a KIND.`], [/ has \d+/i, `${N} has NUMBER THINGS.`], [/ is in /i, `${N} is in PLACE.`], [/ can /i, `${N} can ACTION.`]].find(([re]) => !moreTopic.about.some((l) => re.test(l)));
+    return need ? says('i know no more', { LINE: need[1] }) : null; }
+  function subjOf(q) { return /^\s*(?:what|who|where)\s+(?:is|are|was|were)\s+(?:a |an |the )?(.+?)\s*(?:from)?\?*$/i.exec(q)?.[1] ?? /\b(?:does|do|did|can|is)\s+(?:a |an |the )?([a-z][\w-]*(?: [a-z][\w-]*)?)\b/i.exec(q)?.[1] ?? null; }
   /* how Bigger words its "why": the lesson's say lines, WORDS and LINE filled in */
   function says(fact, fill = {}) { const l = program().find((x) => x.ok && x.action === 'say' && x.when.length === 1 && x.when[0] === fact); if (!l) return null;
     let t = /"(.+)"/.exec(l.raw)[1]; for (const [k, v] of Object.entries(fill)) t = t.split(k).join(v); return t; }
@@ -171,7 +182,7 @@ Rex can not climb.`;
       else if (line.action === 'answer' || line.action === 'relay') { if (!last || last.status !== 'clear') { answer = 'I don\'t know yet. I have not looked in my notes.'; break; }
         const chain = String(last.because ?? '').includes('->'); const subj = chain ? showNames(String(last.because).split('->')[0].trim()) : null;
         const own = cap(chain ? `${subj} is ${showNames(last.answer)}` : showNames(last.because ? String(last.because).split(':').at(-1).trim() : last.answer)).replace(/([^.!?])$/, '$1.');
-        answer = /^(yes|no)\b/i.test(last.answer) ? `${cap(last.answer)}. ${own}` : own; said = 'bigger';
+        answer = /^(yes|no)\b/i.test(last.answer) ? `${cap(last.answer)}. ${own}` : own; said = 'bigger'; answer = [answer, followUp(q, tok, answer)].filter(Boolean).join(' ');
         if (line.action === 'relay' && view.helper === 'llm') { try { const t = await llm(SAY_SYS, `User: ${q}\nBigger's answer: ${showNames(last.answer)}\nBigger's lines: ${showNames(last.lines.slice(0, 3).join(' '))}`, 60, run); if (t && t.toLowerCase().includes(showNames(last.answer).toLowerCase().split(' ').at(-1))) { answer = t; said = 'helper'; } } catch { /* my own words stand */ } } }
       else if (line.action === 'unknown') { answer = askBack(last, q, tok); }
     }
@@ -198,7 +209,7 @@ Rex can not climb.`;
   function tally(r) { answered++; if (r.known) backed++; if (r.traced === false) untraced++; logAsk(!!r.known); const g = (gains[r.helper ?? 'code'] ??= { asked: 0, known: 0, fromNotes: 0, saved: 0, tokens: 0, unknown: 0, untraced: 0 }); g.asked++; if (r.known) g.known++; if (r.saved) { g.fromNotes++; g.saved += r.saved; } g.tokens += r.tokens ?? 0; if (!r.known) g.unknown++; if (r.traced === false) g.untraced++;
     const box = $('gains'); if (!box) return; box.replaceChildren(); for (const [h, x] of Object.entries(gains)) box.append(el('div', null, `With ${WHO[h] ?? h}: ${x.asked} asked · ${x.known} answered from notes (${x.fromNotes} with no web search, about ${x.saved} page tokens saved) · ${x.unknown} honest "don't know yet"${h === 'claude' ? ` · ${x.untraced} answers not traced to notes` : ` · ${x.tokens} model tokens · 0 answers written by the model`}`)); }
   let busy = Promise.resolve();
-  function ask(q) { q = q.trim(); if (!q) return; const helper = mode === 'teach' ? 'claude' : mode === 'small' && L.webllmReady() ? 'llm' : 'code'; const v = message(q, helper);
+  function ask(q) { q = q.trim(); if (!q) return; if (/^(yes|more|tell me more|i want to know more)\b/i.test(q) && moreQueue.length) { const v = message(q, 'code'); const line = moreQueue.shift(); v.step(`I say the next line I hold: "${line}"`, 'bigger'); v.done({ answer: [line, moreQueue.length ? says('i know more', { PHRASE: moreTopic?.topic ?? 'this' }) : askNext()].filter(Boolean).join(' '), known: true, tokens: 0, ms: 0, helper: 'code' }); return busy; } const helper = mode === 'teach' ? 'claude' : mode === 'small' && L.webllmReady() ? 'llm' : 'code'; const v = message(q, helper);
     busy = busy.then(() => runLoop(q, v)).then((r) => { v.done(r); if (r.known) open.delete(q); else open.add(q); renderOpen(); save(); }, (e) => v.done({ answer: `Something went wrong: ${e.message}`, tokens: 0, ms: 0 })); return busy; }
   /* the program pane: each lesson line is checked live against the facts Bigger can check and the actions the page can run */
   /* each line: does it read, which API action it runs, and is that action connected right now */
