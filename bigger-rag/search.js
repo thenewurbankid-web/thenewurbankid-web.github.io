@@ -26,7 +26,7 @@ When the helper finds a page, the helper tells me short lines from it.
 When I learned nothing new, I say why I do not know and ask for the line I need.
 When the helper told me, the helper asks me again.
 When the helper taught me, the helper asks me again.
-When I do not know a word, I say "I do not know what PHRASE is. Can you help me know what PHRASE is?"
+When I do not know a word, I say "I do not know what PHRASE is. Tell me: Is PHRASE a kind of thing? Is it something a thing does? Is it something of a thing?"
 When I have no note, I say "I do not know this."
 When I need a line, I say "Tell me: LINE"
 When I wait for Claude, I say "I will ask Claude to help me."`;
@@ -93,7 +93,7 @@ When I wait for Claude, I say "I will ask Claude to help me."`;
     const when = m[1].toLowerCase().split(/\s+and\s+/).map((c) => (/^the helper is /.test(c) ? c : actor(c))); const bad = when.find((c) => !FACTS.some((re) => re.test(c)));
     const act = actor(m[2].toLowerCase()); const a = ACTIONS.find(([re]) => re.test(act));
     if (bad) return { raw, ok: false, why: `I can't check "${bad}"` }; if (!a) return { raw, ok: false, why: `No action "${m[2]}"` };
-    if (a[1] === 'say') { const ws = new Set(bigger.words()); const unk = (/"(.+)"/.exec(m[2])[1].replace(/(^|[.?!:]\s+)([A-Z])/g, (x, p1, c) => p1 + c.toLowerCase()).match(/[A-Za-z']+/g) ?? []).filter((w) => !/^(PHRASE|LINE|WORDS)$/.test(w) && !/^[A-Z][a-z]/.test(w) && w !== 'I' && !ws.has(w.toLowerCase())); /* a capital word mid-sentence is a name */
+    if (a[1] === 'say') { const ws = new Set(bigger.words()); const unk = (/"(.+)"/.exec(m[2])[1].replace(/(^|[.?!:]\s+)([A-Z])(?=[a-z])/g, (x, p1, c) => p1 + c.toLowerCase()).match(/[A-Za-z']+/g) ?? []).filter((w) => !/^(PHRASE|LINE|WORDS)$/.test(w) && !/^[A-Z][a-z]/.test(w) && w !== 'I' && !ws.has(w.toLowerCase())); /* a capital word mid-sentence is a name */
       if (unk.length) return { raw, ok: false, why: `I can only say words I know. I do not know: ${unk.join(', ')}` }; }
     return { raw, ok: true, when, action: a[1], api: a[2] }; }); }
   /* facts: { event, know: true|false|null, tried, helper, nothingNew } */
@@ -104,7 +104,7 @@ When I wait for Claude, I say "I will ask Claude to help me."`;
     const failed = r?.failedWords ?? []; const unread = failed.filter((w) => !ok.has(w.toLowerCase()) && !ok.has(w.toLowerCase().replace(/e?s$/, '')) && !isName(w));
     /* no notes on the name yet, or a name it has never seen: the web can help. Notes exist and a word is still unread: reword it */
     const noted = tok && notes.some((n) => n.kept && new RegExp(`\\b${tok}\\b`, 'i').test(n.line));
-    return unread.length && noted && !failed.some(isName) ? { why: 'a word i can not read', words: unread, say: `I can not read: ${unread.join(', ')}. Ask me again with words I know.` } : { why: 'a missing note', words: failed, unread, say: unread.length ? `I can not read "${unread.join('", "')}" yet, and I have no note on it. Find a page and tell me lines from it, or tell me what ${unread.length > 1 ? 'they mean' : 'it means'} in words I know.` : `I have no note for this${failed.length ? ` (${failed.join(', ')})` : ''}. Find a page and tell me lines from it.` }; }
+    return unread.length && noted && !failed.some(isName) ? { why: 'a word i can not read', words: unread, say: says('i do not know a word', { PHRASE: orList(unread), WORDS: orList(unread) }) ?? `I do not know what ${orList(unread)} is.` } : { why: 'a missing note', words: failed, unread, say: unread.length ? (says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) }) ?? `I do not know what ${orList(unread)} is.`) : `I have no note for this${failed.length ? ` (${failed.join(', ')})` : ''}. Find a page and tell me lines from it.` }; }
   function shapeFor(q, tok) { const n = cap(tok ? showNames(tok) : (phraseIn(q) ?? 'NAME')); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
     if (/^\s*where\b/i.test(q)) return `${n} is in PLACE.`; if (m) return `${n} has NUMBER ${m[1]}.`; if (/^\s*can\b/i.test(q)) { const v = /^\s*can \S+(?: \S+)? (\w+)/i.exec(q)?.[1] ?? 'VERB'; return `${n} can ${v}." or "${n} can not ${v}.`; } if (h) return `${n} has NUMBER ${h[2]}s.`; return `${n} is a KIND.`; }
   /* how Bigger words its "why": the lesson's say lines, WORDS and LINE filled in */
@@ -112,7 +112,7 @@ When I wait for Claude, I say "I will ask Claude to help me."`;
     let t = /"(.+)"/.exec(l.raw)[1]; for (const [k, v] of Object.entries(fill)) t = t.split(k).join(v); return t; }
   const orList = (ws) => ws.length > 1 ? `${ws.slice(0, -1).join(', ')} or ${ws.at(-1)}` : ws[0];
   function askBack(last, q, tok) { const w0 = whyOf(last, q, tok); const unread = w0.why === 'a word i can not read' ? w0.words : w0.unread ?? [];
-    const parts = [unread.length ? says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) }) : says('i have no note'), says('i need a line', { LINE: unread.length && w0.why === 'a word i can not read' ? `A ${unread[0]} is a KIND.` : shapeFor(q, tok) })].filter(Boolean);
+    const parts = unread.length ? [says('i do not know a word', { PHRASE: (phraseIn(q) ?? orList(unread)).toLowerCase(), WORDS: orList(unread) })] : [says('i have no note'), says('i need a line', { LINE: unread.length && w0.why === 'a word i can not read' ? `A ${unread[0]} is a KIND.` : shapeFor(q, tok) })].filter(Boolean);
     if (parts.length) return parts.join(' '); const w = whyOf(last, q, tok); if (w.why === 'a word i can not read') return `Why: I can not read "${w.words.join('", "')}". What does it mean, in words I know? For example: "A ${w.words[0]} is a KIND."`;
     if (w.unread?.length) return `Why: I can not read "${w.unread.join('", "')}" yet, and I have no note on it. Tell me the line I need, like "${shapeFor(q, tok)}", with its source, or what "${w.unread.at(-1)}" means in words I know.`;
     return `Why: I have no note for this${w.words.length ? ` (${w.words.join(', ')})` : ''}. Tell me the line I need, like "${shapeFor(q, tok)}", with its source.`; }
