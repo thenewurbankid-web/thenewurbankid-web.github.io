@@ -98,7 +98,7 @@ When the helper taught me, the helper asks me again.`;
     /* no notes on the name yet, or a name it has never seen: the web can help. Notes exist and a word is still unread: reword it */
     const noted = tok && notes.some((n) => n.kept && new RegExp(`\\b${tok}\\b`, 'i').test(n.line));
     return unread.length && noted && !failed.some(isName) ? { why: 'a word i can not read', words: unread, say: `I can not read: ${unread.join(', ')}. Ask me again with words I know.` } : { why: 'a missing note', words: r?.failedWords ?? [], say: `I have no note for this${r?.failedWords?.length ? ` (${r.failedWords.join(', ')})` : ''}. Find a page and tell me lines from it.` }; }
-  function shapeFor(q, tok) { const n = tok ? showNames(tok) : (phraseIn(q) ?? 'NAME'); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
+  function shapeFor(q, tok) { const n = cap(tok ? showNames(tok) : (phraseIn(q) ?? 'NAME')); const m = /how many (\w+)/i.exec(q); const h = /\bhave (an? )?(\w+)/i.exec(q);
     if (/^\s*where\b/i.test(q)) return `${n} is in PLACE.`; if (m) return `${n} has NUMBER ${m[1]}.`; if (/^\s*can\b/i.test(q)) { const v = /^\s*can \S+(?: \S+)? (\w+)/i.exec(q)?.[1] ?? 'VERB'; return `${n} can ${v}." or "${n} can not ${v}.`; } if (h) return `${n} has NUMBER ${h[2]}s.`; return `${n} is a KIND.`; }
   function askBack(last, q, tok) { const w = whyOf(last, q, tok); if (w.why === 'a word i can not read') return `Why: I can not read "${w.words.join('", "')}". What does it mean, in words I know? For example: "A ${w.words[0]} is a KIND."`;
     return `Why: I have no note for this${w.words.length ? ` (${w.words.join(', ')})` : ''}. Tell me the line I need, like "${shapeFor(q, tok)}", with its source.`; }
