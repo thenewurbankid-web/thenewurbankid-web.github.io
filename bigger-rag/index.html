@@ -42,6 +42,10 @@ textarea#lesson { width: 100%; min-height: 190px; font: 13px/1.6 ui-monospace, M
 pre.code { font: 13px/1.55 ui-monospace, Menlo, monospace; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: auto; }
 .how li.route { color: var(--dim); font-style: italic; }
 #gains div { margin: 2px 0; }
+.tellf { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; flex-wrap: wrap; } #tl { flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+textarea.small { width: 100%; min-height: 54px; font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-top: 6px; } #subjcheck { font-size: 12px; } #subjcheck .ok .ns { color: var(--good); } #subjcheck .bad { color: var(--bad); } .why1 { color: var(--bigger); }
+.q .who, .a .who { display: block; font-size: 11px; opacity: .75; margin-bottom: 2px; } .q.claude { background: #6b4fbb; }
+.evt { align-self: center; font-size: 13px; color: var(--bigger); border: 1px dashed var(--line); border-radius: 999px; padding: 3px 12px; }
 footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0; }
 </style>
 </head>
@@ -62,29 +66,35 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
   </section>
 
   <section id="ways">
-    <h2>Two ways to use it</h2><p class="lead">The live proof below is a research agent for anything. Every message goes to Bigger first, and Bigger routes it with its lesson. The same lesson holds both ways.</p>
-    <div class="two" style="margin-top:0">
-      <div class="card"><b>1. You talk to Bigger. A small model reads.</b>The model only searches the web and tells Bigger short lines. It never answers you, so it can't make an answer up. A follow-up is answered from the notes with no model tokens at all.<div class="dim" style="margin-top:6px">Lesson line: "When I do not know and the helper is a small model, the small model searches the web."</div></div>
-      <div class="card"><b>2. You talk to Claude. Claude answers from Bigger.</b>Claude asks Bigger first, researches only when Bigger doesn't know, and answers only with what Bigger returns. Each answer is checked against the notes, and a repeat question needs no page read again.<div class="dim" style="margin-top:6px">Lesson line: "When I know and the helper is Claude, Claude tells the user what I said."</div></div>
+    <h2>How it works here</h2><p class="lead">The live proof below is a research agent for anything. You talk to two: Claude in Chrome in its panel, and Bigger in this page's chat. Every message goes to Bigger first, and Bigger routes it with its lesson.</p>
+    <div class="three">
+      <div class="card" hidden><b>1. Small model, through Bigger</b>You talk to Bigger. A small model in your browser only reads the web and tells Bigger short lines. It never answers you. With no model loaded, code reads Wikipedia and Wikidata instead.</div>
+      <div class="card" hidden><b>2. Claude, with Bigger as its notes</b>You talk to Claude in Chrome. Claude asks Bigger first, researches when Bigger doesn't know, and answers only with what Bigger returns.</div>
+      <div class="card"><b>You ask Bigger</b>In the chat below. It answers only from what it holds, and says "I don't know yet" when it has nothing. That question goes on the open list.</div><div class="card"><b>Claude researches and teaches</b>In Claude in Chrome, ask Claude to research. It takes the open questions, reads the web, tells Bigger short lines, and teaches it words it can't read. You see each line arrive in the chat.</div><div class="card"><b>Bigger answers you</b>Bigger answers in the chat from what it was taught, with its "because" line and source. Claude never answers for it.</div>
     </div>
   </section>
 
   <section id="try">
     <h2>Research</h2><p class="lead">Ask your own questions. Notes build up as you go, and every answer comes from them. Bigger reads simple facts for now: what a thing is, how many it has, where it is, what it can or can not do. It does not keep years or dates yet. Anything else stays an open question, and that is on purpose.</p>
-    <div class="tabs" role="tablist"><button class="on" type="button" data-tab="t-web">1. You talk to Bigger (small model)</button><button type="button" data-tab="t-chrome">2. You talk to Claude (Claude in Chrome)</button></div>
-    <div class="tabp setup" id="t-web">
-      Works right away: with no model, code reads Wikipedia and Wikidata for Bigger. Load a small model to be the helper that reads pages (one download, it stays in your browser, needs WebGPU: Chrome or Edge).
+    <div class="tabs" role="tablist"><button type="button" data-mode="small" hidden>1. Small model</button><button type="button" data-mode="notes" hidden>2. Claude, Bigger as notes</button><button class="on" type="button" data-mode="teach">Claude teaches Bigger</button></div>
+    <div class="tabp setup" data-mode="small">
+      You talk to Bigger. Load a small model to read the web for it (one download, it stays in your browser, needs WebGPU: Chrome or Edge). Until then, code reads Wikipedia and Wikidata, with no model.
       <div class="row"><select id="wlmodel" aria-label="Model"><option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B (about 1 GB)</option><option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B (about 0.4 GB, for phones)</option></select><button class="btn" id="wlload" type="button">Load the model</button></div>
       <div id="wlstatus" aria-live="polite"></div>
     </div>
-    <div class="tabp setup" id="t-chrome" hidden>
-      Claude talks to you. Every question goes to Bigger first, and each reply tells Claude the lesson line that ran and what to do next. Claude answers only with what Bigger returns, and the page checks each answer against the notes.
-      <ol><li>Open this page in Chrome with the Claude in Chrome extension.</li><li>Tell Claude: <i>"Use this page's guide tool, then research: how many members does Wu-Tang Clan have?"</i></li><li>Watch the notes fill up below, then ask a follow-up and see it answered from the notes.</li></ol>
-      <span class="chip" id="chromechip" hidden></span>
+    <div class="tabp setup" data-mode="notes" hidden>
+      You talk to Claude in Chrome. Every question goes to Bigger first, and each reply tells Claude the lesson line that ran and what to do next. Claude answers only with what Bigger returns, and the page checks each answer against the notes.
+      <ol><li>Open this page in Chrome with the Claude in Chrome extension.</li><li>Tell Claude: <i>"Use this page's guide tool, then research: how many members does Wu-Tang Clan have?"</i></li><li>Watch the notes fill up below. Ask a follow-up and see it answered from the notes.</li></ol>
     </div>
+    <div class="tabp setup" data-mode="teach" hidden>
+      No model download: Claude in Chrome is the researcher. You ask Bigger here. What it can't answer yet goes on the open list. Claude in Chrome researches those, tells Bigger lines, and teaches it words in the research subject. Then Bigger answers you here itself.
+      <ol><li>Ask your questions below.</li><li>Tell Claude in Chrome: <i>"Use this page's guide tool, then work through the open questions."</i></li><li>Watch the notes and the subject fill up, and see Bigger answer in the chat.</li></ol>
+    </div>
+    <span class="chip" id="chromechip" hidden></span>
     <input id="topic" type="text" placeholder="Name this research (optional), e.g. Hip hop groups" aria-label="Research topic">
     <form id="ask"><input id="q" type="text" autocomplete="off" placeholder="Ask about a band, an animal, a place…" aria-label="Your question"><button class="btn primary" type="submit">Ask</button></form>
     <div class="tries"><button type="button" data-q="What is Wu-Tang Clan?">What is Wu-Tang Clan?</button><button type="button" data-q="How many members does it have?">How many members does it have?</button><button type="button" data-q="Where is it from?">Where is it from?</button><button type="button" data-q="Does it have a drummer?">Does it have a drummer?</button><button type="button" data-q="Can a kiwi fly?">Can a kiwi fly?</button></div>
+    <form id="tellf" class="tellf"><input id="tl" type="text" autocomplete="off" placeholder="Or tell Bigger a line, e.g. Kiwi can not fly." aria-label="Tell Bigger a line"><button class="btn" type="submit">Tell</button><span class="dim" id="tellmsg"></span></form>
     <div id="chat" aria-live="polite"><div class="empty">Ask anything about a band, an animal, a place…</div></div>
     <div class="gains" id="gains"></div>
     <div class="three why">
@@ -96,7 +106,8 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
       <div class="box"><h3>Bigger's notes <span class="dim" id="notecount"></span></h3><div id="notes"></div><div class="row"><button class="btn" id="export" type="button">Export notes (.md)</button><button class="btn" id="reset" type="button">Start over</button></div>
         <h3 style="margin-top:16px">Open questions</h3><div id="open"></div><p class="dim">Your notes and open questions are saved in this browser, so you can come back later.</p></div>
       <div class="box"><h3>The program, in plain English</h3><p class="dim">Bigger's lesson is the router. "I" is Bigger, "the helper" is the small model or Claude. The first line whose facts hold runs. Edit a line and ask again: the routing changes, with no code.</p>
-        <p class="dim" style="margin:8px 0 2px">Subject: who is here (the page fills this in)</p><pre id="subject" class="subj"></pre>
+        <p class="dim" style="margin:8px 0 2px">Who is here (the page fills this in)</p><pre id="subject" class="subj"></pre>
+        <p class="dim" style="margin:8px 0 2px">Research subject: lines that help Bigger read the topic, from you or Claude</p><div id="subjcheck"></div><textarea id="subjtext" class="small" spellcheck="false" placeholder="A drummer is a member who plays drums." aria-label="Add subject lines"></textarea><div class="row"><button class="btn sm" id="subjteach" type="button">Teach these lines</button></div>
         <p class="dim" style="margin:8px 0 2px">Lesson: the routing</p><textarea id="lesson" spellcheck="false" aria-label="Bigger's lesson"></textarea>
         <p class="dim" style="margin:8px 0 2px">Each line, checked live: the action it runs in Bigger's API</p><div id="prog"></div><div class="row"><button class="btn sm" id="lessonreset" type="button">Put the lesson back</button></div></div>
     </div>
