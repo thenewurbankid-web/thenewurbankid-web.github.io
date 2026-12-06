@@ -56,6 +56,10 @@ When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
       return `"${w}" is not on the page`; }
     if (/\bnot\b/i.test(line) && !/\b(not|cannot|unable|never|no)\b|n't/.test(txt)) return 'the page says no "not"';
     return null; }
+  /* a name Bigger already holds as someone else: "Tom is a cat." reads back, but "Is Tom a cat?" still says no. Ask which one, keep nothing. */
+  function anotherName(t, line) { const m = /^([A-Z][a-z]+) is an? ([a-z]+)\.$/.exec(line); if (!m) return null; const r = R.biggerRetrieve(t, `Is ${m[1]} ${/^[aeiou]/.test(m[2]) ? 'an' : 'a'} ${m[2]}?`);
+    if (r.by === 'bigger' && /^yes/i.test(String(r.answer))) return null; const was = R.biggerRetrieve(t, `What is ${m[1]}?`);
+    return `I already know a ${m[1]}${was.by === 'bigger' && was.answer && !/^i don'?t know/i.test(was.answer) ? `: ${m[1]} is ${was.answer}` : ''}. Is this another ${m[1]}? Give this one another name.`; }
   const bigger = {
     ask(question) { const q = joinNames(question).replace(/([^?])$/, '$1?'); const r = R.biggerRetrieve(kb, q); const ok = r.by === 'bigger' && !(r.missing ?? []).length && r.answer && !/^i don'?t know/i.test(String(r.answer));
       /* not known: answer by trying, from the taught asking-words lines ('"Who can X?" asks for each one Y where "Can Y X?" says yes.') */
@@ -68,11 +72,13 @@ When I know no more, I say "I want to know more. QUESTION Tell me: LINE"`;
       const off = source.page ? onPage(line, source.page, source.token) : null; if (off) { const n = { line, kept: false, why: off, source }; notes.push(n); render(); save(); return { kept: false, why: off, line }; }
       const t = R.teach('', [...taught(), line]); const r = t.report.filter((x) => x.line === line).at(-1);
       if (r?.already) return { kept: true, already: true, line, why: null, saysBack: [], said: 'I already know this.' }; const kept = !!r?.kept && !(r.replaced ?? []).length; const why = kept ? null : (r?.replaced?.length ? `it clashes with my note ${r.replaced.map((c) => `"${c.was}"`).join(', ')}` : r?.asks?.join(' ') || (r?.newWords?.length ? `words I can not read yet: ${r.newWords.join(', ')}` : 'what I read back did not match'));
+      const other = kept ? anotherName(t, line) : null; if (other) { notes.push({ line, kept: false, why: other, source }); render(); save(); return { kept: false, why: other, line }; }
       notes.push({ line, kept, why, saysBack: r?.saysBack ?? [], source }); if (kept) kb = t; render(); save(); renderTiles(); return { kept, why, line, saysBack: r?.saysBack ?? [] }; },
     takeBack(line0) { const line = joinNames(String(line0).trim()).replace(/([^.!])$/, '$1.'); const had = subject.some((x) => x.line === line); subject = subject.filter((x) => x.line !== line); learnAll(); renderSubject(); save(); renderTiles(); if ($('wgraphd')?.open) renderGraph(); return { taken_back: had, line }; },
     teachSubject(line0, by = 'you') { const line = joinNames(String(line0).trim()).replace(/([^.!])$/, '$1.'); if (subject.some((x) => x.kept && x.line === line)) return { kept: true, already: true, line };
       const t = R.teach('', [...taught(), line]); const r = t.report.filter((x) => x.line === line).at(-1); if (r?.already) return { kept: true, already: true, line, why: null, saysBack: [], said: 'I already know this.' }; const kept = !!r?.kept && !(r.replaced ?? []).length;
       const why = kept ? null : (r?.replaced?.length ? `it clashes with ${r.replaced.map((c) => `"${c.was}"`).join(', ')}` : r?.asks?.join(' ') || (r?.newWords?.length ? `words I can not read yet: ${r.newWords.join(', ')}` : 'what I read back did not match'));
+      const other = kept ? anotherName(t, line) : null; if (other) { subject = subject.filter((x) => x.line !== line); subject.push({ line, kept: false, why: other, by }); renderSubject(); save(); return { kept: false, why: other, line }; }
       subject = subject.filter((x) => x.line !== line); subject.push({ line, kept, why, by }); if (kept) kb = t; renderSubject(); save(); renderTiles(); if ($('wgraphd')?.open) renderGraph(); return { kept, why, line, saysBack: r?.saysBack ?? [] }; },
     words() { return [...B.allowedWords(kb.world, B.engineSource)].sort(); },
     notes() { return notes.map((n) => ({ line: showNames(n.line), kept: n.kept, why: n.why ?? null, source: n.source?.url ?? n.source?.title ?? null })); },
@@ -192,7 +198,7 @@ Rex can not climb.`;
         f.event = 'the helper told me'; f.nothingNew = kept === 0; if (clash) f.why = 'a clash'; }
       else if (line.action === 'answer' || line.action === 'relay') { if (!last || last.status !== 'clear') { answer = 'I don\'t know yet. I have not looked in my notes.'; break; }
         const chain = String(last.because ?? '').includes('->'); const subj = chain ? showNames(String(last.because).split('->')[0].trim()) : null;
-        const own = cap(chain && /^(a|an) /i.test(String(last.answer)) ? `${subj} is a kind of ${showNames(String(last.answer).replace(/^(a|an) /i, ''))}` : chain ? `${subj} is ${showNames(last.answer)}` : showNames(last.because ? String(last.because).split(':').at(-1).trim() : last.answer)).replace(/([^.!?])$/, '$1.');
+        const named = subj && new RegExp(`\\b${cap(subj)}\\b`).test(q); /* a name is one, not a kind: "Tom is a boy." */ const own = cap(chain && /^(a|an) /i.test(String(last.answer)) ? named ? `${cap(subj)} is ${String(last.answer)}` : `${subj} is a kind of ${showNames(String(last.answer).replace(/^(a|an) /i, ''))}` : chain ? `${subj} is ${showNames(last.answer)}` : showNames(last.because ? String(last.because).split(':').at(-1).trim() : last.answer)).replace(/([^.!?])$/, '$1.');
         const yn = /^(yes|no)\b/i.test(last.answer); const path = chain ? String(last.because).split('->').map((x) => showNames(x.trim()).replace(/^(a|an) /i, '')).filter(Boolean) : []; const tail = path.length ? (/:\s*not (\w+)/i.exec(path.at(-1))?.[1] ?? null) : null; if (tail) path[path.length - 1] = path.at(-1).split(':')[0].trim(); { const r0 = path.findIndex((x) => /^something$/i.test(x)); if (r0 > 0) path.length = r0 + 1; if (/^no\b/i.test(last.answer) && path.length > 3) path.length = 2; } /* a chain ends at its root; a no needs only the first link */
         /* a yes/no from a chain says the chain: "Music is a kind of sound, and a sound is something." */
         const chainSaid = path.length > 1 ? cap(path.slice(0, -1).map((x, i) => `${i ? (/^[aeiou]/i.test(x) ? 'an ' : 'a ') : ''}${x} is ${/^(something|thing)$/i.test(path[i + 1]) ? path[i + 1] === 'thing' ? 'a thing' : 'something' : `a kind of ${path[i + 1]}`}`).join(', and ')) + (tail ? `, not ${/^[aeiou]/i.test(tail) ? 'an' : 'a'} ${tail}` : '') + '.' : own;

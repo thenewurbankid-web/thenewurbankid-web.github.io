@@ -82,22 +82,22 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <div class="step"><div class="sn">1</div><div class="sbody"><h3>Teach it about something, and what to do with it</h3>
       <p class="dim">The subject is what Bigger knows. The lesson is what it does with it. One word per box. A word Bigger can't read gets a "define it" box, filled in with a word it knows, and the words you define become your subject's own words. Run it and check the output. In the full demo, Claude does this defining for you.</p>
       <div id="s1-form" class="sform"></div>
-      <div class="row"><input id="s1-ask" class="pin" type="text" value="Describe Tom." aria-label="Ask"><button class="btn sm primary" id="s1-go" type="button">Teach and run</button></div>
+      <div class="row"><input id="s1-ask" class="pin" type="text" value="Show Felix." aria-label="Ask"><button class="btn sm primary" id="s1-go" type="button">Teach and run</button></div>
       <div id="s1-out" class="sout"></div></div></div>
 
     <div class="step"><div class="sn">2</div><div class="sbody"><h3>Ask what it doesn't know</h3>
       <p class="dim">No guessing. It says why it doesn't know, and asks for the line it needs.</p>
-      <div class="row"><input id="s2-q" class="pin" type="text" value="How many tails does Tom have?" aria-label="Ask"><button class="btn sm primary" id="s2-go" type="button">Ask</button></div>
+      <div class="row"><input id="s2-q" class="pin" type="text" value="How many tails does Felix have?" aria-label="Ask"><button class="btn sm primary" id="s2-go" type="button">Ask</button></div>
       <div id="s2-out" class="sout"></div></div></div>
 
     <div class="step"><div class="sn">3</div><div class="sbody"><h3>Teach the missing line</h3>
       <p class="dim">Give it the line it asked for. The same question now has an answer, and it asks back less.</p>
-      <div class="row"><input id="s3-line" class="pin" type="text" value="Tom has 1 tail." aria-label="Teach a line"><button class="btn sm primary" id="s3-go" type="button">Teach, then ask again</button></div>
+      <div class="row"><input id="s3-line" class="pin" type="text" value="Felix has 1 tail." aria-label="Teach a line"><button class="btn sm primary" id="s3-go" type="button">Teach, then ask again</button></div>
       <div id="s3-out" class="sout"></div></div></div>
 
     <div class="step"><div class="sn">4</div><div class="sbody"><h3>It understands</h3>
-      <p class="dim">You never said Tom is an animal. Bigger understands it from your line and what it already knew, and shows each link: taught by you, or known before.</p>
-      <div class="row"><input id="s4-q" class="pin" type="text" value="Is Tom an animal?" aria-label="Ask"><button class="btn sm primary" id="s4-go" type="button">Ask</button></div>
+      <p class="dim">You never said <span class="s-name">Felix</span> is an animal. Bigger understands it from your line and what it already knew, and shows each link: taught by you, or known before.</p>
+      <div class="row"><input id="s4-q" class="pin" type="text" value="Is Felix an animal?" aria-label="Ask"><button class="btn sm primary" id="s4-go" type="button">Ask</button></div>
       <div id="s4-out" class="sout"></div><div class="dim" id="s-tally"></div></div></div>
 
     <div class="step"><div class="sn">5</div><div class="sbody"><h3>It routes: the lesson is the program</h3>
