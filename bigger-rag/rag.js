@@ -105,8 +105,14 @@
   /* the school lines read once per engine (bigger.js), kept frozen: every teach starts from a copy */
   /* TWO BIGGERS (owner Dec 6 03:30): the chat Bigger has the inner knowledge (the base plus the names it already knew, "Tom is a boy.");
      each example's Bigger starts from the base only, so what you teach there ("Tom is a cat.") is the first Tom and never leaks into the chat */
-  const baseCaches = new Map(); const lessonsFor = (b, inner) => (inner ? [...b.baseLessons, ...(b.namesLessons ?? [])] : b.baseLessons);
-  function baseWorld(b, inner = false) { let c = baseCaches.get(inner); if (c?.b !== b) { const world = b.buildWorld(b.engine, b.brain, lessonsFor(b, inner), []); c = { b, W: world.W, world, told: b.knows(copyWorld(world.W)).told }; baseCaches.set(inner, c); }
+  /* the chat Bigger (engine thread, Dec 6 05:20): base subjects, then the teaching lesson, then the teacher's corrections told in teaching mode
+     (each replaces a fact the base assumed), then the names it knew; session lines after that */
+  const baseCaches = new Map(); const teachingLessons = (b) => (b.teaching?.lessonLines ?? []).map((line) => ({ line, source: { layer: 2, name: 'teaching' } }));
+  const lessonsFor = (b, inner) => (inner ? [...b.baseLessons, ...teachingLessons(b), ...(b.namesLessons ?? [])] : b.baseLessons);
+  function innerWorld(b) { const world = b.buildWorld(b.engine, b.brain, [...b.baseLessons, ...teachingLessons(b)], []); const W = world.W; const corrected = [];
+    for (const line of b.teaching?.corrections ?? []) { W.source = 'teacher corrections'; const r = b.teaching.tell(W, line); W.source = null; corrected.push({ line, kept: r.kept, replaced: r.replaced }); }
+    for (const l of b.namesLessons ?? []) { W.source = l.source.name; b.engine.execute(l.line, b.brain, W); W.source = null; } b.engine.execute('', b.brain, W); world.corrected = corrected; return world; }
+  function baseWorld(b, inner = false) { let c = baseCaches.get(inner); if (c?.b !== b) { const world = inner ? innerWorld(b) : b.buildWorld(b.engine, b.brain, lessonsFor(b, inner), []); c = { b, W: world.W, world, told: b.knows(copyWorld(world.W)).told }; baseCaches.set(inner, c); }
     return { W: c.W, told: c.told, ...c.world }; }
   function teach(paraText, chat = [], opts = {}) { const inner = !!opts.inner;
     const b = B(); const pack = []; const report = []; const lines = [...chunksOf(paraText).flatMap((c) => factsOf(c.text).map((line) => ({ line, from: 'paragraphs', para: c.id }))), ...chat.map((line) => ({ line, from: 'chat' }))];
@@ -140,7 +146,7 @@
       report.push(r);
     }
     const world = b.buildWorld(b.engine, b.brain, lessonsFor(b, inner), pack);
-    if (shadowed) world.W = Wrun; /* a replay would lose the session's shadowed name: keep the world as read */
+    if (shadowed || inner) world.W = Wrun; /* a replay would lose the session's shadowed name and the teacher's corrections: keep the world as read */
     return { inner, world, pack, report, told: b.knows(world.W).told, school: new Set(base.told), readAfter: (extra) => b.knows(extra.reduce(readOn, Wrun)).told };
   }
   /* a change is a CLASH when reading a line makes Bigger drop a fact it held (the cows move from the barn to the field), say the
