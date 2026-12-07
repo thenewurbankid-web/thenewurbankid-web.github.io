@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen3-4B evidence for Bigger</title>
+<style>
+  :root { --ink: #1d1d1b; --mute: #6b6b66; --line: #e2e0da; --bg: #faf9f6; --yes: #2f6f4f; --no: #9a3b2e; --ask: #a07a1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .banner { border: 1px solid var(--ask); background: #fff8e6; padding: 10px 14px; border-radius: 8px; margin: 14px 0 22px; }
+  label { display: block; font-weight: 600; margin: 14px 0 4px; }
+  input, textarea, select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  textarea { min-height: 64px; }
+  button { margin-top: 14px; font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  #status { color: var(--mute); margin-top: 10px; min-height: 1.5em; }
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--mute); font-weight: 600; font-size: 13px; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; width: 160px; }
+  .bar > i { display: block; height: 100%; background: var(--ink); }
+  .yes { color: var(--yes); } .no { color: var(--no); } .ask { color: var(--ask); }
+  .num { font-variant-numeric: tabular-nums; }
+  small { color: var(--mute); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Qwen3-4B internals: evidence for Bigger</h1>
+  <small>Qwen3-4B q4f16 runs in this tab (WebGPU, or WebAssembly if WebGPU is missing). First load downloads about 2.8 GB from Hugging Face.</small>
+  <div class="banner"><b>Evidence for Bigger to check, not an answer.</b> Scores below come from the model's insides. Bigger checks them against what it was taught, and the user confirms. A score under 0.8 either way means "ask".</div>
+
+  <label for="word">Word</label>
+  <input id="word" value="dog">
+  <label for="gloss">Its sentence (the model never sees a bare word)</label>
+  <textarea id="gloss">A dog is a domestic mammal, related to wolves and foxes, that is often kept as a pet or used to guard places.</textarea>
+  <label for="split">Cloze split for the logprob check</label>
+  <select id="split"></select>
+  <button id="go" disabled>Loading model…</button>
+  <div id="status"></div>
+  <table id="out" hidden>
+    <thead><tr><th>Fact</th><th>Probe score (layer <span id="layer"></span>)</th><th></th><th>Reads as</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p id="cloze"></p>
+</main>
+<script type="module">
+import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
+import { AutoTokenizer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+
+const HF = 'https://huggingface.co/onnx-community/Qwen3-4B-ONNX/resolve/main/onnx/';
+const GRAPH = './model/qwen3-4b-q4f16-probe.onnx.gz';  // our graph (q4f16 + probe_scores), gzipped; the 2.8 GB weights load from Hugging Face
+const PROPS = ['living', 'touch', 'do', 'describing', 'person', 'place'];
+const SAY = { living: 'a living thing', touch: 'a thing you can touch', do: 'a thing you can do', describing: 'a word that tells how a thing is', person: 'a person', place: 'a place' };
+// Level 1 cloze: same 4 worked examples per split as run/level1_cloze.py
+const SPLIT = { living: 'living thing', touch: 'thing you can touch', do: 'thing you can do', describing: 'word that tells how a thing is', person: 'person', place: 'place' };
+const G = { rock: 'A rock is a hard piece of stone.', kitten: 'A kitten is a young cat.', quickly: 'If you do something quickly, you do it fast.', rose: 'A rose is a flower with a sweet smell that grows on a bush.', spoon: 'A spoon is a tool with a small bowl at the end of a handle, used for eating.', idea: 'An idea is a thought or a plan in your mind.', stone: 'A stone is a small hard piece of rock.', climb: 'To climb means to go up something using your hands and feet.', throw: 'To throw something means to make it fly through the air from your hand.', soft: 'Something soft is easy to press and not hard.', quiet: 'Something quiet makes little or no sound.', nurse: 'A nurse is a person who takes care of sick people.', uncle: 'Your uncle is the brother of your mother or father.', kitchen: 'A kitchen is a room where people cook food.', city: 'A city is a big town where many people live.', sleep: 'To sleep means to rest with your eyes closed.' };
+const SHOTS = { living: [['rock', 0], ['kitten', 1], ['quickly', 0], ['rose', 1]], touch: [['idea', 0], ['spoon', 1], ['sleep', 0], ['stone', 1]], do: [['spoon', 0], ['climb', 1], ['quiet', 0], ['throw', 1]], describing: [['climb', 0], ['soft', 1], ['spoon', 0], ['quiet', 1]], person: [['kitten', 0], ['nurse', 1], ['spoon', 0], ['uncle', 1]], place: [['spoon', 0], ['kitchen', 1], ['climb', 0], ['city', 1]] };
+const block = (w, g) => `Word: ${w}\nMeaning: ${g}\nSo: ${w} is`;
+const clozePrompt = (p, w, g) => 'Fill the gap with "a" or "not a".\n\n' + SHOTS[p].map(([x, y]) => block(x, G[x]) + (y ? ' a ' : ' not a ') + SPLIT[p] + '.\n\n').join('') + block(w, g);
+
+const $ = (id) => document.getElementById(id);
+for (const p of PROPS) $('split').add(new Option(SAY[p], p));
+const status = (s) => { $('status').textContent = s; };
+let session, tok, meta;
+
+async function load() {
+  const webgpu = !!navigator.gpu;
+  status(`Loading tokenizer and graph (${webgpu ? 'WebGPU' : 'WebAssembly'})…`);
+  tok = await AutoTokenizer.from_pretrained('onnx-community/Qwen3-4B-ONNX');
+  const base = HF;
+  status(`Loading graph, then 2.8 GB of weights from Hugging Face (${webgpu ? 'WebGPU' : 'WebAssembly'})…`);
+  const gz = await fetch(GRAPH); if (!gz.ok) throw new Error('graph ' + gz.status);
+  const graph = new Uint8Array(await new Response(gz.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  session = await ort.InferenceSession.create(graph, {
+    executionProviders: webgpu ? ['webgpu', 'wasm'] : ['wasm'],
+    externalData: [{ path: 'model_q4f16.onnx_data', data: base + 'model_q4f16.onnx_data' }, { path: 'model_q4f16.onnx_data_1', data: base + 'model_q4f16.onnx_data_1' }],
+  });
+  meta = await fetch('./model/probe.json').then((r) => r.json()).catch(() => ({}));
+  $('layer').textContent = meta.layer ?? '?';
+  $('go').disabled = false; $('go').textContent = 'Read the word'; status('Ready.');
+}
+
+async function forward(text, outputs) {
+  const ids = Array.from(tok.encode(text, { add_special_tokens: false }));
+  const n = ids.length, big = (a) => BigInt64Array.from(a.map(BigInt));
+  const feeds = {
+    input_ids: new ort.Tensor('int64', big(ids), [1, n]),
+    attention_mask: new ort.Tensor('int64', big(ids.map(() => 1)), [1, n]),
+    position_ids: new ort.Tensor('int64', big(ids.map((_, i) => i)), [1, n]),
+  };
+  for (let i = 0; i < 36; i++) for (const kv of ['key', 'value']) feeds[`past_key_values.${i}.${kv}`] = new ort.Tensor('float16', new Uint16Array(0), [1, 8, 0, 128]);
+  return { out: await session.run(feeds, outputs), n };
+}
+
+const f16 = (h) => { const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 0x1f, m = h & 0x3ff; return e === 0 ? s * 2 ** -14 * (m / 1024) : e === 31 ? (m ? NaN : s * Infinity) : s * 2 ** (e - 15) * (1 + m / 1024); };
+const verdict = (p) => (p >= 0.8 ? ['yes', 'yes'] : p <= 0.2 ? ['no', 'no'] : ['ask', 'ask']);
+
+async function run() {
+  const w = $('word').value.trim(), g = $('gloss').value.trim(), p = $('split').value;
+  if (!w || !g) { status('Give a word and its sentence.'); return; }
+  $('go').disabled = true; const t0 = performance.now();
+  try {
+    status('Probe pass…');
+    const { out } = await forward(`${w}: ${g}`.slice(0, 300), ['probe_scores']);
+    const s = out.probe_scores.data;
+    $('out').querySelector('tbody').innerHTML = PROPS.map((q, i) => { const [c, t] = verdict(s[i]); return `<tr><td>${SAY[q]}</td><td><div class="bar"><i style="width:${(s[i] * 100).toFixed(0)}%"></i></div></td><td class="num">${s[i].toFixed(3)}</td><td class="${c}">${t}</td></tr>`; }).join('');
+    $('out').hidden = false;
+    status('Cloze pass…');
+    const { out: o2, n } = await forward(clozePrompt(p, w, g), ['logits']);
+    const V = o2.logits.dims[2], L = o2.logits.data, off = (n - 1) * V;
+    const A = tok.encode(' a', { add_special_tokens: false })[0], NOT = tok.encode(' not', { add_special_tokens: false })[0];
+    const val = (i) => (L instanceof Uint16Array ? f16(L[off + i]) : L[off + i]);
+    const pa = 1 / (1 + Math.exp(val(NOT) - val(A)));
+    const [c, t] = verdict(pa);
+    $('cloze').innerHTML = `Cloze "${w} is _ ${SPLIT[p]}": P(a) = <b class="num">${pa.toFixed(3)}</b>, P(not a) = <span class="num">${(1 - pa).toFixed(3)}</span> → <b class="${c}">${t}</b>. <small>Evidence for Bigger to check, not an answer.</small>`;
+    status(`Done in ${((performance.now() - t0) / 1000).toFixed(1)} s.`);
+  } catch (e) { status('Error: ' + e.message); console.error(e); }
+  $('go').disabled = false;
+}
+
+$('go').addEventListener('click', run);
+load().catch((e) => { status('Could not load: ' + e.message); console.error(e); });
+</script>
+</body>
+</html>

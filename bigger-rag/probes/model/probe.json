@@ -1,0 +1,19 @@
+{
+ "layer": 28,
+ "pool": "mean",
+ "props": [
+  "living",
+  "touch",
+  "do",
+  "describing",
+  "person",
+  "place"
+ ],
+ "graph": "qwen3-4b-q4f16-probe.onnx",
+ "external_data": [
+  "model_q4f16.onnx_data",
+  "model_q4f16.onnx_data_1"
+ ],
+ "source": "https://huggingface.co/onnx-community/Qwen3-4B-ONNX",
+ "note": "evidence for Bigger to check, not an answer"
+}
