@@ -51,7 +51,7 @@
   /* ---------- one round: the model fills, Bigger reads, you decide ---------- */
   let busy = false;
   async function round(task) { task.round++; const ctx = [...taught.slice(-12), ...task.context]; const how = [];
-    const wait = big(task.round === 1 ? task.opening : `Let me try again with your reason.`); wait.classList.add('pending');
+    const wait = big(task.round === 1 ? task.opening : (task.rejected.at(-1)?.why && !/did not fill|can not read|I can't/.test(task.rejected.at(-1).why) ? 'Let me try again with your reason.' : 'Let me ask the model again.')); wait.classList.add('pending');
     let out; try { out = await K.complete({ blank: task.blank, context: task.note ? [...ctx, task.note] : ctx, avoid: task.rejected, allowed: allowedWords(task), free: $('free').checked }); } catch (e) { wait.querySelector('.tx').textContent = `The model is not ready: ${e.message}. Load a model above.`; return endTask(task); }
     wait.classList.remove('pending'); mod(`${out.line}${out.kept ? '' : '  (it changed my words)'}`); how.push(`Blank: ${task.blank}`, `Model (${out.constrained ? 'only your and Bigger\'s words' : 'free'}): ${out.line}`); if (out.outside?.length) how.push(`Words outside: ${out.outside.join(', ')}`);
     const props = [];
