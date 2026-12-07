@@ -11,6 +11,11 @@ const label = arg('label', 'sitting'); const name = arg('name', 'model'); const 
 const load = async (u) => (/^https?:/.test(u) ? (await fetch(u)).text() : fs.readFileSync(u, 'utf8'));
 new Function(await load(arg('bigger', `${PAGES}/bigger.js`)))(); const B = globalThis.Bigger;
 const K = JSON.parse(await load(arg('kit', `${PAGES}/sittings/k-passages.json`)));
+// stories + published questions come from the dataset (the kit holds references only), checked against the locked hashes
+{ const rows = []; for (const sp of ['train', 'validation', 'test']) for (const l of (await (await fetch(K.dataset.replace('{split}', sp))).text()).split('\n')) if (l.trim()) rows.push({ split: sp, ...JSON.parse(l) });
+  const { createHash } = await import('node:crypto'); const row = (sp, i) => rows.find((x) => x.split === sp && x.IDX === String(i));
+  for (const s of K.stories) { s.text = row(s.ref[0], s.ref[1]).Story.replace(/\\newline/g, ' '); if (createHash('sha256').update(s.text).digest('hex').slice(0, 16) !== s.sha) throw new Error(`story ${s.name} changed in the dataset`); }
+  K.items = K.items.map((it) => { if (it.ours) return it; const r = row(it.ref[0], it.ref[1]); return { ...it, q: r.Question, options: r.Options.split('\n').map((o) => o.split(': ').slice(1).join(': ')), answer: 'ABCD'.indexOf(r['Actual Answer']) }; }); }
 const cache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : {};
 const complete = async (body) => { const k = JSON.stringify(body); if (cache[k]) return cache[k];
   const call = async () => (await fetch(MODEL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: name, temperature: 0, ...body }) })).json();
