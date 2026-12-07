@@ -1,0 +1,1004 @@
+{
+ "name": "k-passages",
+ "version": 2,
+ "what": "Unseen kindergarten passages, never taught, sat on three arms (Bigger alone, 4B alone, Bigger+4B). Published questions are multiple choice (MCTest, Richardson et al. 2013, via huggingface.co/datasets/BENBENBENb/McTest640COT); ours are free answers on the same stories.",
+ "source": "MCTest (Richardson et al. 2013) via huggingface.co/datasets/BENBENBENb/McTest640COT; questions marked ours were written on the same stories and locked before any sitting",
+ "grading": "MC: an answer naming exactly one option (normalised: lowercase, no punctuation, no a/an/the) picks it; I don't know or a question back = dk; anything else = wrong. Ours: right if the normalised answer equals one of ok, or for yes/no its first word matches; dk as above; else wrong. A Bigger squiggle (it could not read the question) is no answer (dk).",
+ "prompts": {
+  "answer4B": "Read the story and answer the question in a few words.\n\nStory: {story}\n\nQuestion: {q}\nAnswer:",
+  "choice4B": "Read the story and pick the answer.\n\nStory: {story}\n\nQuestion: {q}\n{options}\nAnswer (A, B, C or D):",
+  "teach4B": "Answer the question about a word in the story with one short sentence in the same form as the examples.\nQ: What kind of word is \"Tom\"? A: The word \"Tom\" is a name.\nQ: What kind of word is \"happy\"? A: The word \"happy\" is an adjective.\nQ: What kind of word is \"jumped\"? A: The word \"jumped\" is a verb.\nQ: What kind of word is \"box\"? A: The word \"box\" is a noun.\nQ: Is \"Rex\" a word? A: The word \"Rex\" is a name.\nQ: What is a puppy? A: A puppy is a young dog.\n\nStory: {story}\nQ: {q} A:"
+ },
+ "arms": {
+  "bigger": "Bigger (public bundle, world()) reads each story into a scoped copy, then is asked each question.",
+  "4b": "The 4B alone: multiple choice = the letter with the highest logprob after choice4B; ours = greedy answer4B, first line.",
+  "combo": "Bigger reads; for each line it refuses, its question goes to the 4B (teach4B), the reply is heard (say-back gate) and the line is tried again, up to 3 rounds. Answer = Bigger's own answer if it has one, else the 4B answer marked as a guess."
+ },
+ "stories": [
+  {
+   "name": "Molly",
+   "ref": [
+    "train",
+    "232"
+   ],
+   "sha": "8d5e7f51d6b9a4bf",
+   "text": "Molly likes animals. She has a cat. She has a dog. She has a bird. She has a hamster. She has a bunny. Her cat's name is Kitty. Her dog's name is Spike. Her bird's name is Polly. Her hamster's name is Barry. Her bunny's name is Snowball. Kitty plays with yarn. Spike plays with a ball. Polly plays in her cage. Barry runs on his wheel. Snowball eats carrots."
+  },
+  {
+   "name": "Lisa",
+   "ref": [
+    "train",
+    "4"
+   ],
+   "sha": "9d685e910750d0d2",
+   "text": "Lisa has a pet cat named Whiskers. Whiskers is black with a white spot on her chest. Whiskers also has white paws that look like little white mittens.  Whiskers likes to sleep in the sun on her favorite chair. Whiskers also likes to drink creamy milk.  Lisa is excited because on Saturday, Whiskers turns two years old.  After school on Friday, Lisa rushes to the pet store. She wants to buy Whiskers' birthday presents. Last year, she gave Whiskers a play mouse and a blue feather.  For this birthday, Lisa is going to give Whiskers a red ball of yarn and a bowl with a picture of a cat on the side. The picture is of a black cat. It looks a lot like Whiskers."
+  },
+  {
+   "name": "Susan",
+   "ref": [
+    "test",
+    "48"
+   ],
+   "sha": "caea8aee71116336",
+   "text": "Susan wanted to have a birthday party. She called all of her friends. She has five friends. Her mom said that Susan can invite them all to the party. Her first friend could not go to the party because she was sick. Her second friend was going out of town. Her third friend was not so sure if her parents would let her. The fourth friend said maybe. The fifth friend could go to the party for sure. Susan was a little sad. On the day of the party, all five friends showed up. Each friend had a present for Susan. Susan was happy and sent each friend a thank you card the next week."
+  },
+  {
+   "name": "John",
+   "ref": [
+    "train",
+    "60"
+   ],
+   "sha": "29231fb5d3868b23",
+   "text": "John bought a new puppy. He named the new puppy Spike. Spike was a good dog and minded John. John took Spike to the pond behind his house. Spike loved playing in the water. John would throw the frisbee to Spike. He would also throw a bone to Spike. Spike loved running. Jessica came to the pond to visit John. Jessica and Tom always played with John. Jessica was John's best friend. They both loved Spike and Spike loved them. Jessica brought lunch to the pond. She also brought colas to the pond. They ate and Spike sat by them being a good dog. When they were done eating they packed their lunch up. They put Spike on his leash and they went home."
+  },
+  {
+   "name": "Chad",
+   "ref": [
+    "test",
+    "20"
+   ],
+   "sha": "fcf59004a30bf453",
+   "text": "Chad walked to the pet store. He saw puppies. There was a black and white puppy. Chad liked the puppy. Chad walked the puppy home on a leash. He took the puppy in the yard to play. He found a ball to play fetch with the puppy. Chad threw the ball and the puppy chased it across the yard. After they were done playing, Chad fed and watered the puppy. He found two bowls in the kitchen. He filled one with water. He filled the other bowl with dog food. The puppy ran to the bowls to eat and drink. When the puppy was finished eating it became tired. Chad made the puppy a bed out of an old pillow. The puppy curled up on the pillow and went to sleep."
+  },
+  {
+   "name": "Martha",
+   "ref": [
+    "train",
+    "20"
+   ],
+   "sha": "a215d0530c238b64",
+   "text": "One sunny day, Martha went on a walk through the park. While walking, she noticed something strange. No one was outside. She was the only person at the park. \"How strange, where is everyone?\" she thought. Martha looked everywhere. She looked inside the restrooms, under the benches, and even at the top of the slide. She was confused. Usually, she would see her friends playing with each other. She started walking again when one of her friends popped up, surprising her. Her friend asked her, \"Why are you outside?\" Martha asked what she meant, and explained that she always came out to the park to play. Her friend then looked at her strangely and asked, \"Didn't Stephan invite you to his party?\" Martha hadn't known that Stephan was holding a party. She was sad that he hadn't invited her. She walked back home, upset."
+  },
+  {
+   "name": "Jessie",
+   "ref": [
+    "validation",
+    "0"
+   ],
+   "sha": "6b255751fbead3e2",
+   "text": "It was Jessie Bear's birthday. She was having a party.  She asked her two best friends to come to the party.  She made a big cake, and hung up some balloons.  Soon her friend Lion came over. Then her friend Tiger came over. Lion and Tiger brought presents with them.  Jessie hugged her friends. She asked them if they would like to have cake.   Yes! said Lion. Yes yes! said Tiger. Jessie cut the cake, and they all ate it together. Then Jessie opened her presents. She got a new jump rope and a fun game.  She asked Lion and Tiger to play the game with her.  The friends played and played. They all had a good time. Soon it was time for the party to be over.  Lion and Tiger hugged Jessie and said goodbye to her.  Thanks for a great birthday! Jessie Bear told her two best friends."
+  },
+  {
+   "name": "Stephanie",
+   "ref": [
+    "train",
+    "144"
+   ],
+   "sha": "babde3ee38e39b92",
+   "text": "There was a big race in town. Stephanie and Sarah were friends. Stephanie was faster than Sarah. On the day of the race, they wished each other good luck. Sarah tripped on a rock during the race. She cried but another one of her friends, Matt, helped her stand up. Stephanie cheered for her to finish after she crossed the line.  On the next day Sarah came into school with a bruise on her knee. Jane thought she looked silly. They were in the same class. Jane did not make fun of Sarah. She gave her a bandage instead. It had a cat on it to match Sarah's shirt.  Sarah was still unhappy. She would not eat her lunch or play at recess. When Stephanie tried to talk to her she frowned. Then Stephanie gave Sarah a bunny toy that she liked. Sarah smiled. She gave Stephanie a hug."
+  }
+ ],
+ "items": [
+  {
+   "id": "Molly-232",
+   "story": "Molly",
+   "q": "What does Molly's cat play with?",
+   "options": [
+    "yarn",
+    "cage",
+    "wheel",
+    "ball"
+   ],
+   "answer": 0,
+   "tags": [
+    "possession",
+    "actions",
+    "present"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Molly-233",
+   "story": "Molly",
+   "q": "What does Molly like?",
+   "options": [
+    "animals",
+    "baseball",
+    "skating",
+    "singing"
+   ],
+   "answer": 0,
+   "tags": [
+    "kinds",
+    "plural",
+    "present"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Molly-234",
+   "story": "Molly",
+   "q": "What is Molly's dog's name?",
+   "options": [
+    "Spot",
+    "Spike",
+    "Tom",
+    "Tiger"
+   ],
+   "answer": 1,
+   "tags": [
+    "possession",
+    "names"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Molly-235",
+   "story": "Molly",
+   "q": "What does Molly's dog play with?",
+   "options": [
+    "ball",
+    "fish",
+    "mouse",
+    "paper"
+   ],
+   "answer": 0,
+   "tags": [
+    "possession",
+    "actions"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Lisa-4",
+   "story": "Lisa",
+   "q": "What day is Whisker's Birthday?",
+   "options": [
+    "Today",
+    "Last year",
+    "Friday",
+    "Saturday"
+   ],
+   "answer": 3,
+   "tags": [
+    "time",
+    "possession",
+    "future"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Lisa-5",
+   "story": "Lisa",
+   "q": "What does Whiskers like to do?",
+   "options": [
+    "Sleep in the sun and drink creamy milk",
+    "Play",
+    "Drink",
+    "Sleep"
+   ],
+   "answer": 0,
+   "tags": [
+    "actions",
+    "and"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Lisa-6",
+   "story": "Lisa",
+   "q": "What color is Whiskers?",
+   "options": [
+    "All white with a black spot",
+    "White",
+    "Black",
+    "Black with white paws and a white spot"
+   ],
+   "answer": 3,
+   "tags": [
+    "colour",
+    "properties",
+    "parts",
+    "and"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Lisa-7",
+   "story": "Lisa",
+   "q": "What does Lisa buy for Whiskers for this birthday?",
+   "options": [
+    "A bowl with a cat on it",
+    "A play mouse",
+    "A red ball of yarn and a bowl with a cat on it",
+    "A blue feather"
+   ],
+   "answer": 2,
+   "tags": [
+    "time-order",
+    "and",
+    "future"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Susan-48",
+   "story": "Susan",
+   "q": "How many friends did Susan call to invite to her party?",
+   "options": [
+    "Five",
+    "Two",
+    "Three",
+    "Four"
+   ],
+   "answer": 0,
+   "tags": [
+    "counting",
+    "plural",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Susan-49",
+   "story": "Susan",
+   "q": "Why was Susan sad?",
+   "options": [
+    "Her friends did not get the thank you cards.",
+    "Her friends are sick.",
+    "Her friends did not bring her presents.",
+    "Her friends might not make it to her party."
+   ],
+   "answer": 3,
+   "tags": [
+    "cause",
+    "past",
+    "negation",
+    "feelings"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Susan-50",
+   "story": "Susan",
+   "q": "Why did Susan send out thank you cards to her friends?",
+   "options": [
+    "Her friends sent her birthday cards.",
+    "Her friends brought her gifts at the party.",
+    "Just to thank them for being her friends.",
+    "To thank them for sending money to her."
+   ],
+   "answer": 1,
+   "tags": [
+    "cause",
+    "past",
+    "time-order"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Susan-51",
+   "story": "Susan",
+   "q": "Why did Susan want to throw a party?",
+   "options": [
+    "For her own birthday",
+    "For a friend going out of town.",
+    "For a thank you gift.",
+    "For a sick friend."
+   ],
+   "answer": 0,
+   "tags": [
+    "cause",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "John-60",
+   "story": "John",
+   "q": "What did Jessica bring to the pond?",
+   "options": [
+    "Lunch and colas",
+    "Spike",
+    "Bone",
+    "Frisbee"
+   ],
+   "answer": 0,
+   "tags": [
+    "past",
+    "and",
+    "plural"
+   ],
+   "ours": false
+  },
+  {
+   "id": "John-61",
+   "story": "John",
+   "q": "What is John's puppy's name?",
+   "options": [
+    "Pond",
+    "Jessica",
+    "John",
+    "Spike"
+   ],
+   "answer": 3,
+   "tags": [
+    "names",
+    "possession"
+   ],
+   "ours": false
+  },
+  {
+   "id": "John-62",
+   "story": "John",
+   "q": "What did John throw to Spike?",
+   "options": [
+    "Leash",
+    "Frisbee and Bone",
+    "Colas",
+    "Lunch"
+   ],
+   "answer": 1,
+   "tags": [
+    "past",
+    "and"
+   ],
+   "ours": false
+  },
+  {
+   "id": "John-63",
+   "story": "John",
+   "q": "Who was John's best friend?",
+   "options": [
+    "Spike",
+    "Jessica",
+    "Tom",
+    "Thomas"
+   ],
+   "answer": 1,
+   "tags": [
+    "possession",
+    "comparison",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Chad-20",
+   "story": "Chad",
+   "q": "What did the puppy use for a bed?",
+   "options": [
+    "pillow",
+    "yard",
+    "couch",
+    "bowl"
+   ],
+   "answer": 0,
+   "tags": [
+    "past",
+    "use"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Chad-21",
+   "story": "Chad",
+   "q": "How did Chad and the puppy get home?",
+   "options": [
+    "leash",
+    "walked",
+    "ran",
+    "car"
+   ],
+   "answer": 1,
+   "tags": [
+    "past",
+    "way-words"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Chad-22",
+   "story": "Chad",
+   "q": "Where did the puppy play fetch?",
+   "options": [
+    "outside",
+    "house",
+    "pet store",
+    "yard"
+   ],
+   "answer": 3,
+   "tags": [
+    "place",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Chad-23",
+   "story": "Chad",
+   "q": "Where did Chad find the bowls to feed and water the dog?",
+   "options": [
+    "pet store",
+    "home",
+    "yard",
+    "kitchen"
+   ],
+   "answer": 3,
+   "tags": [
+    "place",
+    "past",
+    "plural"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Martha-20",
+   "story": "Martha",
+   "q": "Who didn't invite Martha to the party?",
+   "options": [
+    "The park",
+    "No one",
+    "Martha",
+    "Stephan"
+   ],
+   "answer": 3,
+   "tags": [
+    "negation",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Martha-21",
+   "story": "Martha",
+   "q": "Why was Martha confused?",
+   "options": [
+    "She didn't know who she was",
+    "She didn't know where she was",
+    "She didn't know what time it was",
+    "She couldn't find her friends"
+   ],
+   "answer": 3,
+   "tags": [
+    "cause",
+    "past",
+    "feelings"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Martha-22",
+   "story": "Martha",
+   "q": "What kind of day was it?",
+   "options": [
+    "Sunny",
+    "Windy",
+    "Rainy",
+    "Cloudy"
+   ],
+   "answer": 0,
+   "tags": [
+    "properties",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Martha-23",
+   "story": "Martha",
+   "q": "Where did Martha check first at the park?",
+   "options": [
+    "Under the benches",
+    "At her house",
+    "Restrooms",
+    "At the top of the slides"
+   ],
+   "answer": 2,
+   "tags": [
+    "time-order",
+    "place",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Jessie-0",
+   "story": "Jessie",
+   "q": "Who was having a birthday?",
+   "options": [
+    "Jessie Bear",
+    "no one",
+    "Lion",
+    "Tiger"
+   ],
+   "answer": 0,
+   "tags": [
+    "possession",
+    "names"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Jessie-1",
+   "story": "Jessie",
+   "q": "Who didn't come to the party?",
+   "options": [
+    "Lion",
+    "Tiger",
+    "Snake",
+    "Jessie Bear"
+   ],
+   "answer": 2,
+   "tags": [
+    "negation",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Jessie-2",
+   "story": "Jessie",
+   "q": "How did Jessie get ready for the party?",
+   "options": [
+    "made cake and juice.",
+    "made cake and hung balloons.",
+    "made juice and cookies.",
+    "made juice and hung balloons."
+   ],
+   "answer": 1,
+   "tags": [
+    "time-order",
+    "past",
+    "and"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Jessie-3",
+   "story": "Jessie",
+   "q": "How many friends came to Jessie's party?",
+   "options": [
+    "one",
+    "two",
+    "six",
+    "four"
+   ],
+   "answer": 1,
+   "tags": [
+    "counting",
+    "plural",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Stephanie-144",
+   "story": "Stephanie",
+   "q": "Based on the story, who likely won the race?",
+   "options": [
+    "Jane",
+    "Matt",
+    "Sarah",
+    "Stephanie"
+   ],
+   "answer": 3,
+   "tags": [
+    "comparison",
+    "inference"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Stephanie-145",
+   "story": "Stephanie",
+   "q": "Why was Sarah unhappy?",
+   "options": [
+    "Stephanie was her friend",
+    "She did not win the race",
+    "Matt helped her stand up",
+    "Jane gave her a bandage"
+   ],
+   "answer": 1,
+   "tags": [
+    "cause",
+    "feelings",
+    "past"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Stephanie-146",
+   "story": "Stephanie",
+   "q": "What did Stephanie give Sarah?",
+   "options": [
+    "A rock",
+    "A bunny toy",
+    "A hug",
+    "A bandage"
+   ],
+   "answer": 1,
+   "tags": [
+    "past",
+    "interactions"
+   ],
+   "ours": false
+  },
+  {
+   "id": "Stephanie-147",
+   "story": "Stephanie",
+   "q": "What was on Sarah's shirt?",
+   "options": [
+    "shoelace",
+    "cat",
+    "rock",
+    "bunny"
+   ],
+   "answer": 1,
+   "tags": [
+    "possession"
+   ],
+   "ours": false
+  },
+  {
+   "id": "ours-1",
+   "story": "Molly",
+   "q": "Which of Molly's animals is a bird?",
+   "ok": [
+    "polly"
+   ],
+   "tags": [
+    "grouping",
+    "kinds",
+    "names"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-2",
+   "story": "Lisa",
+   "q": "Is Whiskers a living thing?",
+   "ok": [
+    "yes"
+   ],
+   "tags": [
+    "living",
+    "kinds"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-3",
+   "story": "Lisa",
+   "q": "What colour are Whiskers' paws?",
+   "ok": [
+    "white"
+   ],
+   "tags": [
+    "colour",
+    "parts",
+    "plural",
+    "possession"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-4",
+   "story": "Stephanie",
+   "q": "What part of Sarah had a bruise?",
+   "ok": [
+    "her knee",
+    "knee",
+    "sarah's knee"
+   ],
+   "tags": [
+    "parts",
+    "possession",
+    "past"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-5",
+   "story": "Stephanie",
+   "q": "Who was slower, Stephanie or Sarah?",
+   "ok": [
+    "sarah"
+   ],
+   "tags": [
+    "opposites",
+    "comparison",
+    "past"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-6",
+   "story": "Jessie",
+   "q": "Is Lion a real lion or a lion in the story?",
+   "ok": [
+    "in the story",
+    "a lion in the story"
+   ],
+   "tags": [
+    "worlds"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-7",
+   "story": "Chad",
+   "q": "What did the puppy chase?",
+   "ok": [
+    "the ball",
+    "a ball",
+    "ball"
+   ],
+   "tags": [
+    "interactions",
+    "past"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-8",
+   "story": "Molly",
+   "q": "How many pets does Molly have?",
+   "ok": [
+    "five",
+    "5"
+   ],
+   "tags": [
+    "counting",
+    "plural",
+    "numbers"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-9",
+   "story": "Chad",
+   "q": "Did Chad fill one bowl with water or two?",
+   "ok": [
+    "one"
+   ],
+   "tags": [
+    "counting",
+    "numbers",
+    "past"
+   ],
+   "ours": true
+  },
+  {
+   "id": "ours-10",
+   "story": "Susan",
+   "q": "Did Susan's first friend go to the party?",
+   "ok": [
+    "no"
+   ],
+   "tags": [
+    "negation",
+    "past",
+    "time-order"
+   ],
+   "ours": true
+  }
+ ],
+ "subjects": [
+  {
+   "name": "01-was-were",
+   "concepts": [
+    {
+     "id": "A",
+     "says": "\"was\" and \"were\" link a thing to what it is, like \"is\" and \"are\", but before now"
+    },
+    {
+     "id": "B",
+     "says": "\"was\" is said of one, \"were\" of more than one"
+    },
+    {
+     "id": "C",
+     "says": "they take the same places in a sentence as \"is\" and \"are\""
+    }
+   ],
+   "lines": [
+    "The word \"was\" links what it is.",
+    "The word \"were\" links what it is.",
+    "The word \"was\" says it was before now.",
+    "The word \"were\" says it was before now.",
+    "The word \"was\" says one.",
+    "The word \"were\" says more than one.",
+    "The word \"was\" takes a noun before it and an adjective after it and gives a sentence.",
+    "The word \"was\" takes a noun before it and a noun after it and gives a sentence.",
+    "The word \"was\" takes a noun before it and a place after it and gives a sentence.",
+    "The word \"was\" takes a noun after it and an adjective after that and gives a question.",
+    "The word \"were\" takes a noun before it and an adjective after it and gives a sentence.",
+    "The word \"were\" takes a noun before it and a noun after it and gives a sentence.",
+    "The word \"were\" takes a noun before it and a place after it and gives a sentence.",
+    "The word \"were\" takes a noun after it and an adjective after that and gives a question."
+   ],
+   "tests": [
+    {
+     "id": "ww1",
+     "q": "Was Spike a good dog?",
+     "ok": [
+      "yes"
+     ],
+     "concepts": [
+      "A",
+      "C"
+     ],
+     "tags": [
+      "was",
+      "past",
+      "kinds",
+      "names"
+     ],
+     "story": "John (train 60)",
+     "ours": true
+    },
+    {
+     "id": "ww2",
+     "q": "Was Susan sad?",
+     "ok": [
+      "yes"
+     ],
+     "concepts": [
+      "A",
+      "B",
+      "C"
+     ],
+     "tags": [
+      "was",
+      "past",
+      "feelings",
+      "names"
+     ],
+     "story": "Susan (test 48)",
+     "ours": true
+    },
+    {
+     "id": "ww3",
+     "q": "Were Stephanie and Sarah friends?",
+     "ok": [
+      "yes"
+     ],
+     "concepts": [
+      "A",
+      "B",
+      "C"
+     ],
+     "tags": [
+      "were",
+      "past",
+      "plural",
+      "and",
+      "names"
+     ],
+     "story": "Stephanie (train 144)",
+     "ours": true
+    },
+    {
+     "id": "ww4",
+     "q": "Was Sarah happy at the end?",
+     "ok": [
+      "yes"
+     ],
+     "concepts": [
+      "A",
+      "C"
+     ],
+     "tags": [
+      "was",
+      "past",
+      "time-order",
+      "feelings",
+      "opposites"
+     ],
+     "story": "Stephanie (train 144)",
+     "ours": true
+    },
+    {
+     "id": "ww5",
+     "q": "Was anyone at the park?",
+     "ok": [
+      "no"
+     ],
+     "concepts": [
+      "A",
+      "C"
+     ],
+     "tags": [
+      "was",
+      "past",
+      "negation",
+      "place"
+     ],
+     "story": "Martha (train 20)",
+     "ours": true
+    },
+    {
+     "id": "ww6",
+     "q": "What kind of day was it?",
+     "ok": [
+      "sunny"
+     ],
+     "concepts": [
+      "A",
+      "C"
+     ],
+     "tags": [
+      "was",
+      "past",
+      "properties"
+     ],
+     "story": "Martha (train 20)",
+     "ours": false
+    },
+    {
+     "id": "ww7",
+     "q": "What colour was the puppy?",
+     "ok": [
+      "black and white"
+     ],
+     "concepts": [
+      "A",
+      "C"
+     ],
+     "tags": [
+      "was",
+      "past",
+      "properties",
+      "colour"
+     ],
+     "story": "Chad (test 20)",
+     "ours": true
+    },
+    {
+     "id": "ww8",
+     "q": "Whose birthday was it?",
+     "ok": [
+      "jessie bear's",
+      "jessie's"
+     ],
+     "concepts": [
+      "A",
+      "C"
+     ],
+     "tags": [
+      "was",
+      "past",
+      "possession",
+      "names"
+     ],
+     "story": "Jessie (validation 0)",
+     "ours": true
+    }
+   ],
+   "expectation": {
+    "flips": [
+     "ww1",
+     "ww2",
+     "ww6"
+    ],
+    "unlocks": [
+     "was",
+     "were"
+    ],
+    "regressions": 0,
+    "why": "every passage line with was/were also has a name, she/they, 'and' or an unknown word, so no test question should flip on was/were alone; with the 4B: the 4B answers 'What kind of word is Susan/Spike?' so names stop blocking; ww3 still blocked by 'and' (engine card), ww4 needs time order, ww5 needs 'no one', ww7 'black and white', ww8 'It'"
+   },
+   "locked": "ef1a138330ee1241"
+  }
+ ]
+}
