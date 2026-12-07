@@ -18,15 +18,20 @@
     const no = avoid.length ? `Do not say these again:\n${avoid.map((a) => `- "${a.line}"${a.why ? ` (no, because ${a.why})` : ''}`).join('\n')}\n` : '';
     return `${ctx}${no}${again ? `You changed the fixed words last time. Keep these words exactly: ${fixedParts(blank).map((x) => `"${x}"`).join(', ')}.\n` : ''}Sentence: ${blank}`; }
   const clean = (t) => String(t ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^["'\s]+|["'\s]+$/g, '').split('\n').map((x) => x.trim()).filter(Boolean)[0] ?? '';
-  async function complete({ blank, context = [], avoid = [] }) {
-    let text = clean(await Blanks.model(SYSTEM, userPrompt(blank, context, avoid, false))); let fills = readFills(blank, text);
-    if (!fills) { text = clean(await Blanks.model(SYSTEM, userPrompt(blank, context, avoid, true))); fills = readFills(blank, text); } /* one more try, told which words to keep */
-    const [main, because] = splitBecause(fills ? text : text);
-    return { line: text, fills: fills ?? [], main, because, kept: !!fills }; }
+  /* constrained (the default, owner Dec 7 02:48): the fills may only use the session's and Bigger's words, enforced by a grammar the
+     model decodes under; a word outside comes out as <word> and goes back as a question. free: the same ask with no grammar, the comparison arm */
+  async function complete({ blank, context = [], avoid = [], allowed = [], free = false }) {
+    const V = window.VocabGrammar; const words = [...allowed, ...context.flatMap((l) => String(l).match(/[A-Za-z][A-Za-z'-]*/g) ?? []), ...(String(blank).match(/[A-Za-z][A-Za-z'-]*/g) ?? [])];
+    const grammar = free || !V ? null : V.grammarOf(String(blank).split(BLANK).join('_'), words); const system = free || !V ? SYSTEM : `${SYSTEM} ${V.FLAG_RULE}`;
+    const ask = async (again) => { const raw = clean(await Blanks.model(system, userPrompt(blank, context, avoid, again), grammar)); return V ? V.outsideOf(raw, words) : { line: raw, outside: [] }; };
+    let o = await ask(false); let fills = readFills(blank, o.line);
+    if (!fills) { o = await ask(true); fills = readFills(blank, o.line); } /* one more try, told which words to keep */
+    const [main, because] = splitBecause(o.line);
+    return { line: o.line, fills: fills ?? [], main, because, kept: !!fills, outside: o.outside, constrained: !!grammar }; }
   function splitBecause(line) { const m = /^(.*?)[,\s]+because\s+(.*)$/i.exec(String(line).trim()); return m ? [m[1].trim().replace(/[.,]$/, '') + '.', m[2].trim().replace(/[.!]$/, '')] : [String(line).trim(), null]; }
   /* the in-browser model (WebLLM); Qwen3 is told not to think out loud */
   let modelId = null;
-  async function webllmModel(system, user) { const L = window.LLM; const x = await L.complete({ kind: 'webllm', model: modelId }, system, /qwen3/i.test(modelId ?? '') ? `${user} /no_think` : user, 80); Blanks.tokens += (x.inTok ?? 0) + (x.outTok ?? 0); return x.text; }
+  async function webllmModel(system, user, grammar = null) { const L = window.LLM; const x = await L.complete({ kind: 'webllm', model: modelId, grammar }, system, /qwen3/i.test(modelId ?? '') ? `${user} /no_think` : user, 80); Blanks.tokens += (x.inTok ?? 0) + (x.outTok ?? 0); return x.text; }
   /* the Cockpit's shape (agent-blanks.mjs): complete(story, sentence with "_") -> the full completed sentence */
   async function completeSentence(story, sentence) { const ctx = Array.isArray(story) ? story : String(story ?? '').split(/\n+|(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
     return (await complete({ blank: String(sentence).replace(/(^|[^_])_(?!_)/g, `$1${BLANK}`), context: ctx })).line; }
