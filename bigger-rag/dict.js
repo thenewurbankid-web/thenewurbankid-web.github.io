@@ -91,9 +91,9 @@
     const label = (e) => e?.labels?.en?.value ?? null;
     try { const top = (await ents([qid], 'claims|labels'))?.[qid]; if (!top) return null;
       const partIds = ids(top, 'P527'); const parts = partIds.length ? await ents(partIds, 'claims|labels') : {};
-      const kindIds = [...new Set([...ids(top, 'P31'), ...ids(top, 'P106'), ...Object.values(parts).flatMap((e) => [...ids(e, 'P31'), ...ids(e, 'P106')])])];
+      const kindIds = [...new Set([...ids(top, 'P31'), ...ids(top, 'P279'), ...ids(top, 'P106'), ...Object.values(parts).flatMap((e) => [...ids(e, 'P31'), ...ids(e, 'P106')])])];
       const names = kindIds.length ? await ents(kindIds, 'labels') : {}; const nm = (q) => label(names?.[q]) ?? null;
-      return { qid, label: label(top), kinds: ids(top, 'P31').map(nm).filter(Boolean), jobs: ids(top, 'P106').map(nm).filter(Boolean), url: `https://www.wikidata.org/wiki/${qid}`,
+      return { qid, label: label(top), kinds: [...ids(top, 'P31'), ...ids(top, 'P279')].map(nm).filter(Boolean), jobs: ids(top, 'P106').map(nm).filter(Boolean), url: `https://www.wikidata.org/wiki/${qid}`,
         parts: partIds.map((q) => ({ qid: q, label: label(parts[q]) ?? q, kinds: ids(parts[q], 'P31').map(nm).filter(Boolean), jobs: ids(parts[q], 'P106').map(nm).filter(Boolean) })) };
     } catch { return null; } }
   window.Dict = { lookup, wikidata, lookupPhrase, formsOf, candidates, definitionOf, SOURCES: SOURCES.map((s) => s.name) };
