@@ -76,9 +76,10 @@
     if (cfg.kind === 'agent') { if (!window.Agent) throw new Error('agent.js is not loaded'); add(await window.Agent.ask(system, user)); return result(); }
     if (cfg.kind === 'webllm') {
       if (!webllm) throw new Error('the browser model is not loaded yet: press Load first');
-      const run = async () => { const stream = await webllm.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } });
-        for await (const ch of stream) { add(ch.choices?.[0]?.delta?.content); if (ch.usage) { inTok = ch.usage.prompt_tokens ?? null; outTok = ch.usage.completion_tokens ?? null; } } };
-      await within(run(), 60000, 'The browser model'); return result();
+      /* logprobs: how sure the model was of each token it wrote (read by Blanks as a per-fill confidence) */
+      const toks = []; const run = async () => { const stream = await webllm.chat.completions.create({ messages: [{ role: 'system', content: system }, { role: 'user', content: user }], temperature: 0, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true }, logprobs: true, top_logprobs: 1 });
+        for await (const ch of stream) { add(ch.choices?.[0]?.delta?.content); for (const t of ch.choices?.[0]?.logprobs?.content ?? []) toks.push({ token: t.token, logprob: t.logprob }); if (ch.usage) { inTok = ch.usage.prompt_tokens ?? null; outTok = ch.usage.completion_tokens ?? null; } } };
+      await within(run(), 60000, 'The browser model'); return { ...result(), raw: text, tokens: toks };
     }
     if (cfg.kind === 'openai') {
       const base = (cfg.base || 'https://api.openai.com/v1').replace(/\/+$/, '');

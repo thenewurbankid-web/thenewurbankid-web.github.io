@@ -53,7 +53,8 @@
   async function round(task) { task.round++; const ctx = [...taught.slice(-12), ...task.context]; const how = [];
     const wait = big(task.round === 1 ? task.opening : `Let me try again with your reason.`); wait.classList.add('pending');
     let out; try { out = await K.complete({ blank: task.blank, context: task.note ? [...ctx, task.note] : ctx, avoid: task.rejected }); } catch (e) { wait.querySelector('.tx').textContent = `The model is not ready: ${e.message}. Load a model above.`; return endTask(task); }
-    wait.classList.remove('pending'); mod(`${out.line}${out.kept ? '' : '  (it changed my words)'}`); how.push(`Blank: ${task.blank}`, `Model: ${out.line}`);
+    const pct = (c) => `${Math.round(c * 100)}%`; const sureTxt = out.fills.map((f, i) => (out.confidence?.[i] != null ? `"${f}" ${pct(out.confidence[i])}` : null)).filter(Boolean).join(', ');
+    wait.classList.remove('pending'); mod(`${out.line}${out.kept ? '' : '  (it changed my words)'}`); how.push(`Blank: ${task.blank}`, `Model: ${out.line}`); if (sureTxt) how.push(`How sure the model was (least likely word of each fill): ${sureTxt}. Sure means ${pct(K.SURE)} or more.`);
     const props = [];
     if (task.mode === 'plan') { if (!out.kept) { if (task.round < MAX_ROUNDS) { task.rejected.push({ line: out.line, why: 'it did not fill my sentence' }); return round(task); } return finishPlan(task); } const step = out.fills[0]; if (!step || /\b(done|finished)\b|^nothing/i.test(step)) { big('The model says the plan is done.'); return finishPlan(task); }
       const unk = unknownIn(step); props.push({ line: `${cap(step)}`, step: true, because: out.because, st: unk.length ? `I can't read "${unk.join('", "')}" yet. You can still use the step; I'll ask what it means.` : 'I can read every word of this step.', can: true, unk });
@@ -64,6 +65,10 @@
         if (!t.kept && t.newWords?.length) { const w = t.newWords[0]; const def = await K.complete({ blank: `A ${w} is a kind of ___.`, context: ctx, avoid: [] }); how.push(`Asked back: A ${w} is a kind of ___. -> ${def.line}`);
           const d = tryLines([def.main]); if (d.kept) { const t2 = tryLines([def.main, l]); props.push({ line: def.main, st: `What "${w}" is, so I can read the next line.`, can: true, def: true }); t = t2; } }
         props.push({ line: l, st: t.kept ? `I can read this${t.saysBack?.length ? `: ${t.saysBack.slice(0, 2).join(' ')}` : '.'}` : `I can't keep this: ${t.why}`, can: t.kept }); } }
+    /* logprob evidence: a line built from an unsure fill is marked as a guess, so the user checks it first */
+    const cMain = out.confidence?.[0] ?? null, cWhy = out.because ? out.confidence?.[out.confidence.length - 1] ?? null : null;
+    for (const p of props) { if (p.known || p.def) continue; const c = (p.step || p.line === out.main) ? cMain : cWhy; if (c == null) continue; p.conf = c;
+      p.st = c < K.SURE ? `The model was unsure (${pct(c)}), so this is a guess. ${p.st}` : `The model was sure (${pct(c)}). ${p.st}`; }
     if (!props.some((p) => p.can)) { big(props.length ? 'I could not read any of the model\'s lines.' : 'The model gave me nothing I can use.'); const pl = list(props, task); if (task.round < MAX_ROUNDS) { task.rejected.push({ line: out.line, why: props[0]?.st ?? 'I can not read it' }); return round(task); } return endTask(task, 'I still do not know. You can tell me a short line yourself, like "A kiwi is a bird."'); }
     const m = big(task.mode === 'plan' ? `Step ${task.plan.length + 1}? Approve or reject:` : 'This is what I would learn. Approve or reject each line:'); m.append(list(props, task), howBox(how)); scroll(); }
   function howBox(lines) { const d = el('details', 'how'); d.append(el('summary', null, 'How I got this'), el('pre', null, lines.join('\n'))); return d; }
