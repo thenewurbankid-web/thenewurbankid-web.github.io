@@ -46,7 +46,10 @@ textarea#lesson { width: 100%; min-height: 190px; font: 13px/1.6 ui-monospace, M
 .subj { margin: 0; font: 13px/1.6 ui-monospace, Menlo, monospace; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); white-space: pre-wrap; }
 #prog { font-size: 12px; margin-top: 4px; } #prog .pl { padding: 1px 0; } #prog .ok .ns { color: var(--good); } #prog .bad { color: var(--bad); } #prog .nl { font-family: ui-monospace, Menlo, monospace; }
 pre.code { font: 13px/1.55 ui-monospace, Menlo, monospace; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: auto; }
-.how li.route { color: var(--dim); font-style: italic; }
+.chathead .btn { white-space: nowrap; } @media (max-width: 520px) { .chathead > .dim { display: none; } }
+.setuppane { padding: 12px 14px; border-bottom: 1px solid var(--line); overflow-y: auto; max-height: 62%; } .setuppane textarea { width: 100%; box-sizing: border-box; min-height: 16em; } .chathead #setupbtn { margin-left: auto; } .chathead #setupbtn + #replay { margin-left: 6px; } .q .asked { font-size: 12px; opacity: .85; margin-top: 4px; border-top: 1px solid rgba(255,255,255,.25); padding-top: 3px; }
+.how .hbody { max-height: 14em; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; } .how .think p { margin: 6px 0; color: var(--fg, inherit); font-size: 14px; line-height: 1.45; } .how .steps summary { font-size: 12px; } .tlog[open] > ul, .tlog[open] > ol { max-height: 10em; overflow-y: auto; overscroll-behavior: contain; }
+.how li.route { color: var(--dim); font-style: italic; } .how li.chat { color: var(--good, #4ec9b0); }
 #gains div { margin: 2px 0; }
 .tellf { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; flex-wrap: wrap; } #tl { flex: 1; min-width: 200px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 textarea.small { width: 100%; min-height: 54px; font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-top: 6px; } #subjcheck { font-size: 12px; } #subjcheck .ok .ns { color: var(--good); } #subjcheck .bad { color: var(--bad); } .why1 { color: var(--bigger); }
@@ -98,18 +101,18 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <div id="wlprog"></div>
     <span class="chip" id="chromechip" hidden></span>
     <div class="chatwin">
-      <div class="chathead"><b>Bigger</b><span class="dim">answers only from its checked notes</span><button class="btn sm" id="replay" type="button">▶ Play the example</button></div>
+      <div class="chathead"><b>Bigger</b><span class="dim">answers only from its checked notes</span><button class="btn sm" id="setupbtn" type="button" aria-expanded="false">Set-up</button><button class="btn sm" id="replay" type="button">▶ Play the example</button></div>
+      <div class="setuppane" id="setuppane" hidden>
+        <p class="dim">The whole set-up. Both Biggers read every line. The <b>chat Bigger</b> reads your line first: it keeps what the chat is about (this chat only), fixes typos, and writes the line to run as a to-do. The <b>research Bigger</b> runs that line: a question, or a command like <b>Find …</b>. Change a line and the chat works the new way. Try <b>My name is Pip.</b>, or add a command: <b>To check X is to look in my notes for "What is X?".</b> How it looks things up (notes, web, model) is in its lesson lines below the chat.</p>
+        <textarea id="selflesson" class="small" rows="14" spellcheck="false" aria-label="The set-up both Biggers read"></textarea>
+        <div id="selfcheck"></div><p class="dim" id="attmem"></p><div class="row"><button class="btn sm" id="selfreset" type="button">Put the lines back</button> <button class="btn sm" id="setupclose" type="button">Back to the chat</button></div>
+      </div>
       <div id="chat" aria-live="polite"><div class="empty">Ask anything about a band, an animal, a place…</div></div>
       <div class="definerow" id="definerow" hidden></div>
       <form id="ask"><input id="q" type="text" autocomplete="off" placeholder="Ask a question, or tell Bigger a short line…" aria-label="Ask or tell Bigger"><button class="btn primary" type="submit">Send</button></form>
       <div class="lint" id="qlint" aria-live="polite"></div>
     </div>
     <p class="hint dim">Ask with a question mark. Tell with a short line: <b>Kiwi is a bird.</b> · <b>Kiwi can't fly.</b> · <b>It has 2 legs.</b> ("it" is what you just talked about). A wiggly line marks a word Bigger can't read yet. Click it to define it.</p>
-    <details class="more selfd" id="selfd" open><summary>Bigger's lesson: who is who, and what questions ask</summary>
-      <div class="box"><p class="dim">These lines tell Bigger who "you" and "I" are in the chat, and what its name is. Change a line and the chat works the new way: try <b>My name is Pip.</b>, or say <b>You are Pip.</b> in the chat. <b>I am Mia.</b> tells Bigger your name.</p>
-        <textarea id="selflesson" class="small" rows="8" style="min-height:12em" spellcheck="false" aria-label="Bigger's lesson: who is who"></textarea>
-        <div id="selfcheck"></div><div class="row"><button class="btn sm" id="selfreset" type="button">Put the lines back</button></div></div>
-    </details>
     <details class="wordcard" id="wordcard"><summary>Words that work, like a query language</summary><div id="wordcardbody"></div></details>
     <div class="tries" hidden><button type="button" data-q="What is Wu-Tang Clan?">What is Wu-Tang Clan?</button></div>
     <form id="tellf" class="tellf" hidden><input id="tl" type="text" autocomplete="off" aria-label="Tell Bigger a line"><button class="btn" type="submit">Tell</button><span class="dim" id="tellmsg"></span></form>
