@@ -73,53 +73,29 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
 .wordcard table { width: 100%; border-collapse: collapse; font-size: .92em; margin-top: 6px; } .wordcard td, .wordcard th { text-align: left; padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; } .wordcard code { cursor: pointer; }
 .definerow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; } .definerow input { flex: 1; min-width: 200px; }
 [hidden] { display: none !important; }
+.modelbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; font-size: 14px; } .modelbar select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.todo { border: 1px dashed var(--line); border-radius: 10px; padding: 6px 10px; margin: 4px 0 8px; font-size: 14px; } .todo .th { font-weight: 600; margin-bottom: 2px; } .todo ul { list-style: none; margin: 0; padding: 0; } .todo .tm { display: inline-block; width: 1.4em; } .todo .tn { color: var(--dim); } .todo .ok .tm { color: var(--good, #4ec9b0); } .todo .skip { opacity: .6; } .todo .you .tm { color: var(--bigger, #c586c0); font-weight: 700; }
+.guess { color: var(--dim); font-style: italic; }
+.raisewin { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; height: 620px; } .raisewin iframe { width: 100%; height: 100%; border: 0; display: block; }
 </style>
 </head>
 <body>
 <header><h1><span class="b">b1663r</span><span class="s">Bigger</span></h1><button class="thm" id="thm" type="button" aria-label="Day or night">◐</button></header>
 <main>
-  <section class="hero">
-    <h2>Make your agents predictable and readable.</h2>
-    <p class="lead">Bigger plugs into the agents and harnesses you already have. It is an English interface and database for people and models: you tell it facts, ask it questions, and program it, all in plain English. It answers only from what it holds, and says "I don't know yet" when it has nothing.</p>
-  </section>
-
-  <section id="steps">
-    <h2>Step by step</h2><p class="lead">Five small steps, each one idea, building up to the full demo below. Steps 1 to 4 share one Bigger: what you teach in step 1 is what it knows after.</p>
-
-    <div class="step"><div class="sn">1</div><div class="sbody"><h3>Teach it about something, and what to do with it</h3>
-      <p class="dim">The subject is what Bigger knows. The lesson is what it does with it. One word per box. A word Bigger can't read gets a "define it" box, filled in with a word it knows, and the words you define become your subject's own words. Run it and check the output. In the full demo, Claude does this defining for you.</p>
-      <div id="s1-form" class="sform"></div>
-      <div class="row"><input id="s1-ask" class="pin" type="text" value="Show Tom." aria-label="Ask"><button class="btn sm primary" id="s1-go" type="button">Teach and run</button></div>
-      <div id="s1-out" class="sout"></div></div></div>
-
-    <div class="step"><div class="sn">2</div><div class="sbody"><h3>Ask what it doesn't know</h3>
-      <p class="dim">No guessing. It says why it doesn't know, and asks for the line it needs.</p>
-      <div class="row"><input id="s2-q" class="pin" type="text" value="How many tails does Tom have?" aria-label="Ask"><button class="btn sm primary" id="s2-go" type="button">Ask</button></div>
-      <div id="s2-out" class="sout"></div></div></div>
-
-    <div class="step"><div class="sn">3</div><div class="sbody"><h3>Teach the missing line</h3>
-      <p class="dim">Give it the line it asked for. The same question now has an answer, and it asks back less.</p>
-      <div class="row"><input id="s3-line" class="pin" type="text" value="Tom has 1 tail." aria-label="Teach a line"><button class="btn sm primary" id="s3-go" type="button">Teach, then ask again</button></div>
-      <div id="s3-out" class="sout"></div></div></div>
-
-    <div class="step"><div class="sn">4</div><div class="sbody"><h3>It understands</h3>
-      <p class="dim">You never said <span class="s-name">Tom</span> is an animal. Bigger understands it from your line and what it already knew, and shows each link: taught by you, or known before.</p>
-      <div class="row"><input id="s4-q" class="pin" type="text" value="Is Tom an animal?" aria-label="Ask"><button class="btn sm primary" id="s4-go" type="button">Ask</button></div>
-      <div id="s4-out" class="sout"></div><div class="dim" id="s-tally"></div></div></div>
-
-    <div class="step"><div class="sn">5</div><div class="sbody"><h3>It routes: the lesson is the program</h3>
-      <p class="dim">The research loop is a lesson too: "When I do not know, the helper asks me why." / "When the why is a missing note, the helper searches the web." Each line runs one action of Bigger's API. Here code reads Wikipedia for it, with no model. Every step shows the line that ran.</p>
-      <div class="row"><input id="s5-q" class="pin" type="text" value="What is a kiwi?" aria-label="Ask"><button class="btn sm primary" id="s5-go" type="button">Run the loop</button></div>
-      <div id="s5-out" class="sout"></div></div></div>
-  </section>
-
-  <section id="try">
-    <h2><span class="sn inl">6</span> Your research assistant</h2><p class="lead">Ask about anything. Bigger looks in its notes first. When it has no note, it reads Wikipedia and Wikidata, keeps only short lines whose words are on the page, and answers only from those notes, with the source. When it still does not know, it says so and asks you. Nothing to install.</p>
-    <div class="tabs" role="tablist" hidden><button class="on" type="button" data-mode="small">Research assistant</button></div>
-    <div class="tabp setup" data-mode="small"><span id="wlstatus" hidden></span></div>
+  <section id="try" class="herochat">
+    <h2>Talk to Bigger. A model answers Bigger. Bigger checks.</h2>
+    <p class="lead">Bigger sits between you and a model. You ask Bigger. When it has no note, it asks the model one question at a time, and the model answers in plain text, from what it knows or from the web. Bigger checks every line, keeps what passes as notes marked with where it came from, and answers you only from its notes. Each gap becomes a checklist item under your to-do; Bigger and the model loop on it until it is clear, 3 rounds at most, then Bigger asks you.</p>
+    <div class="modelbar"><span class="dim">Model:</span>
+      <select id="wlmodel" aria-label="Small model">
+        <option value="Qwen3-4B-q4f16_1-MLC">Qwen3 4B in this browser (about 2.5 GB)</option>
+        <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B in this browser (about 1 GB)</option>
+        <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B in this browser (small, quick)</option>
+      </select><button class="btn sm primary" id="wlload" type="button">Load it</button>
+      <span class="dim">or</span><button class="btn sm" id="usechrome" type="button">Use Claude in Chrome</button>
+      <span id="wlstatus" class="dim"></span></div>
     <span class="chip" id="chromechip" hidden></span>
     <div class="chatwin">
-      <div class="chathead"><b>Bigger</b><span class="dim">research assistant · answers only from its notes</span><button class="btn sm" id="replay" type="button">▶ Play the example</button></div>
+      <div class="chathead"><b>Bigger</b><span class="dim">answers only from its checked notes</span><button class="btn sm" id="replay" type="button">▶ Play the example</button></div>
       <div id="chat" aria-live="polite"><div class="empty">Ask anything about a band, an animal, a place…</div></div>
       <div class="definerow" id="definerow" hidden></div>
       <form id="ask"><input id="q" type="text" autocomplete="off" placeholder="Ask a question, or tell Bigger a short line…" aria-label="Ask or tell Bigger"><button class="btn primary" type="submit">Send</button></form>
@@ -138,16 +114,23 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     </details>
     <div class="tiles" id="learn"></div><details class="more"><summary>Every count</summary><div class="gains" id="gains"></div></details>
     <div class="three why">
-      <div class="card"><b>Honest gaps, no made-up answers</b>Bigger answers only from a note it holds, with its source. Ask <a href="#" data-q="Does it have a drummer?">"Does it have a drummer?"</a>: no note, so it says "I don't know yet" and the question stays open. Lines whose words are not on the page are crossed out below.</div>
-      <div class="card"><b>A store you query in plain English</b>No query language. Bigger works answers out from its notes and says why. Each answer shows its "because" line, and follow-ups like "it" use the chat.</div>
-      <div class="card"><b>Code in plain English over an API</b>Bigger's API has a few actions: look in my notes, tell me a line, search the web, answer. The lesson strings them together, so the routing is plain English. Wikidata's data comes in the same way: turned into lines, then asked in English.</div>
+      <div class="card"><b>The model only answers Bigger</b>You never talk to the model. Bigger asks it one plain question at a time and reads back every line it gives. A line Bigger can not keep goes back to the model with the reason, for another try.</div>
+      <div class="card"><b>Every note says where it came from</b>A line from a web page links to the page. A line from the model's own knowledge is marked as a guess, with how sure the model was. Nothing else is kept.</div>
+      <div class="card"><b>Honest gaps, in plain English</b>When the model can't clear an item in 3 rounds, Bigger says what it still needs and asks you. The whole loop is the lesson above: plain lines you can change.</div>
     </div>
     <div class="box notesbox"><h3>Bigger's notes <span class="dim" id="notecount"></span></h3><input id="topic" type="text" placeholder="Name this research (optional), e.g. Hip hop groups" aria-label="Research topic"><div id="notes"></div><div class="row"><button class="btn" id="export" type="button">Export notes (.md)</button><button class="btn" id="reset" type="button">Start over</button></div>
         <h3 style="margin-top:16px">Research subject <span class="dim">lines that help Bigger read the topic, from you or Claude</span></h3><div id="subjcheck"></div><textarea id="subjtext" class="small" spellcheck="false" placeholder="A drummer is a member who plays drums." aria-label="Add subject lines"></textarea><div class="lint" id="subjlint"></div><div class="row"><button class="btn sm" id="subjteach" type="button">Teach these lines</button></div>
         <h3 style="margin-top:16px">Open questions</h3><div id="open"></div><p class="dim">Your notes and open questions are saved in this browser, so you can come back later.</p></div>
   </section>
 
-  <section id="words">
+  <section id="raise">
+    <h2>Raise your own</h2>
+    <p class="lead">A Bigger that knows nothing yet. Teach it like a child, one short line at a time, and watch what it understands. No model and no internet: it all runs on this page.</p>
+    <div class="raisewin"><iframe src="raise/" title="Raise your own Bigger" loading="lazy"></iframe></div>
+    <p class="dim"><a href="raise/" target="_blank" rel="noopener">Open it full screen</a></p>
+  </section>
+
+  <section id="words" hidden>
     <h2>Words Bigger knows</h2>
     <p class="lead">Bigger understands only what it was taught. This is its whole word graph: each word points to what it is a kind of, up to "thing". You and Claude can both edit it, and every edit is a taught line Bigger reads back first. Edit a line and the graph changes; edit the graph and the lines change.</p>
     <div class="row"><button class="btn primary" id="cyopen" type="button">Open the graph editor</button><input id="cyfind" class="pin" type="search" placeholder="Find a word in the graph" aria-label="Find a word"><button class="btn sm" id="cyfit" type="button">Fit</button><span class="dim" id="cycount"></span></div>
@@ -157,14 +140,13 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
     <input id="wq" type="search" placeholder="Search a word" aria-label="Search the words Bigger knows"><div class="dim" id="wcount"></div><div id="wlist"></div><div id="wentry" hidden></div>
   </section>
 </main>
-<footer>Runs in your browser. The graph uses Cytoscape.js (MIT). Word forms come from <a href="https://simple.wiktionary.org">Simple English Wiktionary</a> (CC BY-SA 4.0, forms only). Only the name you ask about is sent, to Wikipedia and Wikidata. This is a demo.</footer>
+<footer>Runs in your browser. The small model runs on your graphics card with WebLLM, downloaded once. Only the name you ask about is sent, to Wikipedia and Wikidata. This is a demo.</footer>
 <script>document.getElementById('thm').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('brag-theme', r.dataset.theme); } catch {} };</script>
 <script src="bigger.js"></script>
 <script src="rag.js"></script>
 <script src="dict.js"></script>
 <script src="llm.js"></script>
 <script src="search.js"></script>
-<script src="steps.js"></script>
 <script src="graph.js"></script>
 </body>
 </html>
