@@ -3,12 +3,17 @@ The word "hi" is a greeting.
 The word "hello" is a greeting.
 The word "hey" is a greeting.
 The word "yes" is an agreement.
+The word "thanks" is a thanking.
+The word "thank" is a thanking.
+The word "you" is a thanking.
 The word "no" is a refusal.
 When a line ends with "?", someone asks me.
 When a line starts with a gap, someone asks me.
 When every word of a line is a greeting or a name, someone greets me.
 When no other line fits, someone tells me.
 When every word of a line is an agreement, someone agrees with me.
+When every word of a line is a thanking, someone thanks me.
+When someone thanks me, I say "You are welcome.".
 When every word of a line is a refusal, someone disagrees with me.
 When someone greets me, I greet them back.
 When someone agrees with me, I do what I offered.
