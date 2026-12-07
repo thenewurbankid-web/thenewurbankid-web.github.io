@@ -46,6 +46,7 @@ details.how { font-size: 13px; color: var(--dim); margin-top: 6px; } details.how
     </select>
     <button class="btn sm primary" id="load" type="button">Load model</button><label title="Off (default): the model writes freely and Bigger asks about every word it does not know. On: the model may only use words from this chat and words Bigger knows."><input type="checkbox" id="lock"> lock model words (to compare)</label><span id="status">Not loaded. It runs in your browser (WebGPU), downloaded once.</span>
   </div>
+  <div id="loadprog"></div>
   <div id="chat" aria-live="polite"></div>
   <form id="f"><input id="q" type="text" autocomplete="off" placeholder="Ask Bigger, e.g. Can a kiwi fly?" aria-label="Ask Bigger"><button class="btn primary" type="submit">Send</button></form>
   <p class="hint" id="hint">Bigger answers only from lines it holds. When it does not know, it gives the model a sentence with blanks, reads the model's line back, and shows you the lines it would learn. Approve or reject each one. A reject asks why, and your reason goes into the next try.</p>
@@ -54,6 +55,7 @@ details.how { font-size: 13px; color: var(--dim); margin-top: 6px; } details.how
 <script src="../bigger.js"></script>
 <script src="../rag.js"></script>
 <script src="../llm.js"></script>
+<script src="../progress.js"></script>
 <script src="vocab-grammar.js"></script>
 <script src="blanks.js"></script>
 <script src="chat.js"></script>

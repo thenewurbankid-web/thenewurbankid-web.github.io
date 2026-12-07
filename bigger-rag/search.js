@@ -220,9 +220,10 @@ Rex can not climb.`;
   const isPhone = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) <= 4;
   async function loadModel() { const b = $('wlload'), st = $('wlstatus'), sel = $('wlmodel'); b.disabled = true; sel.disabled = true;
     for (let i = Math.max(0, SMALLER.indexOf(sel.value)); i < SMALLER.length; i++) { sel.value = SMALLER[i]; const name = modelName(); const t0 = Date.now();
-      try { await L.loadWebLLM(SMALLER[i], (x, t) => { st.textContent = `Loading ${name}: ${Math.round((x ?? 0) * 100)}% · ${Math.round((Date.now() - t0) / 1000)} s${t ? ` · ${String(t).replace(/\[.*?\]\s*/, '').slice(0, 70)}` : ''}`; });
-        st.textContent = `${name} is ready. It now answers Bigger's questions.`; setMode('small'); b.disabled = false; sel.disabled = false; return; }
-      catch (e) { const next = SMALLER[i + 1]; st.textContent = `${name} could not load here (${e.message}).${next ? ' Trying a smaller model…' : ''}`; if (!navigator.gpu || /WebGPU|adapter/i.test(e.message)) break; } }
+      const bar = window.ModelProgress && $('wlprog') ? window.ModelProgress.create($('wlprog'), name) : null; st.textContent = `${st.dataset.fail ? `${st.dataset.fail} ` : ''}Getting ${name} ready…`; st.dataset.fail = '';
+      try { await L.loadWebLLM(SMALLER[i], (x, t) => { if (bar) bar.update(x, t); else st.textContent = `Loading ${name}: ${Math.round((x ?? 0) * 100)}%`; });
+        bar?.done(`${name} is ready.`); st.textContent = `${name} is ready. It now answers Bigger's questions.`; setMode('small'); b.disabled = false; sel.disabled = false; return; }
+      catch (e) { const next = SMALLER[i + 1]; bar?.fail(`${name} could not load here.`); st.dataset.fail = `${name} could not load here (${e.message}), so I try a smaller one.`; st.textContent = `${name} could not load here (${e.message}).${next ? ' Trying a smaller model…' : ''}`; if (!navigator.gpu || /WebGPU|adapter/i.test(e.message)) break; } }
     st.textContent += ' No model runs in this browser, so Bigger reads Wikipedia and Wikidata by code. On a computer, Chrome or Edge can run it, or use Claude in Chrome.'; b.disabled = !navigator.gpu; sel.disabled = false; }
   /* Claude in Chrome as the model: Bigger's question waits here until Claude answers it with bigger_model_answer (from what it knows, or from a page it read) */
   const claudeQ = []; const CLAUDE_WAIT = 180, CLAUDE_FIRST = 30; /* seconds: Claude has 3 minutes per question, and 30 s to show up at all */

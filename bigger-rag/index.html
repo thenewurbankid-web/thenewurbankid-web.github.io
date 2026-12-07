@@ -95,6 +95,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
       </select><button class="btn sm primary" id="wlload" type="button">Load it</button>
       <span class="dim">or</span><button class="btn sm" id="usechrome" type="button">Use Claude in Chrome</button>
       <span id="wlstatus" class="dim"></span></div>
+    <div id="wlprog"></div>
     <span class="chip" id="chromechip" hidden></span>
     <div class="chatwin">
       <div class="chathead"><b>Bigger</b><span class="dim">answers only from its checked notes</span><button class="btn sm" id="replay" type="button">▶ Play the example</button></div>
@@ -148,6 +149,7 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
 <script src="rag.js"></script>
 <script src="dict.js"></script>
 <script src="llm.js"></script>
+<script src="progress.js"></script>
 <script src="search.js"></script>
 <script src="graph.js"></script>
 </body>
