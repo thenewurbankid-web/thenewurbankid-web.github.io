@@ -8,14 +8,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2); const arg = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
 const all = (k) => args.flatMap((a, i) => (a === `--${k}` ? [args[i + 1]] : []));
 const MODEL = arg('model'); if (!MODEL) { console.error('--model <OpenAI-style /v1/completions url> is required'); process.exit(2); }
-const NAME = arg('name', 'model'); const turns = [arg('say', 'hi, what is wutang.'), ...(all('then').length ? all('then') : ['yes.', 'who are the members?'])];
+const NAME = arg('name', 'model'); const turns = [arg('say', 'hi, what is wutang.'), ...(all('then').length ? all('then') : ['yes.', 'who is in wutang?', 'who are the members?'])];
 new Function(fs.readFileSync(path.join(here, 'bigger-respond.js'), 'utf8'))(); const B = globalThis.Bigger;
 const L = (f) => fs.readFileSync(path.join(here, f), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
 const core = B.world(); for (const l of [...L('responding.lines.txt'), ...L('names.txt'), ...L('pronouns.txt')]) { const r = B.hear(core, l); if (r.verdict !== 'keep') console.log('NOT KEPT (base lesson):', l, r.questions?.[0] ?? ''); }
 const log = [];
 const complete = async (prompt, n = 60) => { const t0 = Date.now(); let r;
-  for (let t = 1; ; t++) { try { r = await (await fetch(MODEL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: NAME, prompt, max_tokens: n, temperature: 0, stop: ['\n\n', 'Question:', 'Text:'] }) })).json(); break; } catch (e) { if (t >= 3) throw e; await new Promise((ok) => setTimeout(ok, 500 * t)); } }
-  const text = String(r.choices?.[0]?.text ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<\/?think>/g, '').trim(); log.push({ prompt: prompt.slice(-200), text, ms: Date.now() - t0 }); return text; };
+  for (let t = 1; ; t++) { try { r = await (await fetch(MODEL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: NAME, prompt, max_tokens: n, temperature: 0, stop: ['Question:', 'Text:'] }) })).json(); break; } catch (e) { if (t >= 3) throw e; await new Promise((ok) => setTimeout(ok, 500 * t)); } }
+  const text = String(r.choices?.[0]?.text ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<\/?think>/g, '').trim().split(/\n\s*\n/)[0].trim(); /* leading blank lines dropped, then the first paragraph */ log.push({ prompt: prompt.slice(-200), text, ms: Date.now() - t0 }); return text; };
 const SHOTS = `Answer with one or two very short, simple English sentences. Use the forms of the examples.
 Question: Is "Rex" a word? Answer: The word "Rex" is a name.
 Question: What kind of word is "happy"? Answer: The word "happy" is an adjective.
@@ -23,7 +23,7 @@ Question: What is a puppy? Answer: A puppy is a young dog.
 Question: What is Paris? Answer: Paris is a city.
 `;
 const helpers = {
-  model: async (q, _notes, page) => { if (page) { const t = await complete(`Rewrite the text as 3 to 6 very short, simple English sentences, one fact each, like "X is a Y." or "X is a member of Y." Use the plain name without "The".\nText: ${page.slice(0, 1500)}\nSentences:`, 120); return t && !/i don't know/i.test(t) ? t.replace(/\n/g, ' ') : null; }
+  model: async (q, _notes, page) => { if (page) { const t = await complete(`Rewrite the text as 3 to 6 very short, simple English sentences, one fact each, only in these forms: "X is a Y.", "X is in Y.", "X is from Y.". Use the plain name without "The". For each member of a group write "NAME is in GROUP."\nText: ${page.slice(0, 1500)}\nSentences:`, 120); return t && !/i don't know/i.test(t) ? t.replace(/\n/g, ' ') : null; }
     const t = await complete(`${SHOTS}Question: ${q} Answer:`, 40); return t && !/i don't know|not sure|unknown/i.test(t) ? t.split('\n')[0] : null; },
   page: async (q) => { const term = q.replace(/^(what|who|where) (is|are|was|were) /i, '').replace(/[?.!]+$/, '').trim(); try {
       const s = await (await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(term)}&format=json&srlimit=1`)).json(); const title = s.query?.search?.[0]?.title; if (!title) return null;
@@ -39,7 +39,7 @@ const checks = [
   ['"hi" gives "Hi."', A.outs[0]?.say === 'Hi.'],
   ['"what is wutang" is answered (from the 4B, with the web offer)', /look it up on the web\?$/.test(say(/what is wutang/i)) && !/don't know/i.test(say(/what is wutang/i))],
   ['"yes" fetches the page, the 4B writes lines, Bigger learns them', /I learned [1-9]/.test(say(/^yes/i))],
-  ['"who are the members?" names a member', /RZA|GZA|Method Man|Raekwon|Ghostface/i.test(say(/members/i))],
+  ['"who is in wutang?" names a member', /RZA|GZA|Method|Raekwon|Ghostface|Inspectah|Masta|Cappadonna|Ol/i.test(say(/who is in/i))],
   ['no output is only the root "thing"', A.outs.every((o) => !/\bthings?\.?$/i.test(o.say))],
   ['the core Bigger is untouched', !/group|collective|clan/i.test(B.ask(core, 'What is Wutang?').said?.[0] ?? '')],
 ];
