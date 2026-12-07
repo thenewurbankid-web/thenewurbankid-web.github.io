@@ -1,0 +1,32 @@
+/* Complete the sentence: the only thing the model is ever asked to do.
+   In:  { blank: 'A kiwi is a ___ because ___.', context: ['lines from the chat'], avoid: [{ line, why }] }
+   Out: { line: 'A kiwi is a bird because it has feathers.', fills: ['bird', 'it has feathers'], main, because, kept: true|false }
+   The model never answers the user and never picks a step. It fills blanks; Bigger reads what comes back.
+   Blanks.model(system, user) -> text can be swapped (tests use a mock; the page uses the in-browser model). */
+(() => {
+  const BLANK = '___';
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const fixedParts = (blank) => blank.split(BLANK).map((x) => x.trim()).filter(Boolean);
+  /* the fills, read back against the blank: every fixed word must still be there, in order */
+  function readFills(blank, text) {
+    const parts = blank.split(BLANK).map((x) => x.trim());
+    const re = new RegExp(`^\\s*${parts.map((p) => (p ? esc(p).replace(/\s+/g, '\\s+') : '')).join('\\s*(.+?)\\s*')}\\s*$`, 'i');
+    const m = re.exec(text.trim().replace(/\s+/g, ' ')); return m ? m.slice(1).map((x) => x.trim().replace(/[.!]$/, '')) : null; }
+  const SYSTEM = 'You fill blanks. You get ONE sentence with ___ blanks. Reply with that same sentence, every ___ replaced by a few short, plain words a child knows. Keep every other word exactly as it is. Reply with the one sentence only.';
+  function userPrompt(blank, context, avoid, again) {
+    const ctx = context.length ? `What we know:\n${context.map((l) => `- ${l}`).join('\n')}\n` : '';
+    const no = avoid.length ? `Do not say these again:\n${avoid.map((a) => `- "${a.line}"${a.why ? ` (no, because ${a.why})` : ''}`).join('\n')}\n` : '';
+    return `${ctx}${no}${again ? `You changed the fixed words last time. Keep these words exactly: ${fixedParts(blank).map((x) => `"${x}"`).join(', ')}.\n` : ''}Sentence: ${blank}`; }
+  const clean = (t) => String(t ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^["'\s]+|["'\s]+$/g, '').split('\n').map((x) => x.trim()).filter(Boolean)[0] ?? '';
+  async function complete({ blank, context = [], avoid = [] }) {
+    let text = clean(await Blanks.model(SYSTEM, userPrompt(blank, context, avoid, false))); let fills = readFills(blank, text);
+    if (!fills) { text = clean(await Blanks.model(SYSTEM, userPrompt(blank, context, avoid, true))); fills = readFills(blank, text); } /* one more try, told which words to keep */
+    const [main, because] = splitBecause(fills ? text : text);
+    return { line: text, fills: fills ?? [], main, because, kept: !!fills }; }
+  function splitBecause(line) { const m = /^(.*?)[,\s]+because\s+(.*)$/i.exec(String(line).trim()); return m ? [m[1].trim().replace(/[.,]$/, '') + '.', m[2].trim().replace(/[.!]$/, '')] : [String(line).trim(), null]; }
+  /* the in-browser model (WebLLM); Qwen3 is told not to think out loud */
+  let modelId = null;
+  async function webllmModel(system, user) { const L = window.LLM; const x = await L.complete({ kind: 'webllm', model: modelId }, system, /qwen3/i.test(modelId ?? '') ? `${user} /no_think` : user, 80); Blanks.tokens += (x.inTok ?? 0) + (x.outTok ?? 0); return x.text; }
+  const Blanks = { BLANK, complete, readFills, splitBecause, model: webllmModel, tokens: 0, use(id) { modelId = id; } };
+  window.Blanks = Blanks;
+})();
