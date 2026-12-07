@@ -68,7 +68,7 @@
     const m = big(task.mode === 'plan' ? `Step ${task.plan.length + 1}? Approve or reject:` : 'This is what I would learn. Approve or reject each line:'); m.append(list(props, task), howBox(how)); scroll(); }
   function howBox(lines) { const d = el('details', 'how'); d.append(el('summary', null, 'How I got this'), el('pre', null, lines.join('\n'))); return d; }
   function list(props, task) { const box = el('div', 'props'); task.open = props.filter((p) => p.can).length;
-    for (const p of props) { const r = el('div', `prop${p.can ? '' : ' cant'}`); r.append(el('span', 'l', p.line)); if (p.because) r.append(el('span', 'because', `because ${p.because}`));
+    for (const p of props) { const r = el('div', `prop${p.can ? '' : p.known ? ' known' : ' cant'}`); r.append(el('span', 'l', p.line)); if (p.because) r.append(el('span', 'because', `because ${p.because}`));
       if (p.can) { const ok = el('button', 'btn sm', 'Approve'), no = el('button', 'btn sm', 'Reject'); ok.type = no.type = 'button'; r.append(ok, no);
         ok.onclick = () => { r.classList.add('ok'); ok.remove(); no.remove(); if (p.step) task.plan.push({ step: p.line, because: p.because }); else { const t = tryLines([p.line]); if (t.kept && !t.already) teach(p.line); } r.querySelector('.st').textContent = p.step ? 'In the plan.' : 'Learned.'; decided(task); };
         no.onclick = () => { ok.remove(); no.remove(); r.classList.add('no'); const f = el('form'); const i = el('input'); i.placeholder = 'Why not? (it goes into the next try)'; const s = el('button', 'btn sm primary', 'Send'); f.append(i, s); r.append(f); i.focus();
