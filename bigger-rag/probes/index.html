@@ -40,6 +40,7 @@
   <label for="split">Cloze split for the logprob check</label>
   <select id="split"></select>
   <button id="go" disabled>Loading model…</button>
+  <div id="progress"></div>
   <div id="status"></div>
   <table id="out" hidden>
     <thead><tr><th>Fact</th><th>Probe score (layer <span id="layer"></span>)</th><th></th><th>Reads as</th></tr></thead>
@@ -47,6 +48,7 @@
   </table>
   <p id="cloze"></p>
 </main>
+<script src="../progress.js"></script>
 <script type="module">
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs';
 import { AutoTokenizer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
@@ -75,13 +77,45 @@ async function load() {
   status(`Loading graph, then 2.8 GB of weights from Hugging Face (${webgpu ? 'WebGPU' : 'WebAssembly'})…`);
   const gz = await fetch(GRAPH); if (!gz.ok) throw new Error('graph ' + gz.status);
   const graph = new Uint8Array(await new Response(gz.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-  session = await ort.InferenceSession.create(graph, {
-    executionProviders: webgpu ? ['webgpu', 'wasm'] : ['wasm'],
-    externalData: [{ path: 'model_q4f16.onnx_data', data: base + 'model_q4f16.onnx_data' }, { path: 'model_q4f16.onnx_data_1', data: base + 'model_q4f16.onnx_data_1' }],
-  });
+  const bar = window.ModelProgress?.create($('progress'), 'Qwen3 4B');
+  const names = ['model_q4f16.onnx_data', 'model_q4f16.onnx_data_1'];
+  const data = await fetchWeights(names.map((n) => base + n), bar);
+  bar?.update(0.5, 'Loading model into the GPU [1/2]');
+  try {
+    session = await ort.InferenceSession.create(graph, {
+      executionProviders: webgpu ? ['webgpu', 'wasm'] : ['wasm'],
+      externalData: names.map((path, i) => ({ path, data: data[i] })),
+    });
+  } catch (e) { bar?.fail('Could not load the model: ' + e.message); throw e; }
+  bar?.done('Qwen3 4B is ready.');
   meta = await fetch('./model/probe.json').then((r) => r.json()).catch(() => ({}));
   $('layer').textContent = meta.layer ?? '?';
   $('go').disabled = false; $('go').textContent = 'Read the word'; status('Ready.');
+}
+
+/* the 2.8 GB of weights, fetched by us so the bar can show real bytes; kept in this browser's Cache Storage so the next visit skips the download */
+const CACHE = 'bigger-probes-qwen3-4b-q4f16-v1';
+async function fetchWeights(urls, bar) {
+  const cache = await caches.open(CACHE).catch(() => null);
+  const hits = await Promise.all(urls.map((u) => cache?.match(u).catch(() => null) ?? null));
+  if (hits.every(Boolean)) { bar?.update(1, 'Weights from this browser\'s cache. 100% completed'); return Promise.all(hits.map(async (r) => new Uint8Array(await r.arrayBuffer()))); }
+  const res = await Promise.all(urls.map((u, i) => (hits[i] ? null : fetch(u))));
+  for (const r of res) if (r && !r.ok) throw new Error('weights ' + r.status);
+  const sizes = res.map((r) => (r ? Number(r.headers.get('content-length')) || 0 : 0));
+  const total = sizes.reduce((a, b) => a + b, 0); let got = 0;
+  const tick = () => { if (total) bar?.update(got / total, `Fetching param cache[${urls.length}]: ${Math.round(got / 1e6)}MB fetched. ${Math.min(99, Math.floor((got / total) * 100))}% completed`); };
+  const readOne = async (i) => { /* both files stream at once into one buffer each (sized from content-length, grown if needed) */
+    if (hits[i]) return new Uint8Array(await hits[i].arrayBuffer());
+    const reader = res[i].body.getReader(); let buf = new Uint8Array(sizes[i] || 64e6); let at = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break;
+      if (at + value.length > buf.length) { const big = new Uint8Array(Math.max(buf.length * 2, at + value.length)); big.set(buf.subarray(0, at)); buf = big; }
+      buf.set(value, at); at += value.length; got += value.length; tick(); }
+    buf = at === buf.length ? buf : buf.slice(0, at);
+    if (cache) cache.put(urls[i], new Response(buf)).catch(() => {}); /* no room: the next visit downloads again */
+    return buf; };
+  const out = await Promise.all(urls.map((_, i) => readOne(i)));
+  bar?.update(1, `Fetching param cache[${urls.length}/${urls.length}]: ${Math.round(got / 1e6)}MB fetched. 100% completed`);
+  return out;
 }
 
 async function forward(text, outputs) {
