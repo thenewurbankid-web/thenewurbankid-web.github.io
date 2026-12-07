@@ -27,6 +27,9 @@
   /* the in-browser model (WebLLM); Qwen3 is told not to think out loud */
   let modelId = null;
   async function webllmModel(system, user) { const L = window.LLM; const x = await L.complete({ kind: 'webllm', model: modelId }, system, /qwen3/i.test(modelId ?? '') ? `${user} /no_think` : user, 80); Blanks.tokens += (x.inTok ?? 0) + (x.outTok ?? 0); return x.text; }
-  const Blanks = { BLANK, complete, readFills, splitBecause, model: webllmModel, tokens: 0, use(id) { modelId = id; } };
+  /* the Cockpit's shape (agent-blanks.mjs): complete(story, sentence with "_") -> the full completed sentence */
+  async function completeSentence(story, sentence) { const ctx = Array.isArray(story) ? story : String(story ?? '').split(/\n+|(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+    return (await complete({ blank: String(sentence).replace(/(^|[^_])_(?!_)/g, `$1${BLANK}`), context: ctx })).line; }
+  const Blanks = { BLANK, complete, completeSentence, readFills, splitBecause, model: webllmModel, tokens: 0, use(id) { modelId = id; } };
   window.Blanks = Blanks;
 })();
