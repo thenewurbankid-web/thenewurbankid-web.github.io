@@ -55,7 +55,7 @@
     catch (e) { bar?.fail(`Could not load: ${e.message}`); st.textContent = `The model did not load (${e.message}). Bigger still talks and reads the web, without the model.`; b.disabled = false; } }
 
   /* ---------- start ---------- */
-  (async () => { for (const f of ['responding.lines.txt', 'names.txt', 'pronouns.txt']) files[f] = await (await fetch(`${f}?v=82c1b2d`, { cache: 'no-cache' })).text();
+  (async () => { for (const f of ['responding.lines.txt', 'names.txt', 'pronouns.txt']) files[f] = await (await fetch(`${f}?v=276ac37`, { cache: 'no-cache' })).text();
     const all = Object.values(files).join('\n'); $('lessons').value = all; build(all);
     $('use').onclick = () => { build($('lessons').value); $('chat').replaceChildren(); };
     $('reset').onclick = () => { $('lessons').value = all; build(all); $('chat').replaceChildren(); };

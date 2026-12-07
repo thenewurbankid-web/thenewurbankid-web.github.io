@@ -29,3 +29,4 @@ When the web does not know, I say what I do not know.
 When I fetched the web page, I ask the model to write it in short lines.
 When the model wrote short lines, I learn them.
 When I offered nothing, I say "I did not offer anything.".
+When a word is not in my words and it is close to one that is, I read it as that word.
