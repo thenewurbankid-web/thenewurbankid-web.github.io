@@ -105,6 +105,11 @@ footer { color: var(--dim); font-size: 13px; text-align: center; padding: 30px 0
       <div class="lint" id="qlint" aria-live="polite"></div>
     </div>
     <p class="hint dim">Ask with a question mark. Tell with a short line: <b>Kiwi is a bird.</b> · <b>Kiwi can't fly.</b> · <b>It has 2 legs.</b> ("it" is what you just talked about). A wiggly line marks a word Bigger can't read yet. Click it to define it.</p>
+    <details class="more selfd" id="selfd" open><summary>Bigger's lesson: who is who</summary>
+      <div class="box"><p class="dim">These lines tell Bigger who "you" and "I" are in the chat, and what its name is. Change a line and the chat works the new way: try <b>My name is Pip.</b>, or say <b>You are Pip.</b> in the chat. <b>I am Mia.</b> tells Bigger your name.</p>
+        <textarea id="selflesson" class="small" spellcheck="false" aria-label="Bigger's lesson: who is who"></textarea>
+        <div id="selfcheck"></div><div class="row"><button class="btn sm" id="selfreset" type="button">Put the lines back</button></div></div>
+    </details>
     <details class="wordcard" id="wordcard"><summary>Words that work, like a query language</summary><div id="wordcardbody"></div></details>
     <div class="tries" hidden><button type="button" data-q="What is Wu-Tang Clan?">What is Wu-Tang Clan?</button></div>
     <form id="tellf" class="tellf" hidden><input id="tl" type="text" autocomplete="off" aria-label="Tell Bigger a line"><button class="btn" type="submit">Tell</button><span class="dim" id="tellmsg"></span></form>
