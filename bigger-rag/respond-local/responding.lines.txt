@@ -1,0 +1,25 @@
+Bigger is a thing.
+The word "hi" is a greeting.
+The word "hello" is a greeting.
+The word "hey" is a greeting.
+The word "yes" is an agreement.
+The word "no" is a refusal.
+When a line ends with "?", someone asks me.
+When a line starts with a gap, someone asks me.
+When every word of a line is a greeting or a name, someone greets me.
+When no other line fits, someone tells me.
+When every word of a line is an agreement, someone agrees with me.
+When every word of a line is a refusal, someone disagrees with me.
+When someone greets me, I greet them back.
+When someone agrees with me, I do what I offered.
+When someone disagrees with me, I say "Okay.".
+When someone tells me, I hear it.
+When I can not read the line, I ask the model.
+When the model's answer can not be read, I ask the user.
+When someone asks me, I answer from my notes.
+When my notes do not answer, I ask the model.
+When the model answered a question, I ask "Should I also look it up on the web?" and offer to fetch the web page.
+When the model does not know, I search the web.
+When the web does not know, I say what I do not know.
+When I fetched the web page, I ask the model to write it in short lines.
+When the model wrote short lines, I learn them.
