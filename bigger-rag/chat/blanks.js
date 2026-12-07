@@ -18,12 +18,12 @@
     const no = avoid.length ? `Do not say these again:\n${avoid.map((a) => `- "${a.line}"${a.why ? ` (no, because ${a.why})` : ''}`).join('\n')}\n` : '';
     return `${ctx}${no}${again ? `You changed the fixed words last time. Keep these words exactly: ${fixedParts(blank).map((x) => `"${x}"`).join(', ')}.\n` : ''}Sentence: ${blank}`; }
   const clean = (t) => String(t ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^["'\s]+|["'\s]+$/g, '').split('\n').map((x) => x.trim()).filter(Boolean)[0] ?? '';
-  /* constrained (the default, owner Dec 7 02:48): the fills may only use the session's and Bigger's words, enforced by a grammar the
-     model decodes under; a word outside comes out as <word> and goes back as a question. free: the same ask with no grammar, the comparison arm */
-  async function complete({ blank, context = [], avoid = [], allowed = [], free = false }) {
+  /* free writing, then Bigger's post-check (the default since Dec 7 03:35: a hard lock bent meaning, 25/37 faithful locked vs 34/37 free):
+     every word outside the session's and Bigger's words comes back as a question. lock (opt-in): the fills may only use those words, by a grammar */
+  async function complete({ blank, context = [], avoid = [], allowed = [], lock = false }) {
     const V = window.VocabGrammar; const words = [...allowed, ...context.flatMap((l) => String(l).match(/[A-Za-z][A-Za-z'-]*/g) ?? []), ...(String(blank).match(/[A-Za-z][A-Za-z'-]*/g) ?? [])];
-    const grammar = free || !V ? null : V.grammarOf(String(blank).split(BLANK).join('_'), words); const system = free || !V ? SYSTEM : `${SYSTEM} ${V.FLAG_RULE}`;
-    const ask = async (again) => { const raw = clean(await Blanks.model(system, userPrompt(blank, context, avoid, again), grammar)); return V ? V.outsideOf(raw, words) : { line: raw, outside: [] }; };
+    const grammar = !lock || !V ? null : V.grammarOf(String(blank).split(BLANK).join('_'), words); const system = !lock || !V ? SYSTEM : `${SYSTEM} ${V.FLAG_RULE}`;
+    const ask = async (again) => { const raw = clean(await Blanks.model(system, userPrompt(blank, context, avoid, again), grammar)); return V ? V.outsideOf(raw, words, { plain: true }) : { line: raw, outside: [] }; }; /* the post-check: every word outside the chat's and Bigger's words comes back as a question */
     let o = await ask(false); let fills = readFills(blank, o.line);
     if (!fills) { o = await ask(true); fills = readFills(blank, o.line); } /* one more try, told which words to keep */
     const [main, because] = splitBecause(o.line);

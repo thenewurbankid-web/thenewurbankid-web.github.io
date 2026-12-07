@@ -44,7 +44,7 @@ details.how { font-size: 13px; color: var(--dim); margin-top: 6px; } details.how
       <option value="Qwen3-4B-q4f16_1-MLC">Qwen3 4B (about 2.5 GB)</option>
       <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">Qwen2.5 0.5B (small, quick)</option>
     </select>
-    <button class="btn sm primary" id="load" type="button">Load model</button><label title="Off: the model may only use words from this chat and words Bigger knows; a new word comes out marked and Bigger asks about it."><input type="checkbox" id="free"> free model words (to compare)</label><span id="status">Not loaded. It runs in your browser (WebGPU), downloaded once.</span>
+    <button class="btn sm primary" id="load" type="button">Load model</button><label title="Off (default): the model writes freely and Bigger asks about every word it does not know. On: the model may only use words from this chat and words Bigger knows."><input type="checkbox" id="lock"> lock model words (to compare)</label><span id="status">Not loaded. It runs in your browser (WebGPU), downloaded once.</span>
   </div>
   <div id="chat" aria-live="polite"></div>
   <form id="f"><input id="q" type="text" autocomplete="off" placeholder="Ask Bigger, e.g. Can a kiwi fly?" aria-label="Ask Bigger"><button class="btn primary" type="submit">Send</button></form>

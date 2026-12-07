@@ -1,10 +1,11 @@
-/* Copied from the Cockpit (construct-private packages/line-cockpit/server/vocab-grammar.mjs, line/cockpit-react 32db4dc95), unchanged but for
-   the export lines: the small model may only say the session's and Bigger's words; a word outside comes out as <word>. */
+/* Copied from the Cockpit (construct-private packages/line-cockpit/server/vocab-grammar.mjs, line/cockpit-react b1b830721), unchanged but for
+   the export lines: the post-check (default) and the opt-in lock on the small model's words. */
 (() => {
-// @step check: the small model may only say words the session and Bigger know (owner 2026-12-07 02:48 "the neural network output
-//   constrained to session and bigger vocab is the way", "we should be the pluggable symbolic model for a neuro"): an incomplete
-//   sentence becomes a grammar whose fixed parts are the sentence's own words and whose "_" fills are runs of allowed words; a word
-//   outside the set can only come out marked <like this>, and the mark comes back as a question for Bigger
+// @step check: the small model's words are held to the words the session and Bigger know (owner 2026-12-07 02:48 "the neural
+//   network output constrained to session and bigger vocab is the way"). Two ways: the POST-CHECK (default since 03:35: the model
+//   writes freely, and every word outside the set comes back as a question for Bigger) and the LOCK (opt-in: a grammar whose "_"
+//   fills are runs of allowed words; a word outside the set can only come out marked <like this>). The lock bent meaning in two
+//   trials ("two" -> "tweets"; 25/37 faithful locked vs 34/37 free), so it is not the default
 // @pattern interpreter: one tiny grammar language (GBNF / XGrammar EBNF, the same syntax both runtimes read) built from data, never
 //   hand-written per sentence
 // @pattern adapter: the same grammar string drives WebLLM in the browser (response_format grammar) and llama.cpp in a test run
@@ -34,15 +35,17 @@ function grammarOf(blank, allowed, { flag = true, most = 24 } = {}) {
   ].join('\n');
 }
 
-/** The words the model marked as outside the set (<word>), and the sentence with the marks taken off. allowed: a marked word that
- *  is in the set after all (the model may mark one it did not need to) is not a question. */
-function outsideOf(line, allowed = []) {
-  const ok = new Set(wordSet(allowed));
-  const outside = [...new Set([...String(line ?? '').matchAll(/<([a-z]+)>/g)].map((m) => m[1]))].filter((w) => !ok.has(w));
+/** The words outside the set, and the sentence with any <marks> taken off. Marked words (the lock) always count; plain: also every
+ *  unmarked word of the line (the post-check, when no reader is at hand). A word that is in the set after all is not a question. */
+function outsideOf(line, allowed = [], { plain = false } = {}) {
+  const ok = new Set(wordSet(allowed)); const text = String(line ?? '');
+  const marked = [...text.matchAll(/<([a-z]+)>/g)].map((m) => m[1]);
+  const free = plain ? (text.replace(/<[a-z]+>/g, ' ').toLowerCase().match(/[a-z][a-z'-]*/g) ?? []) : [];
+  const outside = [...new Set([...marked, ...free])].filter((w) => !ok.has(w));
   return { line: String(line ?? '').replace(/<([a-z]+)>/g, '$1'), outside };
 }
 
-/** The one sentence the system prompt adds when the output is constrained, so the model knows the mark exists. */
+/** The one sentence the system prompt adds when the output is locked, so the model knows the mark exists. */
 const FLAG_RULE = 'Use only words from the story. If you truly need a word the story does not use, write it in angle brackets, like <word>.';
 
 window.VocabGrammar = { wordSet, grammarOf, outsideOf, FLAG_RULE };
