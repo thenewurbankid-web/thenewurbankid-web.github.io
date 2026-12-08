@@ -68,7 +68,7 @@ const FourB = (() => {
     if (m) { // "Can <subject> <verb...>?": subject = longest leading run of words Bigger knows as one thing
       const ws = m[2].split(/\s+/); let k = 1; for (let i = ws.length - 1; i >= 1; i--) if (b.store.has(ws.slice(0, i).join(' ').toLowerCase())) { k = i; break; }
       const own = `${(m[1] + ws.slice(0, k).join(' ')).replace(/^./, c => c.toUpperCase())} can ${ws.slice(k).join(' ')}.`;
-      return d && /^[A-Z].*\.$/.test(d) ? d : own; }
+      return d && /^[A-Z].*\.$/.test(d) && d === own ? d : own; }
     if (d && /^[A-Z].*\.$/.test(d)) return d; const st = statement(q); return st && bag(st) === bag(q) ? st : st; }
   return { load, check, rewrite, doubtLine, get ready() { return !!engine; }, MODEL };
 })();
