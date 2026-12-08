@@ -42,6 +42,8 @@ button.ghost{background:var(--accbg);color:var(--acc)}
 .fourb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
 .fourb input{flex:none;width:20px;height:20px;accent-color:var(--acc)}
 .fourb label{flex:1 1 0}
+.fourb .opt{flex-basis:100%;display:flex;gap:8px;align-items:center}
+fieldset.fourb{display:flex;flex-wrap:wrap;gap:4px}
 .learn{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--accbg);border-radius:6px;font-size:14px}
 .learn ol{margin:4px 0 0;padding-inline-start:20px}
 #steps{font-size:14px;color:var(--mute);min-height:1.4em}
@@ -58,7 +60,16 @@ button.ghost{background:var(--accbg);color:var(--acc)}
 <div class="grid">
 <section class="card" aria-label="Ask">
 <h2>Ask a question</h2>
-<div class="fourb"><input type="checkbox" id="use4b"><label for="use4b"><b>Ask the 4B when Bigger does not know</b> (Qwen3-4B in this browser, about 2.5 GB once, then cached; needs WebGPU). Bigger sends only its own doubt line, checks the answer, and keeps it as a guess.</label><div id="fourbProg" style="flex-basis:100%"></div><div id="fourbStatus" class="small"></div></div><div id="steps" aria-live="polite"></div>
+<fieldset class="fourb"><legend><b>Teacher when Bigger does not know</b></legend>
+<label class="opt"><input type="radio" name="teacher" value="none" checked> None: Bigger says it does not know</label>
+<label class="opt"><input type="radio" name="teacher" value="4b"> The 4B in this browser (Qwen3-4B, about 2.5 GB once, then cached; needs WebGPU)</label>
+<label class="opt"><input type="radio" name="teacher" value="chrome"> Claude in Chrome (answers through this page's tools)</label>
+<p class="small" style="flex-basis:100%;margin:4px 0 0">Bigger sends only its own doubt line, checks the answer, and keeps it as a guess marked with the teacher's name.</p>
+<div id="fourbProg" style="flex-basis:100%"></div><div id="fourbStatus" class="small"></div>
+<div id="chromeBox" hidden style="flex-basis:100%"><p class="small" style="margin:6px 0">Give Claude in Chrome this prompt, with this tab open:</p>
+<pre id="chromePrompt" style="white-space:pre-wrap;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">On this tab, be Bigger's teacher. Call bigger_guide first (or window.bigger.guide() if you have no page tools), then keep answering every question in bigger_pending with bigger_answer until none are left.</pre>
+<div class="row"><button type="button" class="ghost" id="copyPrompt">Copy prompt</button></div>
+<p class="small" style="margin:8px 0 2px">Open questions for Claude:</p><ul id="pending" class="why plain"><li>None right now.</li></ul></div></fieldset><div id="steps" aria-live="polite"></div>
 <form id="ask"><input id="q" autocomplete="off" placeholder="Can a plant grow in the dark?" aria-label="Question"><button>Ask</button></form>
 <div class="chips" id="starters"></div>
 <p class="small">Use words Bigger knows (listed under the taught lines). Try a question it was never told, or a silly one.</p>
@@ -75,10 +86,10 @@ button.ghost{background:var(--accbg);color:var(--acc)}
 <div id="addStatus" class="small"></div>
 <h2 style="margin-top:16px">Words it knows from these lines</h2>
 <div id="words"></div>
-<div id="learnedBox" hidden><h2 style="margin-top:16px">Learned from the 4B (guesses)</h2><ul id="learned" class="why plain"></ul></div>
+<div id="learnedBox" hidden><h2 style="margin-top:16px">Learned from a teacher (guesses)</h2><ul id="learned" class="why plain"></ul></div>
 </aside>
 </div>
-<p class="small" style="margin-top:20px">A reading test of what Bigger was taught, not advice of any kind (medical or otherwise). Private preview for peer review. Bigger engine 2.0.0 (c98e33c), open source.</p>
+<p class="small" style="margin-top:20px">A reading test of what Bigger was taught, not advice of any kind (medical or otherwise). Private preview for peer review. Bigger engine 2.0.0 (a3c8878), open source.</p>
 </div>
 <script src="bigger.js"></script><script src="/bigger-rag/progress.js"></script><script src="fourb.js"></script>
 <script>
@@ -91,9 +102,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">"
 let b = null; const WITH4B = true; let use4B = false;
 const step = t => { const e = $("steps"); if (e) e.textContent = t; };
 const sentences = t => t.split(/\n+/).flatMap(p => p.match(/[^.?!]+[.?!]+|[^.?!]+$/g) ?? []).map(x => x.replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/^[\s*•-]+/, '').trim()).filter(x => x.length > 2);
-function addLearned(line, ev, note) { $("learnedBox").hidden = false; const li = document.createElement("li"); li.textContent = `${line}  (from the 4B${note ? ", " + note : ""}${ev?.p ? ", " + ev.p.map(p=>Math.round(p*100)+"%").join(" and ") : ""})`; $("learned").appendChild(li); }
+function addLearned(line, ev, note) { $("learnedBox").hidden = false; const li = document.createElement("li"); li.textContent = `${line}  (from ${ev?.by ?? FourB.label()}${note ? ", " + note : ""}${ev?.p ? ", " + ev.p.map(p=>Math.round(p*100)+"%").join(" and ") : ""})`; $("learned").appendChild(li); }
 async function teach(text) {
-  b = B.create({}); const lines = text.split("\n").map(s=>s.trim()).filter(s=>s && !s.startsWith("#"));
+  b = B.create({}); b.curious = false; const lines = text.split("\n").map(s=>s.trim()).filter(s=>s && !s.startsWith("#"));
   let ok = 0; const refused = [];
   for (const l of lines) { const r = await B.respond(b, l); r.reply.some(x=>x.kind==="question") ? refused.push(`${l} → ${r.say}`) : ok++; }
   $("status").innerHTML = `${ok} of ${lines.length} lines kept.` + (refused.length ? `<br>Not kept, Bigger asked instead:<br>${refused.map(esc).join("<br>")}` : "");
@@ -106,20 +117,20 @@ async function addText(text) {
   for (const [i, l0] of ss.entries()) { const l = /[.?!]$/.test(l0) ? l0 : l0 + ".";
     $("addStatus").textContent = `Reading ${i + 1} of ${ss.length}…`;
     const r = await B.respond(b, l); if (!r.reply.some(x => x.kind === "question")) { kept++; continue; }
-    if (use4B && FourB.ready) { $("addStatus").textContent = `Asking the 4B to rewrite sentence ${i + 1} of ${ss.length} as short lines…`;
+    if (use4B && FourB.ready) { $("addStatus").textContent = `Asking ${FourB.label()} to rewrite sentence ${i + 1} of ${ss.length} as short lines…`;
       const lines = await FourB.rewrite(l); let any = false;
-      for (const x of lines) { const g = await B.learnLine(b, x, { by: "4B", rewrote: l }); if (g.read) { any = true; viaB.push(x); addLearned(x, null, "rewritten from your text"); } }
+      for (const x of lines) { const g = await B.learnLine(b, x, { by: FourB.label(), rewrote: l }); if (g.read) { any = true; viaB.push(x); addLearned(x, null, "rewritten from your text"); } }
       if (!any) notRead.push(l); } else notRead.push(l); }
   const ws = [...new Set((($("lines").value + " " + text).toLowerCase().match(/[a-z0-9]+/g) ?? []))].sort(); $("words").innerHTML = ws.map(w=>`<span>${esc(w)}</span>`).join("");
-  $("addStatus").innerHTML = `${kept} of ${ss.length} sentences read and kept.` + (viaB.length ? ` ${viaB.length} more lines kept from the 4B's rewrites (marked as guesses).` : "") + (notRead.length ? `<br>Not read (${notRead.length}):<br>${notRead.slice(0, 40).map(esc).join("<br>")}` : "");
+  $("addStatus").innerHTML = `${kept} of ${ss.length} sentences read and kept.` + (viaB.length ? ` ${viaB.length} more lines kept from the teacher's rewrites (marked as guesses).` : "") + (notRead.length ? `<br>Not read (${notRead.length}):<br>${notRead.slice(0, 40).map(esc).join("<br>")}` : "");
 }
 async function ask(q) {
   q = q.trim(); if (!q) return;
   let r = await B.respond(b, q); let learned = null;
   if (use4B && FourB.ready && r.reply.some(x => x.kind === "question") && !r.reply.some(x => x.kind === "fact")) {
     const d = FourB.doubtLine(q, (await B.doubt(b, q)).doubt, b);
-    if (d && /^[A-Z].*\.$/.test(d)) { step(`My doubt: "${d}"`);
-      const c = await FourB.check(b, d, step); learned = { doubt: d, ...c };
+    if (d && /^[A-Z].*\.$/.test(d)) { step(FourB.backend === "chrome" ? `My doubt: "${d}". Waiting for Claude in Chrome to answer (see the open questions above).` : `My doubt: "${d}"`);
+      const c = await FourB.check(b, d, step); learned = { doubt: d, by: FourB.label(), ...c };
       if (c.ok) { const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); } } }
     step(""); }
   const parts = r.reply.map(x => {
@@ -127,19 +138,49 @@ async function ask(q) {
     const why = (x.lines?.length ? x.lines : (x.because ?? []).filter(Boolean));
     return `<div class="say">${esc(x.say)}${tag}</div>` + (why.length ? `<ul class="why">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>` : (x.kind==="question" ? '<p class="small">No taught line covers this, so Bigger asks instead of guessing.</p>' : ""));
   }).join("");
-  const lb = learned ? `<div class="learn"><b>${learned.ok && learned.read ? `Learned from the 4B as a guess: ${esc(learned.line)}` : `I asked the 4B about my doubt "${esc(learned.doubt)}", but its answer did not pass my checks, so I keep it as a question.`}</b><ol>${learned.trail.map(t=>`<li>${esc(t)}</li>`).join("")}</ol><span class="small">Only my doubt line went to the 4B, never your question.</span></div>` : "";
+  const lb = learned ? `<div class="learn"><b>${learned.ok && learned.read ? `Learned from ${esc(learned.by)} as a guess: ${esc(learned.line)}` : `I asked ${esc(learned.by)} about my doubt "${esc(learned.doubt)}", but its answer did not pass my checks, so I keep it as a question.`}</b><ol>${learned.trail.map(t=>`<li>${esc(t)}</li>`).join("")}</ol><span class="small">Only my doubt line went to ${esc(learned.by)}, never your question.</span></div>` : "";
   const d = document.createElement("div"); d.className = "turn"; d.innerHTML = `<div class="you">${esc(q)}</div>${parts}${lb}`; $("log").appendChild(d);
 }
 $("starters").innerHTML = STARTERS.map(s=>`<button type="button">${esc(s)}</button>`).join("");
 $("starters").addEventListener("click", e => { if (e.target.tagName==="BUTTON") { $("q").value = e.target.textContent; ask(e.target.textContent); } });
 $("ask").addEventListener("submit", e => { e.preventDefault(); ask($("q").value); $("q").select(); });
 $("add").addEventListener("click", async () => { $("add").disabled = true; try { await addText($("paste").value); } finally { $("add").disabled = false; } });
-if (WITH4B) $("use4b").addEventListener("change", async e => { if (!e.target.checked) { use4B = false; return; }
-  if (!navigator.gpu) { e.target.checked = false; $("fourbStatus").textContent = "This browser has no WebGPU, so the 4B can not run here. Try Chrome or Edge on a laptop."; return; }
-  if (FourB.ready) { use4B = true; return; }
-  e.target.disabled = true; const bar = ModelProgress.create($("fourbProg"), "Qwen3 4B");
-  try { await FourB.load(bar.update); bar.done("Qwen3 4B is ready. It is asked only when Bigger does not know."); use4B = true; }
-  catch (err) { bar.fail(`Could not load the 4B: ${err.message ?? err}`); e.target.checked = false; } finally { e.target.disabled = false; } });
+if (WITH4B) {
+  const showPending = () => { const ps = FourB.list(); $("pending").innerHTML = ps.length ? ps.map(p => `<li>#${p.id}: ${esc(p.question)}</li>`).join("") : "<li>None right now.</li>"; };
+  FourB.onChange = showPending;
+  document.querySelectorAll('input[name="teacher"]').forEach(r => r.addEventListener("change", async e => { const v = e.target.value;
+    $("chromeBox").hidden = v !== "chrome"; $("fourbStatus").textContent = "";
+    if (v === "none") { use4B = false; return; }
+    if (v === "chrome") { FourB.useChrome(); use4B = true; showPending(); return; }
+    FourB.use4B();
+    if (!navigator.gpu) { $("fourbStatus").textContent = "This browser has no WebGPU, so the 4B can not run here. Try Chrome or Edge on a laptop."; document.querySelector('input[name="teacher"][value="none"]').checked = true; use4B = false; return; }
+    if (FourB.ready) { use4B = true; return; }
+    const bar = ModelProgress.create($("fourbProg"), "Qwen3 4B");
+    try { await FourB.load(bar.update); bar.done("Qwen3 4B is ready. It is asked only when Bigger does not know."); use4B = FourB.backend === "4b" || use4B; }
+    catch (err) { bar.fail(`Could not load the 4B: ${err.message ?? err}`); document.querySelector('input[name="teacher"][value="none"]').checked = true; use4B = false; } }));
+  $("copyPrompt").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("chromePrompt").textContent); $("copyPrompt").textContent = "Copied"; } catch { $("copyPrompt").textContent = "Select the text and copy it"; } });
+  // Page tools for Claude in Chrome: WebMCP where the browser has it, and window.bigger for page scripts
+  const lastReply = new Map();
+  const TOOLS = [
+    { name: "bigger_guide", description: "How to teach Bigger on this page. Call first.", inputSchema: { type: "object", properties: {} },
+      run: async () => ({ guide: "You are Bigger's teacher. Bigger is a store of plain-English lines; it answers only from them and shows its reasons. When it does not know, it asks you its own doubt line (never the user's question). Loop: call bigger_pending; answer each question with bigger_answer (yes or no plus how sure you are, 0-100; for kind 'lines', give short lines in Bigger's shapes). Bigger runs its checks (a second wording, a meaning check for 'is a', a clash check for 'has') and keeps what passes as a guess marked 'from Claude in Chrome'. Answer from your own knowledge, honestly; say no or low sureness when unsure. Use bigger_ask to ask Bigger a question yourself, bigger_teach to give it lines or a passage, bigger_learned to see what it kept.", teacher: FourB.backend === "chrome" && use4B ? "Claude in Chrome is selected" : "Select the 'Claude in Chrome' teacher on the page first (or call bigger_use_claude)." }) },
+    { name: "bigger_use_claude", description: "Select Claude in Chrome as Bigger's teacher on this page.", inputSchema: { type: "object", properties: {} },
+      run: async () => { const r = document.querySelector('input[name="teacher"][value="chrome"]'); r.checked = true; r.dispatchEvent(new Event("change")); return { ok: true }; } },
+    { name: "bigger_pending", description: "The questions Bigger is waiting on you to answer (its own doubt lines and check questions).", inputSchema: { type: "object", properties: {} },
+      run: async () => ({ pending: FourB.list() }) },
+    { name: "bigger_answer", description: "Answer one pending question by id. For yes/no questions give answer 'yes' or 'no' and sure 0-100. For kind 'lines' give the lines as answer.", inputSchema: { type: "object", properties: { id: { type: "number" }, answer: { type: "string" }, sure: { type: "number" } }, required: ["id", "answer"] },
+      run: async ({ id, answer, sure }) => { const r = FourB.answer(id, answer, sure); await new Promise(z => setTimeout(z, 400)); return { ...r, pending: FourB.list() }; } },
+    { name: "bigger_ask", description: "Ask Bigger a question, as the user would. Returns its reply if it has one now; otherwise its doubt questions appear in bigger_pending. Call again after answering to get the final reply.", inputSchema: { type: "object", properties: { question: { type: "string" } }, required: ["question"] },
+      run: async ({ question }) => { if (!lastReply.has(question)) { lastReply.set(question, null); ask(question).then(() => lastReply.set(question, $("log").lastElementChild?.innerText ?? "")); }
+        await new Promise(z => setTimeout(z, 800)); const r = lastReply.get(question); if (r !== null) lastReply.delete(question); return r !== null ? { reply: r } : { status: "waiting on your answers", pending: FourB.list() }; } },
+    { name: "bigger_teach", description: "Give Bigger lines or a passage to read (same as the paste box).", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+      run: async ({ text }) => { addText(text); await new Promise(z => setTimeout(z, 800)); return { status: $("addStatus").innerText, pending: FourB.list() }; } },
+    { name: "bigger_learned", description: "Lines Bigger kept from a teacher, as guesses.", inputSchema: { type: "object", properties: {} },
+      run: async () => ({ learned: [...$("learned").querySelectorAll("li")].map(li => li.textContent) }) } ];
+  window.bigger = Object.fromEntries(TOOLS.map(t => [t.name.replace("bigger_", ""), (x) => t.run(x ?? {})]));
+  const mc = navigator.modelContext; if (mc) { const defs = TOOLS.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, execute: async input => { try { return { content: [{ type: "text", text: JSON.stringify(await t.run(input ?? {})) }] }; } catch (e) { return { content: [{ type: "text", text: `Error: ${e.message}` }], isError: true }; } } }));
+    try { if (mc.provideContext) mc.provideContext({ tools: defs }); else for (const d of defs) mc.registerTool(d); } catch (e) { console.warn("WebMCP registration failed:", e); } }
+}
 $("teach").addEventListener("click", () => teach($("lines").value));
 $("reset").addEventListener("click", () => { $("lines").value = LESSON; teach(LESSON); });
 $("lines").value = LESSON; teach(LESSON);

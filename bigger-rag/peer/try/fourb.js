@@ -1,20 +1,31 @@
-/* The 4B helper for Try Bigger. Bigger never sends the user's question: only its own doubt line, with what it already
+/* The teacher for Try Bigger: the 4B in this browser, or Claude in Chrome through the page's tools. Bigger never sends the user's question: only its own doubt line, with what it already
    knows about the word. Answers pass the same checks as the research runs (two wordings agree, p>=0.6 each, product>=0.6;
-   meaning check for "is a"; clash check for "has"), then go in as guesses marked "from the 4B". */
+   meaning check for "is a"; clash check for "has"), then go in as guesses marked with the teacher's name. */
 const FourB = (() => {
   const MODEL = 'Qwen3-4B-q4f16_1-MLC', URL = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
   let engine = null, loading = null; const memo = new Map();
+  let backend = '4b'; const pending = new Map(); let pid = 0; let onChange = () => {};
+  const label = () => backend === 'chrome' ? 'Claude in Chrome' : 'the 4B';
+  function useChrome() { backend = 'chrome'; } function use4B() { backend = '4b'; }
+  // Claude in Chrome: each question waits here until Claude answers it through the page's tools
+  function wait(q, kind) { return new Promise(res => { const id = ++pid; pending.set(id, { id, question: q, kind, res, since: Date.now() }); onChange(); }); }
+  function list() { return [...pending.values()].map(({ id, question, kind }) => ({ id, question, kind, how: kind === 'lines' ? 'answer with short lines, one per line, each like "A X is a Y." / "A X has Y." / "A X can Y." / "A X can not Y."' : 'answer yes or no, plus how sure you are (0-100)' })); }
+  function answer(id, text, sure) { const p = pending.get(+id); if (!p) return { ok: false, why: `No open question ${id}.` };
+    pending.delete(+id); onChange();
+    if (p.kind === 'lines') p.res(String(text ?? '')); else p.res({ a: String(text ?? ''), p: Math.max(0, Math.min(100, +sure || 0)) / 100 });
+    return { ok: true }; }
   const SYS = 'You answer briefly and plainly. /no_think';
   async function load(onProgress) { if (engine) return engine; if (loading) return loading;
     loading = (async () => { const lib = await import(URL); engine = await lib.CreateMLCEngine(MODEL, { initProgressCallback: r => onProgress?.(r.progress ?? 0, r.text ?? '') }); return engine; })();
     try { return await loading; } catch (e) { loading = null; throw e; } }
-  // one question, returns {a, p}: a = the reply text, p = probability of its first real word
-  async function ask(q, maxTokens = 6) { if (memo.has(q)) return memo.get(q); if (!engine) throw new Error('The 4B is not loaded.');
+  async function ask(q, maxTokens = 6) { const key = backend + q; if (memo.has(key)) return memo.get(key);
+    if (backend === 'chrome') { const out = await wait(q, 'yesno'); memo.set(key, out); return out; }
+    if (!engine) throw new Error('The 4B is not loaded.');
     const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: SYS }, { role: 'user', content: q }], temperature: 0, max_tokens: maxTokens + 8, logprobs: true, top_logprobs: 1, extra_body: { enable_thinking: false } });
     const raw = r.choices?.[0]?.message?.content ?? ''; const a = raw.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     const toks = (r.choices?.[0]?.logprobs?.content ?? []).filter(t => /[a-z]/i.test(t.token) && !/think/.test(t.token));
-    const out = { a, p: toks.length ? Math.exp(toks[0].logprob) : 0 }; memo.set(q, out); return out; }
-  async function free(q, maxTokens = 160) { if (!engine) throw new Error('The 4B is not loaded.');
+    const out = { a, p: toks.length ? Math.exp(toks[0].logprob) : 0 }; memo.set(key, out); return out; }
+  async function free(q, maxTokens = 160) { if (backend === 'chrome') return wait(q, 'lines'); if (!engine) throw new Error('The 4B is not loaded.');
     const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: SYS }, { role: 'user', content: q }], temperature: 0, max_tokens: maxTokens, extra_body: { enable_thinking: false } });
     return (r.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(); }
   const yn = a => /^\W*(yes|true)\b/i.test(a) ? 'yes' : /^\W*(no|false)\b/i.test(a) ? 'no' : 'dk';
@@ -36,22 +47,22 @@ const FourB = (() => {
   async function check(b, doubt, log) { const s = shape(doubt); const trail = [];
     if (!s) return { ok: false, trail: [`My doubt "${doubt}" is not in a shape I can check.`] };
     const ctx = context(b, s.x); const q1 = `${ctx}I am not sure about this line: "${doubt}" Is it true? Answer yes or no.`;
-    log?.(`Asking the 4B: ${q1}`); const a1 = await ask(q1); const v = yn(a1.a); trail.push(`I asked: "${q1}" The 4B said "${a1.a}" (${pc(a1.p)}).`);
-    if (v === 'dk') return { ok: false, trail: [...trail, 'Its answer was not a yes or no.'] };
+    log?.(`Asking the 4B: ${q1}`); const a1 = await ask(q1); const v = yn(a1.a); trail.push(`I asked: "${q1}" ${label()[0].toUpperCase() + label().slice(1)} said "${a1.a}" (${pc(a1.p)}).`);
+    if (v === 'dk') return { ok: false, trail: [...trail, 'The answer was not a yes or no.'] };
     const line = v === 'yes' ? doubt : negate(doubt, s);
-    const q2 = `True or false: ${line}`; log?.(`Asking the 4B: ${q2}`); const a2 = await ask(q2); trail.push(`I asked: "${q2}" The 4B said "${a2.a}" (${pc(a2.p)}).`);
-    if (yn(a2.a) !== 'yes' || a1.p < 0.6 || a2.p < 0.6 || a1.p * a2.p < 0.6) return { ok: false, trail: [...trail, 'The two answers do not agree, or the 4B is not sure enough.'] };
-    const ev = { by: '4B', model: MODEL, asked: [q1, q2], said: [a1.a, a2.a], p: [a1.p, a2.p] };
+    const q2 = `True or false: ${line}`; log?.(`Asking the 4B: ${q2}`); const a2 = await ask(q2); trail.push(`I asked: "${q2}" ${label()[0].toUpperCase() + label().slice(1)} said "${a2.a}" (${pc(a2.p)}).`);
+    if (yn(a2.a) !== 'yes' || a1.p < 0.6 || a2.p < 0.6 || a1.p * a2.p < 0.6) return { ok: false, trail: [...trail, `The two answers do not agree, or ${label()} is not sure enough.`] };
+    const ev = { by: label(), model: backend === 'chrome' ? 'Claude in Chrome' : MODEL, asked: [q1, q2], said: [a1.a, a2.a], p: [a1.p, a2.p] };
     if (s.kind === 'is') { const q3 = `Context: the word "${s.x}" is being used in the meaning that goes with "${s.y}", if it has such a meaning. In that meaning, is ${art(s.x)} ${s.ya ? s.ya + ' ' : ''}${s.y}? Answer yes or no.`;
-      log?.('Meaning check'); const a3 = await ask(q3); trail.push(`Meaning check: "${q3}" The 4B said "${a3.a}" (${pc(a3.p)}).`);
+      log?.('Meaning check'); const a3 = await ask(q3); trail.push(`Meaning check: "${q3}" ${label()[0].toUpperCase() + label().slice(1)} said "${a3.a}" (${pc(a3.p)}).`);
       if (yn(a3.a) !== v || a3.p < 0.6) return { ok: false, trail: [...trail, 'The meaning check disagrees.'] }; ev.meaning = [a3.a, a3.p]; }
     if (s.kind === 'has' && v === 'yes') { const y = s.y.replace(/^(an?|the) /i, '').toLowerCase(); const x = s.x.toLowerCase();
       const owners = [...new Set(b.store.links.filter(l => l.kind === 'hasMany' && !l.not && !l.retracted && l.to === y).map(l => l.from))].filter(o => o !== x).slice(0, 3);
       const xk = b.store.has(x) ? b.store.chain(x) : [x];
       if (owners.length && !owners.some(o => (b.store.has(o) ? b.store.chain(o) : [o]).some(k => k !== 'thing' && xk.includes(k)))) {
         const q4 = `I am checking a fact. Things that usually have ${s.y}: ${owners.map(art).join(', ')}. ${art(x).replace(/^./, c => c.toUpperCase())} is ${xk[1] && xk[1] !== 'thing' ? art(xk[1]) : 'not one of those'}. Knowing this, does ${art(x)} have ${s.y}? Answer yes or no.`;
-        log?.('Clash check'); const a4 = await ask(q4); trail.push(`Clash check: "${q4}" The 4B said "${a4.a}" (${pc(a4.p)}).`);
-        if (yn(a4.a) !== 'yes' || a4.p < 0.6) return { ok: false, trail: [...trail, 'Asked with the clash, the 4B does not hold its answer.'] }; ev.clash = [q4, a4.a, a4.p]; } }
+        log?.('Clash check'); const a4 = await ask(q4); trail.push(`Clash check: "${q4}" ${label()[0].toUpperCase() + label().slice(1)} said "${a4.a}" (${pc(a4.p)}).`);
+        if (yn(a4.a) !== 'yes' || a4.p < 0.6) return { ok: false, trail: [...trail, `Asked with the clash, ${label()} does not hold its answer.`] }; ev.clash = [q4, a4.a, a4.p]; } }
     return { ok: true, line, trail, evidence: ev }; }
   // a sentence Bigger could not read -> the 4B rewrites it as short lines in Bigger's shapes (translator only; each line is still checked by reading)
   async function rewrite(sentence) { const a = await free(`Rewrite this sentence as at most 4 short facts, one per line, with no numbering. Each fact must have one of these forms exactly: "A X is a Y." or "A X has Y." or "A X can Y." or "A X can not Y." Keep the sentence's own words.\nSentence: ${sentence}`);
@@ -70,5 +81,5 @@ const FourB = (() => {
       const own = `${(m[1] + ws.slice(0, k).join(' ')).replace(/^./, c => c.toUpperCase())} can ${ws.slice(k).join(' ')}.`;
       return d && /^[A-Z].*\.$/.test(d) && d === own ? d : own; }
     if (d && /^[A-Z].*\.$/.test(d)) return d; const st = statement(q); return st && bag(st) === bag(q) ? st : st; }
-  return { load, check, rewrite, doubtLine, get ready() { return !!engine; }, MODEL };
+  return { load, check, rewrite, doubtLine, useChrome, use4B, label, list, answer, set onChange(f) { onChange = f; }, get ready() { return backend === 'chrome' ? true : !!engine; }, get backend() { return backend; }, MODEL };
 })();
