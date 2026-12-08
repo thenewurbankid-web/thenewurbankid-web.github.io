@@ -79,6 +79,28 @@ Rules:
 Sentence: ${sentence}`, 200);
     const lines = a.split('\n').map(s => s.replace(/^[-*\d.)\s]+/, '').trim()).filter(s => /^[A-Z].*\.$/.test(s)).slice(0, 5);
     return lines.map(tidy).map(line => ({ line, outside: outside(line, sentence) })); }
+  // the user edited a proposed line and Bigger could not read their words: put ONLY the user's change into one of Bigger's shapes (shown back as "Do you mean")
+  async function fold(line, mine) { const a = await free(`A user changed a line. Write the user's version in exactly one of these forms: "A X is a Y." / "A X has a Y." / "A X can Y." / "A X can not Y." Keep every word the user wrote and change nothing else. Answer with the one line only.
+Line: ${line}
+User's version: ${mine}`, 60);
+    const out = tidy((a.split('\n').map(t => t.trim()).find(t => /^[A-Z].*\.$/.test(t)) ?? '')); return { line: out && !outside(out, mine).length ? out : null }; }
+  // the user's open-text reply to "Do you mean: P?": the teacher judges it. CONFIRM only for a plain yes that changes nothing;
+  // a yes or no that carries a change is a CORRECT with a new proposal (P's words + only the user's change); the user's text itself is never altered.
+  async function judge(p, reply) { const a = await free(`A helper asked the user: "Do you mean: ${p}"
+The user replied: "${reply}"
+Decide what the reply means. Answer with exactly one of:
+CONFIRM  (a plain yes, with no change at all)
+REJECT  (a plain no, with nothing to keep)
+CORRECT: <the new ${/\?$/.test(p) ? 'question' : 'line'}: the same form, with the user's change swapped in, every other word kept>
+Examples: "Do you mean: Is a cactus a plant?" + "yes but a rose" -> CORRECT: Is a rose a plant?
+"Do you mean: A seed can grow." + "yep" -> CONFIRM`, 60);
+    const t = a.trim(); let m;
+    if ((m = t.match(/^CORRECT:\s*(.+)$/im))) { const line = m[1].trim().replace(/^"|"$/g, ''); return { verdict: 'correct', line: /\?$/.test(p) ? line : tidy(line), raw: t }; }
+    if (/^CONFIRM/i.test(t)) return { verdict: 'confirm', raw: t }; if (/^REJECT/i.test(t)) return { verdict: 'reject', raw: t }; return { verdict: 'unclear', raw: t }; }
+  // a question Bigger can not read: propose one in its question shapes, using only the question's words (shown as "Do you mean"; never asked silently)
+  async function reask(q) { const a = await free(`Rewrite this question in exactly one of these forms, using only its words: "Is a X a Y?" / "Does a X have Y?" / "Can a X Y?" Answer with the one question only.
+Question: ${q}`, 40);
+    const out = (a.split('\n').map(t => t.trim()).find(t => /^(Is|Does|Can) .*\?$/.test(t)) ?? ''); return out && !/\b[XY]\b/.test(out) && !/^Is .* (have|has|can|does)\b/i.test(out) && !/^(Does|Can) .* (is|are)\b/i.test(out) && !outside(out, q).length ? out : null; }
   // "A Phospholamban ..." -> "A phospholamban ..."; "A PKA ..." / "A TM6 ..." -> "PKA ..." (names take no article)
   function tidy(line) { return line.replace(/^(An?) (\S+)/, (m, a, w) => /[A-Z].*[A-Z0-9]|\d/.test(w.slice(1)) || /^[A-Z0-9]+$/.test(w) ? w : `${/^[aeiou]/i.test(w) ? 'An' : 'A'} ${w.toLowerCase()}`); } // the engine's say-back wants "an" before any vowel letter
   // does the sentence itself say this line? (checks the rewrite against the user's text, not against the teacher's own knowledge)
@@ -98,5 +120,5 @@ Sentence: ${sentence}`, 200);
       const own = `${(m[1] + ws.slice(0, k).join(' ')).replace(/^./, c => c.toUpperCase())} can ${ws.slice(k).join(' ')}.`;
       return d && /^[A-Z].*\.$/.test(d) && d === own ? d : own; }
     if (d && /^[A-Z].*\.$/.test(d)) return d; const st = statement(q); return st && bag(st) === bag(q) ? st : st; }
-  return { useEngine(e) { engine = e; }, outside, stem, faithful, load, check, rewrite, doubtLine, useChrome, use4B, label, list, answer, set onChange(f) { onChange = f; }, get ready() { return backend === 'chrome' ? true : !!engine; }, get backend() { return backend; }, MODEL };
+  return { useEngine(e) { engine = e; }, outside, stem, faithful, fold, reask, judge, load, check, rewrite, doubtLine, useChrome, use4B, label, list, answer, set onChange(f) { onChange = f; }, get ready() { return backend === 'chrome' ? true : !!engine; }, get backend() { return backend; }, MODEL };
 })();

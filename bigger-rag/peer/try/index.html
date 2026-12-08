@@ -30,7 +30,16 @@ button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var
 button.ghost{background:var(--accbg);color:var(--acc)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
 .chips button{min-height:36px;padding:0 12px;font-size:14px;font-weight:500;background:var(--accbg);color:var(--acc)}
-#log{display:flex;flex-direction:column-reverse;gap:12px;margin-top:16px}
+#log{display:flex;flex-direction:column-reverse;gap:14px;margin-top:16px}
+.turn .you{display:flex;justify-content:flex-end}.turn .you span{background:var(--accbg);color:var(--ink);padding:8px 14px;border-radius:16px 16px 4px 16px;max-width:80%;font-size:15px}
+.bot{margin-top:8px;padding:10px 14px;border:1px solid var(--line);border-radius:16px 16px 16px 4px;max-width:92%}
+.status{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:15px;min-height:1.6em}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:pulse 1s ease-in-out infinite}
+.status .st.in{animation:fadein .35s ease}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.status .dot,.status .st.in{animation:none}}
+details.how{margin-top:8px;font-size:13px;color:var(--mute)}details.how summary{cursor:pointer}details.how ol{margin:4px 0 0;padding-inline-start:20px}
 .turn{border-top:1px solid var(--line);padding-top:12px}
 .you{color:var(--mute);font-size:14px}
 .say{font-size:22px;font-weight:600;margin:2px 0}
@@ -57,6 +66,7 @@ fieldset.fourb{display:flex;flex-wrap:wrap;gap:4px}
 .w-guess{text-decoration:underline solid var(--acc);text-underline-offset:3px;cursor:help}
 ol.sents{margin:6px 0 0;padding-inline-start:20px;font-size:14px;line-height:1.7;color:var(--ink)}
 ol.sents>li{margin-bottom:8px}
+li.dym{list-style:"? ";color:var(--ink)}li.dym button{min-height:30px;margin-inline-start:4px}
 .badge{font-size:12px;padding:0 7px;border-radius:99px;background:var(--accbg);color:var(--acc)}
 .s-asked .badge{color:var(--q)}
 ul.rw{margin:4px 0;padding-inline-start:16px;font:13px/1.6 "IBM Plex Mono",ui-monospace,monospace}
@@ -120,7 +130,7 @@ const STARTERS = ["Can a plant grow in the dark?","Can a leaf make food?","Is a 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let b = null; const WITH4B = true; let use4B = false;
-const step = t => { const e = $("steps"); if (e) e.textContent = t; };
+let step = t => {};
 const sentences = t => t.split(/\n+/).flatMap(p => p.match(/[^.?!]+[.?!]+|[^.?!]+$/g) ?? []).map(x => x.replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/^[\s*•-]+/, '').trim()).filter(x => x.length > 2);
 function addLearned(line, ev, note) { $("learnedBox").hidden = false; const li = document.createElement("li"); li.textContent = `${line}  (from ${ev?.by ?? FourB.label()}${note ? ", " + note : ""}${ev?.p ? ", " + ev.p.map(p=>Math.round(p*100)+"%").join(" and ") : ""})`; $("learned").appendChild(li); }
 // ---- reading: one pipeline for both boxes. Sentence -> Bigger reads it -> if not, the teacher rewrites it with the sentence's own words -> each line: words check, faithful check, Bigger reads it -> guess
@@ -139,21 +149,46 @@ async function readOne(l, i, n, show) {
     if (outside.length) { row.lines.push({ line, ok: false, why: `uses words not in your sentence: ${outside.join(", ")}` }); continue; }
     show(`Checking "${line}" against your sentence…`); const f = await FourB.faithful(line, l);
     if (!f.ok) { row.lines.push({ line, ok: false, why: `your sentence does not say this (${FourB.label()}: "${f.said}", ${Math.round(f.p * 100)}%)` }); continue; }
-    const g = await B.learnLine(b, line, { by: FourB.label(), rewrote: l, faithful: [f.said, f.p] });
-    if (g.read) { row.lines.push({ line, ok: true }); addLearned(line, null, "rewritten from your text"); } else row.lines.push({ line, ok: false, why: "I can not read this line's shape yet" }); }
-  if (row.lines.some(x => x.ok)) row.state = "learned"; else row.why = rw.length ? "No rewritten line passed the checks." : `${FourB.label()} gave no lines.`;
+    row.lines.push({ line, ask: true }); } // never stored here: your words reach Bigger unchanged; a rewrite is only a "Do you mean" until you say yes
+  if (row.lines.some(x => x.ask)) row.state = "confirm"; else row.why = rw.length ? "No rewrite passed the checks, so I keep it as a question." : `${FourB.label()} gave no lines.`;
   return row; }
+const ROWS = new Map(); let rowId = 0; // row id -> {row, rows, out, n}
 async function readText(text, out) {
   const ss = sentences(text).map(x => /[.?!]$/.test(x) ? x : x + "."); const rows = [];
   for (const [i, l] of ss.entries()) { out.querySelector(".prog") && (out.querySelector(".prog").textContent = `Reading ${i + 1} of ${ss.length}…`);
-    rows.push(await readOne(l, i, ss.length, t => { const p = out.querySelector(".prog"); if (p) p.textContent = t; })); V = vocab(); renderRows(out, rows, ss.length); }
+    { const row = await readOne(l, i, ss.length, t => { const p = out.querySelector(".prog"); if (p) p.textContent = t; }); row.id = ++rowId; ROWS.set(row.id, { row, rows, out, n: ss.length }); rows.push(row); } V = vocab(); renderRows(out, rows, ss.length); }
   refresh(); renderRows(out, rows, ss.length, true); return rows; }
 function renderRows(out, rows, n, done) {
   const c = k => rows.filter(r => r.state === k).length;
-  out.innerHTML = `<div class="prog small">${done ? "" : "Reading…"}</div><p class="small"><b>${c("read")}</b> of ${n} read as written, <b>${c("learned")}</b> learned through ${use4B && FourB.ready ? FourB.label() : "a teacher"} (guesses), <b>${c("asked")}</b> kept as questions.${!WITH4B || (use4B && FourB.ready) ? "" : " Turn on a teacher above to have unread sentences broken into short lines."}</p>` +
-    `<ol class="sents">${rows.map(r => `<li class="s-${r.state}"><span class="badge">${r.state === "read" ? "read" : r.state === "learned" ? "learned (guess)" : "question"}</span> ${mark(r.text, r)}` +
-      (r.lines.length ? `<ul class="rw">${r.lines.map(x => `<li class="${x.ok ? "ok" : "drop"}">${x.ok ? "kept" : "dropped"}: ${mark(x.line)}${x.why ? ` <span class="small">(${esc(x.why)})</span>` : ""}</li>`).join("")}</ul>` : "") +
+  out.innerHTML = `<div class="prog small">${done ? "" : "Reading…"}</div><p class="small"><b>${c("read")}</b> of ${n} read as written, <b>${c("confirm")}</b> waiting for you ("Do you mean?"), <b>${c("learned")}</b> taught by your yes, <b>${c("asked")}</b> kept as questions.${!WITH4B || (use4B && FourB.ready) ? "" : " Turn on a teacher above to have unread sentences broken into short lines."}</p>` +
+    `<ol class="sents">${rows.map(r => `<li class="s-${r.state}"><span class="badge">${r.state === "read" ? "read" : r.state === "learned" ? "taught (you said yes)" : r.state === "confirm" ? "do you mean?" : "question"}</span> ${mark(r.text, r)}` +
+      (r.lines.length ? `<ul class="rw">${r.lines.map((x, k) => x.ask ? `<li class="dym" data-row="${r.id}" data-k="${k}">Do you mean: <b>${esc(x.line)}</b><div class="row" style="margin-top:4px"><input class="dym-in" placeholder="Reply: yes, no, or what to change" aria-label="Your reply"><button type="button" class="q dym-send">Send</button></div>${x.note ? `<div class="small">${esc(x.note)}</div>` : ""}${x.trail?.length ? `<ol class="small">${x.trail.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : ""}</li>` : `<li class="${x.ok ? "ok" : "drop"}">${x.ok ? "kept" : "dropped"}: ${mark(x.line)}${x.why ? ` <span class="small">(${esc(x.why)})</span>` : ""}</li>`).join("")}</ul>` : "") +
       (r.why ? `<div class="small">${esc(r.why)}</div>` : "") + `</li>`).join("")}</ol>`; }
+// ---- "Do you mean": only the user's yes turns a rewrite into a line Bigger reads (as the user's own line)
+async function tryLine(line) { const n0 = b.store.links.length; const r = await B.respond(b, line); const bad = misread(b.store.links.slice(n0).filter(x => x.source?.by === "user" && !x.retracted));
+  bad.forEach(x => b.store.retract(x, "misread")); return !bad.length && !r.reply.some(x => x.kind === "question" && !x.curious); }
+// the user's open-text reply to a "Do you mean": the teacher judges it; only a plain yes with no change ends the loop. The reply itself is never altered.
+const YES = /^\s*(yes|yeah|yep|yup|y|correct|right|exactly|ok|okay|sure)\s*[.!]*\s*$/i;
+async function judgeReply(prop, reply, source) {
+  if (YES.test(reply)) return { verdict: "confirm", note: `You said "${reply}" → a plain yes.` };
+  if (!(use4B && FourB.ready)) return { verdict: "unclear", note: `You said "${reply}". Turn on a teacher, or answer just "yes".` };
+  const j = await FourB.judge(prop, reply).catch(e => ({ verdict: "unclear", raw: String(e) }));
+  if (j.verdict === "correct" && !(/\?$/.test(prop) ? /^(Is|Does|Can) [^?.]+\?$/ : /^[A-Z][^?.]*\.$/).test(j.line)) return { verdict: "unclear", note: `You said "${reply}" → ${FourB.label()} offered "${j.line}", which is not in a shape I read. Please say the change another way.` };
+  if (j.verdict === "correct") { const out = FourB.outside(j.line, `${prop} ${reply} ${source}`);
+    if (!out.length && j.line !== prop) return { verdict: "correct", line: j.line, note: `You said "${reply}" → I read that as a change: "${j.line}"` };
+    return { verdict: "unclear", note: `You said "${reply}" → ${FourB.label()} offered "${j.line}", but it adds words that are not yours (${out.join(", ") || "no change"}). Please say it another way.` }; }
+  if (j.verdict === "confirm") return { verdict: "confirm", note: `You said "${reply}" → ${FourB.label()} read that as a plain yes.` };
+  if (j.verdict === "reject") return { verdict: "reject", note: `You said "${reply}" → I read that as a no.` };
+  return { verdict: "unclear", note: `You said "${reply}" → I could not tell. Please answer yes, no, or what to change.` }; }
+async function sendDym(li) { const R = ROWS.get(+li.dataset.row); if (!R) return; const x = R.row.lines[+li.dataset.k]; const inp = li.querySelector(".dym-in"); const reply = inp.value.trim(); if (!reply) return;
+  li.querySelector(".dym-send").disabled = true; inp.disabled = true; x.trail ??= [];
+  const j = await judgeReply(x.line, reply, R.row.text); x.trail.push(j.note); x.note = "";
+  if (j.verdict === "confirm") { if (await tryLine(x.line)) { x.ask = false; x.ok = true; x.why = "you said yes"; R.row.state = "learned"; } else x.note = "You said yes, but I still can not read this shape. Say it another way?"; }
+  else if (j.verdict === "correct") { x.line = j.line; x.note = "Is this right now?"; }
+  else if (j.verdict === "reject") { x.ask = false; x.ok = false; x.why = "you said no"; if (!R.row.lines.some(y => y.ask || y.ok)) { R.row.state = "asked"; R.row.why = "You said no, so I keep the sentence as a question."; } }
+  V = vocab(); renderRows(R.out, R.rows, R.n, true); refresh(); }
+document.addEventListener("click", e => { const li = e.target.closest("li.dym"); if (li && e.target.classList.contains("dym-send")) sendDym(li); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList?.contains("dym-in")) { e.preventDefault(); sendDym(e.target.closest("li.dym")); } });
 // ---- underlines: what Bigger knows, word by word
 function vocab() { const known = new Set(), guess = new Set(); const add = (set, t) => String(t ?? "").toLowerCase().split(/[^a-z0-9-]+/).forEach(w => w && set.add(w));
   for (const l of b.lessons) l.pattern.forEach(w => /^[A-Z]$/.test(w) || add(known, w));
@@ -199,22 +234,56 @@ function endpoints(t) { const X = ART(t.thing), Xc = X[0].toUpperCase() + X.slic
 function renderApi() { const box = $("api"); if (!box) return; const sc = schema();
   box.innerHTML = sc.length ? sc.map(t => `<details class="api"><summary><b>${esc(t.thing)}</b> <span class="small">${t.kinds.length ? "is " + t.kinds.map(esc).join(" → ") : ""}</span></summary><table>${endpoints(t).map(([w, q0, doubt]) => { const qs = [...new Set(q0)]; return `<tr class="${qs.length ? "" : "empty"}"><th>${w}</th><td>${qs.length ? qs.map(q => `<button type="button" class="q" data-q="${esc(q.replace(/^Why: /, "").replace(/\? .*$/, "?"))}">${esc(q)}</button>`).join(" ") : `<span class="small" title="A doubt: teach this next">${esc(doubt)}</span>`}</td></tr>`; }).join("")}</table></details>`).join("")
     : '<p class="small">Teach some lines and the API appears here.</p>'; }
+// Chat: the user sees a normal chat. Bigger's talk with the teacher shows as ONE status line that changes in place at reading speed,
+// then folds into "How I got this" (tap to see every step).
+const nap = ms => new Promise(z => setTimeout(z, ms));
+function plain(t) { const L = (typeof FourB !== "undefined" ? FourB.label() : "the teacher");
+  if (/^Asking the 4B: .*Is it true\?/.test(t)) return `Asking ${L} if that is true…`;
+  if (/^Asking the 4B: True or false/.test(t)) return `Asking ${L} again, in other words…`;
+  if (/^Meaning check/.test(t)) return `Checking which meaning of the word ${L} had in mind…`;
+  if (/^Clash check/.test(t)) return `Checking it against what I know about similar things…`;
+  return t; }
+let pendingQ = null;
+function showDymQ() { const P = pendingQ; const bots = P.turn.querySelectorAll(".bot"); const bot = bots[bots.length - 1];
+  bot.innerHTML = `<div class="say" style="font-size:18px">Do you mean: ${esc(P.prop)}</div><p class="small">Reply in the box above: yes, no, or what to change.</p><details class="how"><summary>How I got this (${P.trace.length} steps)</summary><ol>${P.trace.map(t => `<li>${esc(t)}</li>`).join("")}</ol></details>`; $("q").placeholder = "Reply: yes, no, or what to change"; }
+async function replyQ(reply) { const P = pendingQ; const you = document.createElement("div"); you.className = "you"; you.innerHTML = `<span>${esc(reply)}</span>`; P.turn.appendChild(you);
+  const bot = document.createElement("div"); bot.className = "bot"; bot.innerHTML = `<div class="status"><span class="dot"></span><span class="st">Reading your reply…</span></div>`; P.turn.appendChild(bot);
+  const j = await judgeReply(P.prop, reply, P.q); P.trace.push(j.note);
+  if (j.verdict === "confirm") { pendingQ = null; $("q").placeholder = "Can a plant grow in the dark?"; bot.innerHTML = `<p class="small">${esc(j.note)} Asking it now.</p>`; await ask(P.prop); return; }
+  if (j.verdict === "correct") { P.prop = j.line; showDymQ(); return; }
+  if (j.verdict === "reject") { pendingQ = null; $("q").placeholder = "Can a plant grow in the dark?"; bot.innerHTML = `<p class="small">${esc(j.note)} Then I can not read your question yet. Try other words?</p>`; return; }
+  showDymQ(); bot.insertAdjacentHTML("afterbegin", `<p class="small">${esc(j.note)}</p>`); }
 async function ask(q) {
   q = q.trim(); if (!q) return;
-  let r = await B.respond(b, q); let learned = null;
+  if (pendingQ) return replyQ(q);
+  const turn = document.createElement("div"); turn.className = "turn"; turn.innerHTML = `<div class="you"><span>${esc(q)}</span></div><div class="bot"><div class="status"><span class="dot"></span><span class="st"></span></div></div>`; $("log").appendChild(turn);
+  const st = turn.querySelector(".st"), trace = []; let shown = 0;
+  const status = async (t, keep) => { if (!t) return; trace.push(t); st.textContent = plain(t); st.classList.remove("in"); void st.offsetWidth; st.classList.add("in"); const w = Date.now() - shown; if (w < 700) await nap(700 - w); shown = Date.now(); };
+  step = t => { status(t); };
+  await status("Reading your question…");
+  const n0 = b.store.links.length; let r = await B.respond(b, q); let learned = null;
+  const bad = misread(b.store.links.slice(n0).filter(x => x.source?.by === "user" && !x.retracted)); bad.forEach(x => b.store.retract(x, "misread: a whole clause was taken as one thing"));
+  if (bad.length) r = { say: `How do I read "${q}"?`, reply: [{ kind: "question", say: `How do I read "${q}"?` }] };
+  const unread = /^How do I read/.test(r.say ?? "");
+  await status(r.reply.some(x => x.kind === "fact") ? "Found it in what I was taught." : unread ? "I can not read your question as written." : "I have no line for this yet.");
+  if (unread && use4B && FourB.ready) { await status(`Asking ${FourB.label()} for a wording I can read (only your words; you decide)…`); const alt = await FourB.reask(q).catch(() => null);
+    if (alt && alt !== q) { pendingQ = { prop: alt, q, turn, trace: [...trace.map(plain), `${FourB.label()} suggested a wording with only your words. I ask it only after your plain yes.`] }; showDymQ(); step = t => {}; return; } }
   if (use4B && FourB.ready && r.reply.some(x => x.kind === "question") && !r.reply.some(x => x.kind === "fact")) {
     const d = FourB.doubtLine(q, (await B.doubt(b, q)).doubt, b);
-    if (d && /^[A-Z].*\.$/.test(d)) { step(FourB.backend === "chrome" ? `My doubt: "${d}". Waiting for Claude in Chrome to answer (see the open questions above).` : `My doubt: "${d}"`);
-      const c = await FourB.check(b, d, step); learned = { doubt: d, by: FourB.label(), ...c };
-      if (c.ok) { const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); refresh(); } } }
-    step(""); }
+    if (d && /^[A-Z].*\.$/.test(d)) { await status(FourB.backend === "chrome" ? `My doubt is "${d}" Waiting for Claude in Chrome…` : `My doubt is "${d}"`);
+      const c = await FourB.check(b, d, t => status(t)); learned = { doubt: d, by: FourB.label(), ...c };
+      if (c.ok) { await status("Its answers agree. Keeping it as a guess…"); const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); refresh(); } }
+      else await status("Its answers did not pass my checks."); } }
+  await status("Settled.");
   const parts = r.reply.map(x => {
     const tag = x.kind==="question" ? '<span class="tag q">question</span>' : x.guess ? '<span class="tag">guess</span>' : /^no\b/i.test(x.say) ? '<span class="tag no">fact</span>' : '<span class="tag">fact</span>';
     const why = (x.lines?.length ? x.lines : (x.because ?? []).filter(Boolean));
     return `<div class="say">${esc(x.say)}${tag}</div>` + (why.length ? `<ul class="why">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>` : (x.kind==="question" ? '<p class="small">No taught line covers this, so Bigger asks instead of guessing.</p>' : ""));
   }).join("");
-  const lb = learned ? `<div class="learn"><b>${learned.ok && learned.read ? `Learned from ${esc(learned.by)} as a guess: ${esc(learned.line)}` : `I asked ${esc(learned.by)} about my doubt "${esc(learned.doubt)}", but its answer did not pass my checks, so I keep it as a question.`}</b><ol>${learned.trail.map(t=>`<li>${esc(t)}</li>`).join("")}</ol><span class="small">Only my doubt line went to ${esc(learned.by)}, never your question.</span></div>` : "";
-  const d = document.createElement("div"); d.className = "turn"; d.innerHTML = `<div class="you">${esc(q)}</div>${parts}${lb}`; $("log").appendChild(d);
+  const lb = learned ? `<div class="learn"><b>${learned.ok && learned.read ? `Learned from ${esc(learned.by)} as a guess: ${esc(learned.line)}` : `I asked ${esc(learned.by)} about my doubt "${esc(learned.doubt)}", but its answer did not pass my checks, so I keep it as a question.`}</b><span class="small"> Only my doubt line went to ${esc(learned.by)}, never your question.</span></div>` : "";
+  const steps = [...trace.map(plain), ...(learned?.trail ?? [])];
+  turn.querySelector(".bot").innerHTML = `${parts}${lb}<details class="how"><summary>How I got this (${steps.length} steps)</summary><ol>${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol></details>`;
+  step = t => {};
 }
 $("starters").innerHTML = STARTERS.map(s=>`<button type="button">${esc(s)}</button>`).join("");
 $("starters").addEventListener("click", e => { if (e.target.tagName==="BUTTON") { $("q").value = e.target.textContent; ask(e.target.textContent); } });
