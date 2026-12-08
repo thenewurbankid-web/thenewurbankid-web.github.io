@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Try Bigger</title>
+<meta name="claude:search" content="A small page for trying Bigger, a store of plain-English facts that answers only from lines it was taught and shows the lines behind every answer. Type a question, see yes, no or a question back, with its reasons. Edit the taught lines and teach again. Dark grey with a deep purple accent, like a lab notebook.">
+<style>
+/* VOICE: calm lab notebook, precise, no hype
+   IDEA: a notebook page where every answer cites the lines it rests on
+   PICTURE: the live answer pane, each answer with its reason lines underneath
+   COLOUR and TYPE: carbon steel grey, deep purple accent, IBM Plex Sans + Plex Mono for lines
+   LAYOUT: ask pane left and wide, taught lines right; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eeeef1,#1d1e22);--panel:light-dark(#f8f8fa,#26272c);--ink:light-dark(#1b1b20,#e9e9ee);--mute:light-dark(#5d5e68,#a2a3ad);--line:light-dark(#d6d6dd,#3a3b42);--acc:light-dark(#5b2bb5,#b69cff);--accbg:light-dark(#ece5fb,#332a4d);--no:light-dark(#9b1c31,#ff9aa9);--q:light-dark(#7a5a00,#f0cc6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--mute);max-width:66ch;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:18px;margin:0 0 10px}
+form{display:flex;gap:8px}
+input,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input,textarea{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{width:100%;min-height:300px;font:14px/1.5 "IBM Plex Mono",ui-monospace,monospace;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--acc);color:light-dark(#fff,#1d1e22);font-weight:600;cursor:pointer}
+button.ghost{background:var(--accbg);color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.chips button{min-height:36px;padding:0 12px;font-size:14px;font-weight:500;background:var(--accbg);color:var(--acc)}
+#log{display:flex;flex-direction:column-reverse;gap:12px;margin-top:16px}
+.turn{border-top:1px solid var(--line);padding-top:12px}
+.you{color:var(--mute);font-size:14px}
+.say{font-size:22px;font-weight:600;margin:2px 0}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--accbg);color:var(--acc);margin-inline-start:8px;vertical-align:middle;font-weight:500}
+.tag.no{color:var(--no)}.tag.q{color:var(--q)}
+.why{margin:6px 0 0;padding:0;list-style:none;font:14px/1.5 "IBM Plex Mono",ui-monospace,monospace;color:var(--mute)}
+.why li::before{content:"because  ";color:var(--acc)}
+.why.plain li::before{content:""}
+.fourb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
+.fourb input{flex:none;width:20px;height:20px;accent-color:var(--acc)}
+.fourb label{flex:1 1 0}
+.learn{margin-top:8px;padding:8px 10px;border-left:3px solid var(--acc);background:var(--accbg);border-radius:6px;font-size:14px}
+.learn ol{margin:4px 0 0;padding-inline-start:20px}
+#steps{font-size:14px;color:var(--mute);min-height:1.4em}
+.small{font-size:14px;color:var(--mute)}
+#words{display:flex;flex-wrap:wrap;gap:4px 10px;font:14px "IBM Plex Mono",ui-monospace,monospace;color:var(--mute);max-height:140px;overflow:auto}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#status{font-size:14px;color:var(--mute);margin-top:8px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+</head><body>
+<div class="band">
+<h1>Ask Bigger, and see why it answers</h1>
+<p class="lead">Bigger keeps plain-English lines and answers only from them. Every answer lists the lines it rests on. When it has no line, it says so and asks; it does not guess. A language model runs only if you switch it on below. Below it was taught a short lesson about plants from a 1911 school book, plus one line of our own: "A sunflower is a plant." Ask about the sunflower to see Bigger reason through that line.</p>
+<div class="grid">
+<section class="card" aria-label="Ask">
+<h2>Ask a question</h2>
+<div class="fourb"><input type="checkbox" id="use4b"><label for="use4b"><b>Ask the 4B when Bigger does not know</b> (Qwen3-4B in this browser, about 2.5 GB once, then cached; needs WebGPU). Bigger sends only its own doubt line, checks the answer, and keeps it as a guess.</label><div id="fourbProg" style="flex-basis:100%"></div><div id="fourbStatus" class="small"></div></div><div id="steps" aria-live="polite"></div>
+<form id="ask"><input id="q" autocomplete="off" placeholder="Can a plant grow in the dark?" aria-label="Question"><button>Ask</button></form>
+<div class="chips" id="starters"></div>
+<p class="small">Use words Bigger knows (listed under the taught lines). Try a question it was never told, or a silly one.</p>
+<div id="log" aria-live="polite"></div>
+</section>
+<aside class="card" aria-label="Taught lines">
+<h2>What Bigger was taught</h2>
+<textarea id="lines" spellcheck="false" aria-label="Taught lines, one per line"></textarea>
+<div class="row"><button id="teach">Teach these lines</button><button class="ghost" id="reset">Back to the lesson</button></div>
+<div id="status"></div>
+<h2 style="margin-top:16px">Paste more lines or a passage</h2>
+<textarea id="paste" spellcheck="false" style="min-height:140px" aria-label="Lines or a passage to add" placeholder="Paste lines (one per line) or a whole passage. Bigger adds what it can read and lists the rest."></textarea>
+<div class="row"><button id="add">Add to what Bigger knows</button></div>
+<div id="addStatus" class="small"></div>
+<h2 style="margin-top:16px">Words it knows from these lines</h2>
+<div id="words"></div>
+<div id="learnedBox" hidden><h2 style="margin-top:16px">Learned from the 4B (guesses)</h2><ul id="learned" class="why plain"></ul></div>
+</aside>
+</div>
+<p class="small" style="margin-top:20px">A reading test of what Bigger was taught, not advice of any kind (medical or otherwise). Private preview for peer review. Bigger engine 2.0.0 (c98e33c), open source.</p>
+</div>
+<script src="bigger.js"></script><script src="/bigger-rag/progress.js"></script><script src="fourb.js"></script>
+<script>
+{
+const B = globalThis.Bigger2;
+const LESSON = "# Plants lesson (Comstock, Handbook of Nature Study, 1911), one line per fact\nA plant is a living thing.\nA seed is a plant part.\nA leaf is a plant part.\nA root is a plant part.\nA sunflower is a plant.\nA plant can grow.\nA seed can grow.\nA seed can grow in soil.\nA plant can not grow in the dark.\nA plant can grow in the light.\nA leaf can face the light.\nA plant can not grow without water.\nA seed is a living thing.\nA plant has roots.\nA root can find food.\nA plant has leaves.\nA plant can drink water.\nA leaf can make food.\nA leaf has pulp.\nA leaf can take air.\nA plant has sap.\nStarch is a food.\nA leaf can make starch.\nA leaf can not make starch in the dark.\nA leaf can make sugar.\nSugar is a food.\nA leaf can make sugar at night.";
+const STARTERS = ["Can a plant grow in the dark?","Can a leaf make food?","Is a seed a living thing?","Does a plant have roots?","Can a leaf make starch in the dark?","Can a sunflower grow in the dark?","Does a sunflower have roots?","Can a rock grow?","Can a root find food?","Is a leaf a rock?"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let b = null; const WITH4B = true; let use4B = false;
+const step = t => { const e = $("steps"); if (e) e.textContent = t; };
+const sentences = t => t.split(/\n+/).flatMap(p => p.match(/[^.?!]+[.?!]+|[^.?!]+$/g) ?? []).map(x => x.replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/^[\s*•-]+/, '').trim()).filter(x => x.length > 2);
+function addLearned(line, ev, note) { $("learnedBox").hidden = false; const li = document.createElement("li"); li.textContent = `${line}  (from the 4B${note ? ", " + note : ""}${ev?.p ? ", " + ev.p.map(p=>Math.round(p*100)+"%").join(" and ") : ""})`; $("learned").appendChild(li); }
+async function teach(text) {
+  b = B.create({}); const lines = text.split("\n").map(s=>s.trim()).filter(s=>s && !s.startsWith("#"));
+  let ok = 0; const refused = [];
+  for (const l of lines) { const r = await B.respond(b, l); r.reply.some(x=>x.kind==="question") ? refused.push(`${l} → ${r.say}`) : ok++; }
+  $("status").innerHTML = `${ok} of ${lines.length} lines kept.` + (refused.length ? `<br>Not kept, Bigger asked instead:<br>${refused.map(esc).join("<br>")}` : "");
+  const ws = [...new Set(lines.join(" ").toLowerCase().match(/[a-z]+/g) ?? [])].sort();
+  $("words").innerHTML = ws.map(w=>`<span>${esc(w)}</span>`).join("");
+  $("log").innerHTML = ""; $("learned").innerHTML = ""; $("learnedBox").hidden = true;
+}
+async function addText(text) {
+  const ss = sentences(text); let kept = 0; const viaB = [], notRead = [];
+  for (const [i, l0] of ss.entries()) { const l = /[.?!]$/.test(l0) ? l0 : l0 + ".";
+    $("addStatus").textContent = `Reading ${i + 1} of ${ss.length}…`;
+    const r = await B.respond(b, l); if (!r.reply.some(x => x.kind === "question")) { kept++; continue; }
+    if (use4B && FourB.ready) { $("addStatus").textContent = `Asking the 4B to rewrite sentence ${i + 1} of ${ss.length} as short lines…`;
+      const lines = await FourB.rewrite(l); let any = false;
+      for (const x of lines) { const g = await B.learnLine(b, x, { by: "4B", rewrote: l }); if (g.read) { any = true; viaB.push(x); addLearned(x, null, "rewritten from your text"); } }
+      if (!any) notRead.push(l); } else notRead.push(l); }
+  const ws = [...new Set((($("lines").value + " " + text).toLowerCase().match(/[a-z0-9]+/g) ?? []))].sort(); $("words").innerHTML = ws.map(w=>`<span>${esc(w)}</span>`).join("");
+  $("addStatus").innerHTML = `${kept} of ${ss.length} sentences read and kept.` + (viaB.length ? ` ${viaB.length} more lines kept from the 4B's rewrites (marked as guesses).` : "") + (notRead.length ? `<br>Not read (${notRead.length}):<br>${notRead.slice(0, 40).map(esc).join("<br>")}` : "");
+}
+async function ask(q) {
+  q = q.trim(); if (!q) return;
+  let r = await B.respond(b, q); let learned = null;
+  if (use4B && FourB.ready && r.reply.some(x => x.kind === "question") && !r.reply.some(x => x.kind === "fact")) {
+    const d = FourB.doubtLine(q, (await B.doubt(b, q)).doubt, b);
+    if (d && /^[A-Z].*\.$/.test(d)) { step(`My doubt: "${d}"`);
+      const c = await FourB.check(b, d, step); learned = { doubt: d, ...c };
+      if (c.ok) { const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); } } }
+    step(""); }
+  const parts = r.reply.map(x => {
+    const tag = x.kind==="question" ? '<span class="tag q">question</span>' : x.guess ? '<span class="tag">guess</span>' : /^no\b/i.test(x.say) ? '<span class="tag no">fact</span>' : '<span class="tag">fact</span>';
+    const why = (x.lines?.length ? x.lines : (x.because ?? []).filter(Boolean));
+    return `<div class="say">${esc(x.say)}${tag}</div>` + (why.length ? `<ul class="why">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>` : (x.kind==="question" ? '<p class="small">No taught line covers this, so Bigger asks instead of guessing.</p>' : ""));
+  }).join("");
+  const lb = learned ? `<div class="learn"><b>${learned.ok && learned.read ? `Learned from the 4B as a guess: ${esc(learned.line)}` : `I asked the 4B about my doubt "${esc(learned.doubt)}", but its answer did not pass my checks, so I keep it as a question.`}</b><ol>${learned.trail.map(t=>`<li>${esc(t)}</li>`).join("")}</ol><span class="small">Only my doubt line went to the 4B, never your question.</span></div>` : "";
+  const d = document.createElement("div"); d.className = "turn"; d.innerHTML = `<div class="you">${esc(q)}</div>${parts}${lb}`; $("log").appendChild(d);
+}
+$("starters").innerHTML = STARTERS.map(s=>`<button type="button">${esc(s)}</button>`).join("");
+$("starters").addEventListener("click", e => { if (e.target.tagName==="BUTTON") { $("q").value = e.target.textContent; ask(e.target.textContent); } });
+$("ask").addEventListener("submit", e => { e.preventDefault(); ask($("q").value); $("q").select(); });
+$("add").addEventListener("click", async () => { $("add").disabled = true; try { await addText($("paste").value); } finally { $("add").disabled = false; } });
+if (WITH4B) $("use4b").addEventListener("change", async e => { if (!e.target.checked) { use4B = false; return; }
+  if (!navigator.gpu) { e.target.checked = false; $("fourbStatus").textContent = "This browser has no WebGPU, so the 4B can not run here. Try Chrome or Edge on a laptop."; return; }
+  if (FourB.ready) { use4B = true; return; }
+  e.target.disabled = true; const bar = ModelProgress.create($("fourbProg"), "Qwen3 4B");
+  try { await FourB.load(bar.update); bar.done("Qwen3 4B is ready. It is asked only when Bigger does not know."); use4B = true; }
+  catch (err) { bar.fail(`Could not load the 4B: ${err.message ?? err}`); e.target.checked = false; } finally { e.target.disabled = false; } });
+$("teach").addEventListener("click", () => teach($("lines").value));
+$("reset").addEventListener("click", () => { $("lines").value = LESSON; teach(LESSON); });
+$("lines").value = LESSON; teach(LESSON);
+}
+</script>
+</body></html>
