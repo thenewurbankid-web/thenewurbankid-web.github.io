@@ -80,7 +80,7 @@ Sentence: ${sentence}`, 200);
     const lines = a.split('\n').map(s => s.replace(/^[-*\d.)\s]+/, '').trim()).filter(s => /^[A-Z].*\.$/.test(s)).slice(0, 5);
     return lines.map(tidy).map(line => ({ line, outside: outside(line, sentence) })); }
   // "A Phospholamban ..." -> "A phospholamban ..."; "A PKA ..." / "A TM6 ..." -> "PKA ..." (names take no article)
-  function tidy(line) { return line.replace(/^(An?) (\S+)/, (m, a, w) => /[A-Z].*[A-Z0-9]|\d/.test(w.slice(1)) || /^[A-Z0-9]+$/.test(w) ? w : `${a} ${w.toLowerCase()}`); }
+  function tidy(line) { return line.replace(/^(An?) (\S+)/, (m, a, w) => /[A-Z].*[A-Z0-9]|\d/.test(w.slice(1)) || /^[A-Z0-9]+$/.test(w) ? w : `${/^[aeiou]/i.test(w) ? 'An' : 'A'} ${w.toLowerCase()}`); } // the engine's say-back wants "an" before any vowel letter
   // does the sentence itself say this line? (checks the rewrite against the user's text, not against the teacher's own knowledge)
   async function faithful(line, sentence) { const r = await ask(`Text: "${sentence}"\nDoes the text say this: "${line}"? Answer yes or no.`);
     return { ok: yn(r.a) === 'yes' && r.p >= 0.8, said: r.a, p: r.p }; }
