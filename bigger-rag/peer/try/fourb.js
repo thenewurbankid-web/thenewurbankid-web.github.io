@@ -64,9 +64,26 @@ const FourB = (() => {
         log?.('Clash check'); const a4 = await ask(q4); trail.push(`Clash check: "${q4}" ${label()[0].toUpperCase() + label().slice(1)} said "${a4.a}" (${pc(a4.p)}).`);
         if (yn(a4.a) !== 'yes' || a4.p < 0.6) return { ok: false, trail: [...trail, `Asked with the clash, ${label()} does not hold its answer.`] }; ev.clash = [q4, a4.a, a4.p]; } }
     return { ok: true, line, trail, evidence: ev }; }
-  // a sentence Bigger could not read -> the 4B rewrites it as short lines in Bigger's shapes (translator only; each line is still checked by reading)
-  async function rewrite(sentence) { const a = await free(`Rewrite this sentence as at most 4 short facts, one per line, with no numbering. Each fact must have one of these forms exactly: "A X is a Y." or "A X has Y." or "A X can Y." or "A X can not Y." Keep the sentence's own words.\nSentence: ${sentence}`);
-    return a.split('\n').map(s => s.replace(/^[-*\d.)\s]+/, '').trim()).filter(s => /^[A-Z].*\.$/.test(s)).slice(0, 4); }
+  // a sentence Bigger could not read -> the teacher rewrites it as short lines in Bigger's shapes, using ONLY the sentence's own words (translator only).
+  // Each line then passes a local words check (no word from outside the sentence) and must be read by Bigger, or it is dropped.
+  const FORM = new Set(['a', 'an', 'is', 'has', 'have', 'can', 'not', 'the', 'of', 'and', 'in', 'to']);
+  const stem = w => { w = w.toLowerCase(); if (w.length < 5) return w.replace(/([^s])s$/, '$1'); return w.replace(/ies$/, 'y').replace(/(ments?|ings?|ed|es|s)$/, '').replace(/e$/, ''); };
+  const wordsOf = t => (t.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  function outside(line, sentence) { const have = new Set(wordsOf(sentence).map(stem)); return wordsOf(line).filter(w => !FORM.has(w) && !have.has(stem(w))); }
+  async function rewrite(sentence) {
+    const a = await free(`Break this sentence into at most 5 short facts, one per line, no numbering, no other text.
+Rules:
+- Use ONLY words that appear in the sentence (you may add: a, an, is, has, can, not).
+- Each fact must have exactly one of these forms: "A X is a Y." / "A X has a Y." / "A X can Y." / "A X can not Y."
+- X is one thing from the sentence, in the singular. Do not add facts that the sentence does not say.
+Sentence: ${sentence}`, 200);
+    const lines = a.split('\n').map(s => s.replace(/^[-*\d.)\s]+/, '').trim()).filter(s => /^[A-Z].*\.$/.test(s)).slice(0, 5);
+    return lines.map(tidy).map(line => ({ line, outside: outside(line, sentence) })); }
+  // "A Phospholamban ..." -> "A phospholamban ..."; "A PKA ..." / "A TM6 ..." -> "PKA ..." (names take no article)
+  function tidy(line) { return line.replace(/^(An?) (\S+)/, (m, a, w) => /[A-Z].*[A-Z0-9]|\d/.test(w.slice(1)) || /^[A-Z0-9]+$/.test(w) ? w : `${a} ${w.toLowerCase()}`); }
+  // does the sentence itself say this line? (checks the rewrite against the user's text, not against the teacher's own knowledge)
+  async function faithful(line, sentence) { const r = await ask(`Text: "${sentence}"\nDoes the text say this: "${line}"? Answer yes or no.`);
+    return { ok: yn(r.a) === 'yes' && r.p >= 0.8, said: r.a, p: r.p }; }
   // the question's missing line in Bigger's statement form, used when the engine's doubt is not a clean sentence
   function statement(q) { let m; const cap = t => t[0].toUpperCase() + t.slice(1);
     if ((m = q.match(/^Is (an? |)(.+?) (an? |)(.+?)\?$/i))) return `${cap(m[1] + m[2])} is ${m[3]}${m[4]}.`;
@@ -81,5 +98,5 @@ const FourB = (() => {
       const own = `${(m[1] + ws.slice(0, k).join(' ')).replace(/^./, c => c.toUpperCase())} can ${ws.slice(k).join(' ')}.`;
       return d && /^[A-Z].*\.$/.test(d) && d === own ? d : own; }
     if (d && /^[A-Z].*\.$/.test(d)) return d; const st = statement(q); return st && bag(st) === bag(q) ? st : st; }
-  return { load, check, rewrite, doubtLine, useChrome, use4B, label, list, answer, set onChange(f) { onChange = f; }, get ready() { return backend === 'chrome' ? true : !!engine; }, get backend() { return backend; }, MODEL };
+  return { useEngine(e) { engine = e; }, outside, stem, faithful, load, check, rewrite, doubtLine, useChrome, use4B, label, list, answer, set onChange(f) { onChange = f; }, get ready() { return backend === 'chrome' ? true : !!engine; }, get backend() { return backend; }, MODEL };
 })();

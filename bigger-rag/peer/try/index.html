@@ -51,6 +51,24 @@ fieldset.fourb{display:flex;flex-wrap:wrap;gap:4px}
 #words{display:flex;flex-wrap:wrap;gap:4px 10px;font:14px "IBM Plex Mono",ui-monospace,monospace;color:var(--mute);max-height:140px;overflow:auto}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 #status{font-size:14px;color:var(--mute);margin-top:8px}
+.w-unk{text-decoration:underline wavy var(--no);text-underline-offset:3px;cursor:help}
+.w-shape{text-decoration:underline dotted var(--q);text-decoration-thickness:2px;text-underline-offset:5px;cursor:help}
+.w-shape .w-unk{text-decoration:underline wavy var(--no)}
+.w-guess{text-decoration:underline solid var(--acc);text-underline-offset:3px;cursor:help}
+ol.sents{margin:6px 0 0;padding-inline-start:20px;font-size:14px;line-height:1.7;color:var(--ink)}
+ol.sents>li{margin-bottom:8px}
+.badge{font-size:12px;padding:0 7px;border-radius:99px;background:var(--accbg);color:var(--acc)}
+.s-asked .badge{color:var(--q)}
+ul.rw{margin:4px 0;padding-inline-start:16px;font:13px/1.6 "IBM Plex Mono",ui-monospace,monospace}
+ul.rw .drop{color:var(--mute)}
+details.api{border-top:1px solid var(--line);padding:8px 0}
+details.api summary{cursor:pointer}
+details.api table{border-collapse:collapse;margin-top:6px;width:100%}
+details.api th{text-align:left;width:70px;vertical-align:top;padding:4px 8px 4px 0;color:var(--acc);font-weight:600}
+details.api td{padding:4px 0}
+details.api tr.empty th{color:var(--mute);opacity:.6}
+button.q{min-height:32px;padding:0 10px;font-size:13px;font-weight:500;background:var(--accbg);color:var(--acc);margin:2px 0}
+.legend span{margin-inline-end:14px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 </head><body>
@@ -79,6 +97,7 @@ fieldset.fourb{display:flex;flex-wrap:wrap;gap:4px}
 <h2>What Bigger was taught</h2>
 <textarea id="lines" spellcheck="false" aria-label="Taught lines, one per line"></textarea>
 <div class="row"><button id="teach">Teach these lines</button><button class="ghost" id="reset">Back to the lesson</button></div>
+<div class="legend small" style="margin-top:8px"><span class="w-unk">unknown word</span><span class="w-shape">can not read this shape</span><span class="w-guess">learned from a teacher (guess)</span> hover for Bigger's doubt</div>
 <div id="status"></div>
 <h2 style="margin-top:16px">Paste more lines or a passage</h2>
 <textarea id="paste" spellcheck="false" style="min-height:140px" aria-label="Lines or a passage to add" placeholder="Paste lines (one per line) or a whole passage. Bigger adds what it can read and lists the rest."></textarea>
@@ -89,6 +108,7 @@ fieldset.fourb{display:flex;flex-wrap:wrap;gap:4px}
 <div id="learnedBox" hidden><h2 style="margin-top:16px">Learned from a teacher (guesses)</h2><ul id="learned" class="why plain"></ul></div>
 </aside>
 </div>
+<section class="card" style="margin-top:20px" aria-label="Knowledge API"><h2>Knowledge API</h2><p class="small">Made from what Bigger was taught, live. Each thing is an object; the question words are its endpoints. Tap a question to run it and see its reasons (Why shows the because lines). A grey row is a doubt: it says what to teach next. Agents can read the same thing with <code>bigger_schema</code> (or <code>window.bigger.schema()</code>).</p><div id="api"></div></section>
 <p class="small" style="margin-top:20px">A reading test of what Bigger was taught, not advice of any kind (medical or otherwise). Private preview for peer review. Bigger engine 2.0.0 (a3c8878), open source.</p>
 </div>
 <script src="bigger.js"></script><script src="/bigger-rag/progress.js"></script><script src="fourb.js"></script>
@@ -103,27 +123,82 @@ let b = null; const WITH4B = true; let use4B = false;
 const step = t => { const e = $("steps"); if (e) e.textContent = t; };
 const sentences = t => t.split(/\n+/).flatMap(p => p.match(/[^.?!]+[.?!]+|[^.?!]+$/g) ?? []).map(x => x.replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/^[\s*•-]+/, '').trim()).filter(x => x.length > 2);
 function addLearned(line, ev, note) { $("learnedBox").hidden = false; const li = document.createElement("li"); li.textContent = `${line}  (from ${ev?.by ?? FourB.label()}${note ? ", " + note : ""}${ev?.p ? ", " + ev.p.map(p=>Math.round(p*100)+"%").join(" and ") : ""})`; $("learned").appendChild(li); }
+// ---- reading: one pipeline for both boxes. Sentence -> Bigger reads it -> if not, the teacher rewrites it with the sentence's own words -> each line: words check, faithful check, Bigger reads it -> guess
+const misread = links => links.filter(l => /,/.test(l.from + l.to) || l.from.split(" ").length > 4 || String(l.to).split(" ").length > 6);
+async function readOne(l, i, n, show) {
+  const row = { text: l, state: "read", lines: [], why: "", doubt: "" };
+  const n0 = b.store.links.length; const r = await B.respond(b, l);
+  const bad = misread(b.store.links.slice(n0).filter(x => x.source?.by === "user" && !x.retracted));
+  if (bad.length) bad.forEach(x => b.store.retract(x, "misread: a whole clause was taken as one thing"));
+  if (!bad.length && !r.reply.some(x => x.kind === "question" && !x.curious)) return row;
+  row.state = "asked"; row.doubt = bad.length ? `I took a whole clause as one thing, so I dropped that reading.` : r.say;
+  if (!(use4B && FourB.ready)) { row.why = "No teacher is on, so I keep it as a question."; return row; }
+  show(`Asking ${FourB.label()} to break sentence ${i + 1} of ${n} into short lines (only words from the sentence)…`);
+  let rw = []; try { rw = await FourB.rewrite(l); } catch (e) { row.why = `${FourB.label()} failed: ${e.message ?? e}`; return row; }
+  for (const { line, outside } of rw) {
+    if (outside.length) { row.lines.push({ line, ok: false, why: `uses words not in your sentence: ${outside.join(", ")}` }); continue; }
+    show(`Checking "${line}" against your sentence…`); const f = await FourB.faithful(line, l);
+    if (!f.ok) { row.lines.push({ line, ok: false, why: `your sentence does not say this (${FourB.label()}: "${f.said}", ${Math.round(f.p * 100)}%)` }); continue; }
+    const g = await B.learnLine(b, line, { by: FourB.label(), rewrote: l, faithful: [f.said, f.p] });
+    if (g.read) { row.lines.push({ line, ok: true }); addLearned(line, null, "rewritten from your text"); } else row.lines.push({ line, ok: false, why: "I can not read this line's shape yet" }); }
+  if (row.lines.some(x => x.ok)) row.state = "learned"; else row.why = rw.length ? "No rewritten line passed the checks." : `${FourB.label()} gave no lines.`;
+  return row; }
+async function readText(text, out) {
+  const ss = sentences(text).map(x => /[.?!]$/.test(x) ? x : x + "."); const rows = [];
+  for (const [i, l] of ss.entries()) { out.querySelector(".prog") && (out.querySelector(".prog").textContent = `Reading ${i + 1} of ${ss.length}…`);
+    rows.push(await readOne(l, i, ss.length, t => { const p = out.querySelector(".prog"); if (p) p.textContent = t; })); V = vocab(); renderRows(out, rows, ss.length); }
+  refresh(); renderRows(out, rows, ss.length, true); return rows; }
+function renderRows(out, rows, n, done) {
+  const c = k => rows.filter(r => r.state === k).length;
+  out.innerHTML = `<div class="prog small">${done ? "" : "Reading…"}</div><p class="small"><b>${c("read")}</b> of ${n} read as written, <b>${c("learned")}</b> learned through ${use4B && FourB.ready ? FourB.label() : "a teacher"} (guesses), <b>${c("asked")}</b> kept as questions.${!WITH4B || (use4B && FourB.ready) ? "" : " Turn on a teacher above to have unread sentences broken into short lines."}</p>` +
+    `<ol class="sents">${rows.map(r => `<li class="s-${r.state}"><span class="badge">${r.state === "read" ? "read" : r.state === "learned" ? "learned (guess)" : "question"}</span> ${mark(r.text, r)}` +
+      (r.lines.length ? `<ul class="rw">${r.lines.map(x => `<li class="${x.ok ? "ok" : "drop"}">${x.ok ? "kept" : "dropped"}: ${mark(x.line)}${x.why ? ` <span class="small">(${esc(x.why)})</span>` : ""}</li>`).join("")}</ul>` : "") +
+      (r.why ? `<div class="small">${esc(r.why)}</div>` : "") + `</li>`).join("")}</ol>`; }
+// ---- underlines: what Bigger knows, word by word
+function vocab() { const known = new Set(), guess = new Set(); const add = (set, t) => String(t ?? "").toLowerCase().split(/[^a-z0-9-]+/).forEach(w => w && set.add(w));
+  for (const l of b.lessons) l.pattern.forEach(w => /^[A-Z]$/.test(w) || add(known, w));
+  for (const l of b.store.links) { if (l.retracted) continue; const set = l.source?.by === "model" ? guess : known; add(set, l.from); add(set, l.to); }
+  const things = new Set(); for (const t of b.store.things.values()) add(things, t.id);
+  for (const w of things) if (!guess.has(w)) known.add(w); // a thing only a teacher's line made stays a guess
+  for (const w of known) guess.delete(w); return { known, guess }; }
+let V = null;
+function wordState(w) { const x = w.toLowerCase(); const base = [x, x.replace(/s$/, ""), x.replace(/es$/, ""), x.replace(/ies$/, "y")];
+  if (/^\d+$/.test(x)) return "ok"; if (base.some(y => V.known.has(y))) return "ok"; if (base.some(y => V.guess.has(y))) return "guess"; return "unk"; }
+function mark(text, row) { V ??= vocab();
+  const html = String(text).split(/([A-Za-z0-9][A-Za-z0-9-]*)/).map((t, k) => { if (k % 2 === 0) return esc(t); const st = wordState(t);
+    return st === "ok" ? esc(t) : st === "guess" ? `<span class="w-guess" title="Learned from a teacher, kept as a guess">${esc(t)}</span>` : `<span class="w-unk" title="I don't know the word &quot;${esc(t)}&quot;. Teach me a line about it.">${esc(t)}</span>`; }).join("");
+  return row && row.state === "asked" ? `<span class="w-shape" title="${esc(row.doubt || "I can not read this sentence's shape.")}">${html}</span>` : html; }
+// ---- the two boxes
 async function teach(text) {
-  b = B.create({}); b.curious = false; const lines = text.split("\n").map(s=>s.trim()).filter(s=>s && !s.startsWith("#"));
-  let ok = 0; const refused = [];
-  for (const l of lines) { const r = await B.respond(b, l); r.reply.some(x=>x.kind==="question") ? refused.push(`${l} → ${r.say}`) : ok++; }
-  $("status").innerHTML = `${ok} of ${lines.length} lines kept.` + (refused.length ? `<br>Not kept, Bigger asked instead:<br>${refused.map(esc).join("<br>")}` : "");
-  const ws = [...new Set(lines.join(" ").toLowerCase().match(/[a-z]+/g) ?? [])].sort();
-  $("words").innerHTML = ws.map(w=>`<span>${esc(w)}</span>`).join("");
-  $("log").innerHTML = ""; $("learned").innerHTML = ""; $("learnedBox").hidden = true;
-}
-async function addText(text) {
-  const ss = sentences(text); let kept = 0; const viaB = [], notRead = [];
-  for (const [i, l0] of ss.entries()) { const l = /[.?!]$/.test(l0) ? l0 : l0 + ".";
-    $("addStatus").textContent = `Reading ${i + 1} of ${ss.length}…`;
-    const r = await B.respond(b, l); if (!r.reply.some(x => x.kind === "question")) { kept++; continue; }
-    if (use4B && FourB.ready) { $("addStatus").textContent = `Asking ${FourB.label()} to rewrite sentence ${i + 1} of ${ss.length} as short lines…`;
-      const lines = await FourB.rewrite(l); let any = false;
-      for (const x of lines) { const g = await B.learnLine(b, x, { by: FourB.label(), rewrote: l }); if (g.read) { any = true; viaB.push(x); addLearned(x, null, "rewritten from your text"); } }
-      if (!any) notRead.push(l); } else notRead.push(l); }
-  const ws = [...new Set((($("lines").value + " " + text).toLowerCase().match(/[a-z0-9]+/g) ?? []))].sort(); $("words").innerHTML = ws.map(w=>`<span>${esc(w)}</span>`).join("");
-  $("addStatus").innerHTML = `${kept} of ${ss.length} sentences read and kept.` + (viaB.length ? ` ${viaB.length} more lines kept from the teacher's rewrites (marked as guesses).` : "") + (notRead.length ? `<br>Not read (${notRead.length}):<br>${notRead.slice(0, 40).map(esc).join("<br>")}` : "");
-}
+  b = B.create({}); b.curious = false; V = null; $("log").innerHTML = ""; $("learned").innerHTML = ""; $("learnedBox").hidden = true;
+  await readText(text.split("\n").filter(s => !s.trim().startsWith("#")).join("\n"), $("status")); }
+async function addText(text) { await readText(text, $("addStatus")); }
+function refresh() { V = vocab(); const ws = [...V.known].filter(w => /^[a-z][a-z-]+$/.test(w)).sort();
+  $("words").innerHTML = ws.map(w => `<span>${esc(w)}</span>`).join("") + [...V.guess].sort().map(w => `<span class="w-guess" title="from a teacher, a guess">${esc(w)}</span>`).join("");
+  renderApi(); }
+// ---- Knowledge API: question words are the endpoints, generated from the store
+const ART = w => /^[A-Z]|^[A-Z0-9]+$/.test(w) ? w : (/^[aeiou]/i.test(w) ? "an " : "a ") + w;
+function schema() { const ls = b.store.links.filter(l => !l.retracted && (l.source?.by === "user" || l.source?.by === "model"));
+  const things = new Map(); const get = id => { if (!things.has(id)) things.set(id, { thing: id, kinds: b.store.has(id) ? b.store.chain(id).filter(k => k !== id && k !== "thing") : [], is: [], has: [], can: [], cannot: [], where: [], when: [], who: [] }); return things.get(id); };
+  for (const l of ls) { if (misread([l]).length) continue; const t = get(l.from); const g = l.source?.by === "model" ? " (guess)" : "";
+    if (l.kind === "isA") { t.is.push((l.not ? "not " : "") + l.to + g); if (/^[A-Z]/.test(l.from) && !l.not) get(l.to).who.push(l.from); }
+    else if (l.kind === "hasMany" || l.kind === "hasOne") (l.role === "state" ? t.is : /^(in|on|at)\b/.test(l.to) ? t.where : t.has).push((l.not ? "no " : "") + l.to + g);
+    else if (l.kind === "action") (l.not ? t.cannot : t.can).push(l.to + g); }
+  return [...things.values()].filter(t => t.is.length + t.has.length + t.can.length + t.cannot.length + t.who.length > 0); }
+function endpoints(t) { const X = ART(t.thing), Xc = X[0].toUpperCase() + X.slice(1), bare = s => s.replace(/ \(guess\)$/, "").replace(/^(not|no) /, "");
+  return [
+    ["What", t.kinds.length || t.is.length ? [`What is ${X}?`] : [], `I don't know what ${X} is. Teach: "${Xc} is a …"`],
+    ["Is", t.is.map(y => `Is ${X} ${/^[a-z]/.test(bare(y)) && !/^(in|on)/.test(bare(y)) && t.kinds.length ? ART(bare(y)) : bare(y)}?`), `No "is" lines about ${X} yet.`],
+    ["Has", t.has.map(y => `Does ${X} have ${bare(y)}?`), `I don't know any parts of ${X}. Teach: "${Xc} has …"`],
+    ["Can", [...t.can, ...t.cannot].map(y => `Can ${X} ${bare(y)}?`), `I don't know what ${X} can do. Teach: "${Xc} can …"`],
+    ["Why", [...t.can, ...t.has, ...t.is].slice(0, 2).map(y => `Why: ${t.can.includes(y) ? `Can ${X} ${bare(y)}?` : t.has.includes(y) ? `Does ${X} have ${bare(y)}?` : `Is ${X} ${bare(y)}?`}`), `Nothing to explain yet.`],
+    ["How", [], `I have no steps (needs, then) for ${X}. Teach: "To …, ${X} needs …"`],
+    ["Where", t.where.map(y => `Where is ${X}? ${bare(y)}`), `I don't know where ${X} is. Teach: "${Xc} lives in …"`],
+    ["When", t.when, `I know no conditions for ${X}. Teach: "When …, ${X} can …"`],
+    ["Who", t.who.map(n => `Is ${n} ${X}?`), `I know no named ${t.thing}. Teach: "<Name> is ${X}."`] ]; }
+function renderApi() { const box = $("api"); if (!box) return; const sc = schema();
+  box.innerHTML = sc.length ? sc.map(t => `<details class="api"><summary><b>${esc(t.thing)}</b> <span class="small">${t.kinds.length ? "is " + t.kinds.map(esc).join(" → ") : ""}</span></summary><table>${endpoints(t).map(([w, q0, doubt]) => { const qs = [...new Set(q0)]; return `<tr class="${qs.length ? "" : "empty"}"><th>${w}</th><td>${qs.length ? qs.map(q => `<button type="button" class="q" data-q="${esc(q.replace(/^Why: /, "").replace(/\? .*$/, "?"))}">${esc(q)}</button>`).join(" ") : `<span class="small" title="A doubt: teach this next">${esc(doubt)}</span>`}</td></tr>`; }).join("")}</table></details>`).join("")
+    : '<p class="small">Teach some lines and the API appears here.</p>'; }
 async function ask(q) {
   q = q.trim(); if (!q) return;
   let r = await B.respond(b, q); let learned = null;
@@ -131,7 +206,7 @@ async function ask(q) {
     const d = FourB.doubtLine(q, (await B.doubt(b, q)).doubt, b);
     if (d && /^[A-Z].*\.$/.test(d)) { step(FourB.backend === "chrome" ? `My doubt: "${d}". Waiting for Claude in Chrome to answer (see the open questions above).` : `My doubt: "${d}"`);
       const c = await FourB.check(b, d, step); learned = { doubt: d, by: FourB.label(), ...c };
-      if (c.ok) { const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); } } }
+      if (c.ok) { const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); refresh(); } } }
     step(""); }
   const parts = r.reply.map(x => {
     const tag = x.kind==="question" ? '<span class="tag q">question</span>' : x.guess ? '<span class="tag">guess</span>' : /^no\b/i.test(x.say) ? '<span class="tag no">fact</span>' : '<span class="tag">fact</span>';
@@ -175,13 +250,16 @@ if (WITH4B) {
         await new Promise(z => setTimeout(z, 800)); const r = lastReply.get(question); if (r !== null) lastReply.delete(question); return r !== null ? { reply: r } : { status: "waiting on your answers", pending: FourB.list() }; } },
     { name: "bigger_teach", description: "Give Bigger lines or a passage to read (same as the paste box).", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
       run: async ({ text }) => { addText(text); await new Promise(z => setTimeout(z, 800)); return { status: $("addStatus").innerText, pending: FourB.list() }; } },
+    { name: "bigger_schema", description: "Bigger's knowledge as an API: every thing with what each question word (what/is/has/can/why/how/where/when/who) can answer, and the doubts (what to teach next).", inputSchema: { type: "object", properties: {} },
+      run: async () => ({ things: schema().map(t => ({ ...t, endpoints: Object.fromEntries(endpoints(t).map(([w, qs, d]) => [w, qs.length ? [...new Set(qs)] : { doubt: d }])) })) }) },
     { name: "bigger_learned", description: "Lines Bigger kept from a teacher, as guesses.", inputSchema: { type: "object", properties: {} },
       run: async () => ({ learned: [...$("learned").querySelectorAll("li")].map(li => li.textContent) }) } ];
   window.bigger = Object.fromEntries(TOOLS.map(t => [t.name.replace("bigger_", ""), (x) => t.run(x ?? {})]));
   const mc = navigator.modelContext; if (mc) { const defs = TOOLS.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, execute: async input => { try { return { content: [{ type: "text", text: JSON.stringify(await t.run(input ?? {})) }] }; } catch (e) { return { content: [{ type: "text", text: `Error: ${e.message}` }], isError: true }; } } }));
     try { if (mc.provideContext) mc.provideContext({ tools: defs }); else for (const d of defs) mc.registerTool(d); } catch (e) { console.warn("WebMCP registration failed:", e); } }
 }
-$("teach").addEventListener("click", () => teach($("lines").value));
+$("teach").addEventListener("click", async () => { $("teach").disabled = true; try { await teach($("lines").value); } finally { $("teach").disabled = false; } });
+$("api").addEventListener("click", e => { const q = e.target.closest("button.q")?.dataset.q; if (q) { $("q").value = q; ask(q); $("q").scrollIntoView({ behavior: "smooth", block: "center" }); } });
 $("reset").addEventListener("click", () => { $("lines").value = LESSON; teach(LESSON); });
 $("lines").value = LESSON; teach(LESSON);
 }
