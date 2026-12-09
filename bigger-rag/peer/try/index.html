@@ -36,6 +36,9 @@ button.ghost{background:var(--accbg);color:var(--acc)}
 .status{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:15px;min-height:1.6em}
 .status .dot{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:pulse 1s ease-in-out infinite}
 .status .st.in{animation:fadein .35s ease}
+.status .who{font-size:12px;font-weight:600;color:var(--acc);margin-right:6px;white-space:nowrap}
+.status .wait{font-size:12px;margin-left:6px;opacity:.8}
+.prog .who{font-size:12px;font-weight:600;color:var(--acc);margin-right:6px}
 @keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}
 @keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.status .dot,.status .st.in{animation:none}}
@@ -92,10 +95,11 @@ button.q{min-height:32px;padding:0 10px;font-size:13px;font-weight:500;backgroun
 <label class="opt"><input type="radio" name="teacher" value="none" checked> None: Bigger says it does not know</label>
 <label class="opt"><input type="radio" name="teacher" value="4b"> The 4B in this browser (Qwen3-4B, about 2.5 GB once, then cached; needs WebGPU)</label>
 <label class="opt"><input type="radio" name="teacher" value="chrome"> Claude in Chrome (answers through this page's tools)</label>
+<label class="opt" style="flex-basis:100%"><input type="checkbox" id="useWeb" checked> Also check the web when Bigger does not know (Wikipedia; only the thing's name is sent)</label>
 <p class="small" style="flex-basis:100%;margin:4px 0 0">Bigger sends only its own doubt line, checks the answer, and keeps it as a guess marked with the teacher's name.</p>
 <div id="fourbProg" style="flex-basis:100%"></div><div id="fourbStatus" class="small"></div>
 <div id="chromeBox" hidden style="flex-basis:100%"><p class="small" style="margin:6px 0">Give Claude in Chrome this prompt, with this tab open:</p>
-<pre id="chromePrompt" style="white-space:pre-wrap;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">On this tab, be Bigger's teacher. Call bigger_guide first (or window.bigger.guide() if you have no page tools), then keep answering every question in bigger_pending with bigger_answer until none are left.</pre>
+<pre id="chromePrompt" style="white-space:pre-wrap;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">On this tab, be Bigger's teacher. Call bigger_guide first (or window.bigger.guide() if you have no page tools), then keep looping: bigger_wait, answer each question with bigger_answer, bigger_wait again. Keep going even when a wait comes back empty, until I say stop.</pre>
 <div class="row"><button type="button" class="ghost" id="copyPrompt">Copy prompt</button></div>
 <p class="small" style="margin:8px 0 2px">Open questions for Claude:</p><ul id="pending" class="why plain"><li>None right now.</li></ul></div></fieldset><div id="steps" aria-live="polite"></div>
 <form id="ask"><input id="q" autocomplete="off" placeholder="Can a plant grow in the dark?" aria-label="Question"><button>Ask</button></form>
@@ -131,6 +135,13 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let b = null; const WITH4B = true; let use4B = false;
 let step = t => {};
+// the conversation between Bigger and the teacher, one message at a time: {from:'bigger'|'teacher', text, p}
+let talk = m => {};
+const short = (t, n = 150) => { t = String(t).replace(/\s*\n\s*/g, " / ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+function talkLine(m) { const L = typeof FourB !== "undefined" ? FourB.label() : "the teacher"; const Lc = L[0].toUpperCase() + L.slice(1);
+  const who = m.from === "bigger" ? `Bigger → ${Lc}` : `${Lc} → Bigger`;
+  const tail = m.from === "teacher" && m.p != null ? ` (${Math.round(m.p * 100)}% sure)` : "";
+  return { who, text: `“${short(m.text || "(no answer)")}”${tail}`, plain: `${who}: “${String(m.text).trim()}”${tail}` }; }
 const sentences = t => t.split(/\n+/).flatMap(p => p.match(/[^.?!]+[.?!]+|[^.?!]+$/g) ?? []).map(x => x.replace(/\[[^\]]*\]\([^)]*\)/g, '').replace(/^[\s*•-]+/, '').trim()).filter(x => x.length > 2);
 function addLearned(line, ev, note) { $("learnedBox").hidden = false; const li = document.createElement("li"); li.textContent = `${line}  (from ${ev?.by ?? FourB.label()}${note ? ", " + note : ""}${ev?.p ? ", " + ev.p.map(p=>Math.round(p*100)+"%").join(" and ") : ""})`; $("learned").appendChild(li); }
 // ---- reading: one pipeline for both boxes. Sentence -> Bigger reads it -> if not, the teacher rewrites it with the sentence's own words -> each line: words check, faithful check, Bigger reads it -> guess
@@ -143,11 +154,11 @@ async function readOne(l, i, n, show) {
   if (!bad.length && !r.reply.some(x => x.kind === "question" && !x.curious)) return row;
   row.state = "asked"; row.doubt = bad.length ? `I took a whole clause as one thing, so I dropped that reading.` : r.say;
   if (!(use4B && FourB.ready)) { row.why = "No teacher is on, so I keep it as a question."; return row; }
-  show(`Asking ${FourB.label()} to break sentence ${i + 1} of ${n} into short lines (only words from the sentence)…`);
+  show(`Sentence ${i + 1} of ${n}: breaking “${short(l, 70)}” into short lines (only its words)…`);
   let rw = []; try { rw = await FourB.rewrite(l); } catch (e) { row.why = `${FourB.label()} failed: ${e.message ?? e}`; return row; }
   for (const { line, outside } of rw) {
     if (outside.length) { row.lines.push({ line, ok: false, why: `uses words not in your sentence: ${outside.join(", ")}` }); continue; }
-    show(`Checking "${line}" against your sentence…`); const f = await FourB.faithful(line, l);
+    show(`Checking that your sentence says “${line}”…`); const f = await FourB.faithful(line, l);
     if (!f.ok) { row.lines.push({ line, ok: false, why: `your sentence does not say this (${FourB.label()}: "${f.said}", ${Math.round(f.p * 100)}%)` }); continue; }
     row.lines.push({ line, ask: true }); } // never stored here: your words reach Bigger unchanged; a rewrite is only a "Do you mean" until you say yes
   if (row.lines.some(x => x.ask)) row.state = "confirm"; else row.why = rw.length ? "No rewrite passed the checks, so I keep it as a question." : `${FourB.label()} gave no lines.`;
@@ -156,7 +167,9 @@ const ROWS = new Map(); let rowId = 0; // row id -> {row, rows, out, n}
 async function readText(text, out) {
   const ss = sentences(text).map(x => /[.?!]$/.test(x) ? x : x + "."); const rows = [];
   for (const [i, l] of ss.entries()) { out.querySelector(".prog") && (out.querySelector(".prog").textContent = `Reading ${i + 1} of ${ss.length}…`);
-    { const row = await readOne(l, i, ss.length, t => { const p = out.querySelector(".prog"); if (p) p.textContent = t; }); row.id = ++rowId; ROWS.set(row.id, { row, rows, out, n: ss.length }); rows.push(row); } V = vocab(); renderRows(out, rows, ss.length); }
+    { const show = t => { const p = out.querySelector(".prog"); if (p) p.textContent = t; };
+      talk = m => { const p = out.querySelector(".prog"); if (!p) return; const x = talkLine(m); p.innerHTML = `<span class="who">${esc(x.who)}</span>${esc(x.text)}`; };
+      const row = await readOne(l, i, ss.length, show); talk = m => {}; row.id = ++rowId; ROWS.set(row.id, { row, rows, out, n: ss.length }); rows.push(row); } V = vocab(); renderRows(out, rows, ss.length); }
   refresh(); renderRows(out, rows, ss.length, true); return rows; }
 function renderRows(out, rows, n, done) {
   const c = k => rows.filter(r => r.state === k).length;
@@ -237,52 +250,97 @@ function renderApi() { const box = $("api"); if (!box) return; const sc = schema
 // Chat: the user sees a normal chat. Bigger's talk with the teacher shows as ONE status line that changes in place at reading speed,
 // then folds into "How I got this" (tap to see every step).
 const nap = ms => new Promise(z => setTimeout(z, ms));
-function plain(t) { const L = (typeof FourB !== "undefined" ? FourB.label() : "the teacher");
-  if (/^Asking the 4B: .*Is it true\?/.test(t)) return `Asking ${L} if that is true…`;
-  if (/^Asking the 4B: True or false/.test(t)) return `Asking ${L} again, in other words…`;
-  if (/^Meaning check/.test(t)) return `Checking which meaning of the word ${L} had in mind…`;
-  if (/^Clash check/.test(t)) return `Checking it against what I know about similar things…`;
+function plain(t) { const L = (typeof FourB !== "undefined" ? FourB.label() : "the teacher"); let m;
+  const low = t => /^(A|An|The) |^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
+  const asQ = line => { let k; line = line.replace(/\.$/, "");
+    if ((k = line.match(/^(.+?) (is|can|has|does) (not )?(.+)$/))) { const x = low(k[1]), not = k[3] ?? "";
+      if (k[2] === "has") return `does ${x} have ${k[4]}`; if (k[2] === "does") return `does ${x} ${not}${k[4]}`;
+      return `${k[2]} ${x} ${not}${k[4]}`; }
+    return low(line); };
+  if ((m = t.match(/^Asking the 4B: .*"(.+?)" Is it true\?/))) return `Checking if ${low(m[1].replace(/\.$/, ""))}…`;
+  if ((m = t.match(/^Asking the 4B: True or false: (.+)$/))) return `Checking again, in other words: ${asQ(m[1])}?`;
+  if ((m = t.match(/^Meaning check: (.+?) \| (.+)$/))) return `Checking what “${m[1]}” means here, next to “${m[2]}”…`;
+  if ((m = t.match(/^Clash check: (.+?) \| (.+)$/))) return `Checking ${m[1]} against other things that have ${m[2]}…`;
   return t; }
 let pendingQ = null;
 function showDymQ() { const P = pendingQ; const bots = P.turn.querySelectorAll(".bot"); const bot = bots[bots.length - 1];
   bot.innerHTML = `<div class="say" style="font-size:18px">Do you mean: ${esc(P.prop)}</div><p class="small">Reply in the box above: yes, no, or what to change.</p><details class="how"><summary>How I got this (${P.trace.length} steps)</summary><ol>${P.trace.map(t => `<li>${esc(t)}</li>`).join("")}</ol></details>`; $("q").placeholder = "Reply: yes, no, or what to change"; }
 async function replyQ(reply) { const P = pendingQ; const you = document.createElement("div"); you.className = "you"; you.innerHTML = `<span>${esc(reply)}</span>`; P.turn.appendChild(you);
   const bot = document.createElement("div"); bot.className = "bot"; bot.innerHTML = `<div class="status"><span class="dot"></span><span class="st">Reading your reply…</span></div>`; P.turn.appendChild(bot);
-  const j = await judgeReply(P.prop, reply, P.q); P.trace.push(j.note);
+  { const st = bot.querySelector(".st"); talk = m => { const x = talkLine(m); P.trace.push(x.plain); st.innerHTML = `<span class="who">${esc(x.who)}</span>${esc(x.text)}`; }; }
+  const j = await judgeReply(P.prop, reply, P.q); talk = m => {}; P.trace.push(j.note);
   if (j.verdict === "confirm") { pendingQ = null; $("q").placeholder = "Can a plant grow in the dark?"; bot.innerHTML = `<p class="small">${esc(j.note)} Asking it now.</p>`; await ask(P.prop); return; }
   if (j.verdict === "correct") { P.prop = j.line; showDymQ(); return; }
   if (j.verdict === "reject") { pendingQ = null; $("q").placeholder = "Can a plant grow in the dark?"; bot.innerHTML = `<p class="small">${esc(j.note)} Then I can not read your question yet. Try other words?</p>`; return; }
   showDymQ(); bot.insertAdjacentHTML("afterbegin", `<p class="small">${esc(j.note)}</p>`); }
+// ---- the web (Wikipedia, keyless, from this browser): only the thing's name is sent. The web text is quoted word for word;
+// Bigger reads it itself, or the teacher breaks it into short lines using only the web sentence's words (same checks as the paste box). Kept lines are guesses with the link.
+function subjectOf(q) { let m; const t = q.trim().replace(/[?.!]+$/, "");
+  if ((m = t.match(/^(?:what|who|where)(?:'s| is| are| was| were)\s+(?:an? |the )?(.+)$/i))) return m[1];
+  if ((m = t.match(/^(?:tell me about|define|explain)\s+(?:an? |the )?(.+)$/i))) return m[1];
+  if ((m = t.match(/^(?:is|does|can|are)\s+(?:an? |the )?(.+?)\s+(?:an? |the )?(?:\w+)(?:\s.*)?$/i))) { V ??= vocab(); const ws = m[1].split(/\s+/); return ws.some(w => wordState(w) === "unk") ? m[1] : null; }
+  return null; }
+const firstSentence = t => (String(t).replace(/\s+/g, " ").match(/^.+?[.!?](?=\s+[A-Z(]|$)/) ?? [String(t)])[0].trim();
+async function webLook(subj) { const W = "https://en.wikipedia.org"; const j = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+  const sr = await j(`${W}/w/rest.php/v1/search/title?q=${encodeURIComponent(subj)}&limit=1`);
+  const key = sr?.pages?.[0]?.key ?? subj.replace(/ /g, "_"); const sum = await j(`${W}/api/rest_v1/page/summary/${encodeURIComponent(key)}`);
+  if (!sum?.extract || sum.type === "disambiguation") return null;
+  return { title: sum.title, url: sum.content_urls?.desktop?.page ?? `${W}/wiki/${encodeURIComponent(title)}`, quote: firstSentence(sum.extract) }; }
+async function webStep(q, status) { const subj = subjectOf(q); if (!subj) return null;
+  await status(`Checking the web for “${subj}”…`); const w = await webLook(subj);
+  if (!w) { await status(`The web had no clear page for “${subj}”.`); return { none: true, subj }; }
+  await status(`Reading Wikipedia, “${w.title}”: “${short(w.quote, 120)}”`);
+  const ev = { by: "the web (Wikipedia)", url: w.url, quote: w.quote }; const kept = [];
+  const g = await B.learnLine(b, w.quote, ev); if (g.read) kept.push(w.quote);
+  else if (use4B && FourB.ready) { await status(`I can not read that sentence whole. Asking ${FourB.label()} to break it into short lines, using only its words…`);
+    let rw = []; try { rw = await FourB.rewrite(w.quote); } catch {}
+    for (const { line, outside } of rw) { if (outside.length) continue;
+      await status(`Checking that Wikipedia says “${line}”…`); const f = await FourB.faithful(line, w.quote); if (!f.ok) continue;
+      const g2 = await B.learnLine(b, line, { ...ev, rewrittenBy: FourB.label() }); if (g2.read) kept.push(line); } }
+  kept.forEach(l => addLearned(l, ev, w.url)); if (kept.length) refresh();
+  return { ...w, kept }; }
 async function ask(q) {
   q = q.trim(); if (!q) return;
   if (pendingQ) return replyQ(q);
   const turn = document.createElement("div"); turn.className = "turn"; turn.innerHTML = `<div class="you"><span>${esc(q)}</span></div><div class="bot"><div class="status"><span class="dot"></span><span class="st"></span></div></div>`; $("log").appendChild(turn);
-  const st = turn.querySelector(".st"), trace = []; let shown = 0;
-  const status = async (t, keep) => { if (!t) return; trace.push(t); st.textContent = plain(t); st.classList.remove("in"); void st.offsetWidth; st.classList.add("in"); const w = Date.now() - shown; if (w < 700) await nap(700 - w); shown = Date.now(); };
+  const st = turn.querySelector(".st"), trace = []; let shown = 0; let tick = null, q8 = Promise.resolve(); const stopTick = () => { if (tick) clearInterval(tick); tick = null; };
+  const show1 = async t => { stopTick(); trace.push(t); st.textContent = plain(t); st.classList.remove("in"); void st.offsetWidth; st.classList.add("in"); const w = Date.now() - shown; if (w < 700) await nap(700 - w); shown = Date.now(); };
+  const status = (t, keep) => { if (!t) return q8; q8 = q8.then(() => show1(t)); return q8; }; // one queue: plain steps and teacher messages show in the order they happen
   step = t => { status(t); };
-  await status("Reading your question…");
+  talk = m => { q8 = q8.then(async () => { const x = talkLine(m); trace.push(x.plain); stopTick();
+    st.innerHTML = `<span class="who">${esc(x.who)}</span>${esc(x.text)}${m.from === "bigger" && FourB.backend === "chrome" ? '<span class="wait"></span>' : ""}`;
+    st.classList.remove("in"); void st.offsetWidth; st.classList.add("in");
+    if (m.from === "bigger" && FourB.backend === "chrome") { const t0 = Date.now(), w = st.querySelector(".wait");
+      tick = setInterval(() => { const sec = Math.round((Date.now() - t0) / 1000); w.textContent = sec < 15 ? `waiting ${sec} s` : `waiting ${sec} s. Tell Claude in its panel: "answer Bigger's questions"`; }, 1000); }
+    const hold = Math.min(2200, 700 + 18 * x.text.length), wt = Date.now() - shown; if (wt < hold) await nap(hold - wt); shown = Date.now(); }); };
+  await status(`Reading “${short(q, 80)}”…`);
   const n0 = b.store.links.length; let r = await B.respond(b, q); let learned = null;
   const bad = misread(b.store.links.slice(n0).filter(x => x.source?.by === "user" && !x.retracted)); bad.forEach(x => b.store.retract(x, "misread: a whole clause was taken as one thing"));
   if (bad.length) r = { say: `How do I read "${q}"?`, reply: [{ kind: "question", say: `How do I read "${q}"?` }] };
   const unread = /^How do I read/.test(r.say ?? "");
-  await status(r.reply.some(x => x.kind === "fact") ? "Found it in what I was taught." : unread ? "I can not read your question as written." : "I have no line for this yet.");
-  if (unread && use4B && FourB.ready) { await status(`Asking ${FourB.label()} for a wording I can read (only your words; you decide)…`); const alt = await FourB.reask(q).catch(() => null);
-    if (alt && alt !== q) { pendingQ = { prop: alt, q, turn, trace: [...trace.map(plain), `${FourB.label()} suggested a wording with only your words. I ask it only after your plain yes.`] }; showDymQ(); step = t => {}; return; } }
+  V ??= vocab(); const unk = [...new Set((q.match(/[A-Za-z][A-Za-z-]*/g) ?? []).filter(w => wordState(w) === "unk"))];
+  if (unk.length) await status(`I do not know the word${unk.length > 1 ? "s" : ""} ${unk.map(w => `“${w}”`).join(", ")} yet.`);
+  await status(r.reply.some(x => x.kind === "fact") ? `Found “${short(r.reply.find(x => x.kind === "fact").say, 80)}” in what I was taught.` : unread ? "I can not read your question as written." : `I have no line about “${short(q.replace(/\?$/, ""), 60)}” yet.`);
+  if (unread && use4B && FourB.ready) { await status(`Asking ${FourB.label()} for a wording of “${short(q, 60)}” I can read (only your words; you decide)…`); const alt = await FourB.reask(q).catch(() => null);
+    if (alt && alt !== q) { pendingQ = { prop: alt, q, turn, trace: [...trace.map(plain), `${FourB.label()} suggested a wording with only your words. I ask it only after your plain yes.`] }; await q8; stopTick(); talk = m => {}; showDymQ(); step = t => {}; return; } }
   if (use4B && FourB.ready && r.reply.some(x => x.kind === "question") && !r.reply.some(x => x.kind === "fact")) {
     const d = FourB.doubtLine(q, (await B.doubt(b, q)).doubt, b);
-    if (d && /^[A-Z].*\.$/.test(d)) { await status(FourB.backend === "chrome" ? `My doubt is "${d}" Waiting for Claude in Chrome…` : `My doubt is "${d}"`);
+    if (d && /^[A-Z].*\.$/.test(d)) { await status(`My doubt: “${d}” Checking what ${FourB.label()} knows about it…`);
       const c = await FourB.check(b, d, t => status(t)); learned = { doubt: d, by: FourB.label(), ...c };
-      if (c.ok) { await status("Its answers agree. Keeping it as a guess…"); const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); refresh(); } }
-      else await status("Its answers did not pass my checks."); } }
-  await status("Settled.");
+      if (c.ok) { await status(`Both answers agree. Keeping “${c.line}” as a guess…`); const g = await B.learnLine(b, c.line, c.evidence); learned.read = g.read; if (g.read) { addLearned(c.line, c.evidence); r = await B.respond(b, q); refresh(); } }
+      else await status(`The answers about “${d}” did not pass my checks, so it stays a question.`); } }
+  let web = null;
+  if (!r.reply.some(x => x.kind === "fact") && ($("useWeb")?.checked ?? false)) { web = await webStep(q, status); if (web?.kept?.length) r = await B.respond(b, q); }
+  await status("Settled."); talk = m => {};
   const parts = r.reply.map(x => {
     const tag = x.kind==="question" ? '<span class="tag q">question</span>' : x.guess ? '<span class="tag">guess</span>' : /^no\b/i.test(x.say) ? '<span class="tag no">fact</span>' : '<span class="tag">fact</span>';
     const why = (x.lines?.length ? x.lines : (x.because ?? []).filter(Boolean));
     return `<div class="say">${esc(x.say)}${tag}</div>` + (why.length ? `<ul class="why">${why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>` : (x.kind==="question" ? '<p class="small">No taught line covers this, so Bigger asks instead of guessing.</p>' : ""));
   }).join("");
+  const wb = web && !web.none ? `<div class="learn"><b>${web.kept.length && r.reply.some(x => x.kind === "fact") ? `I guess ${esc(r.reply.filter(x => x.kind === "fact").map(x => x.say.replace(/^(A|An|The) /, m => m.toLowerCase())).join(" "))}` : web.kept.length ? `I kept ${web.kept.map(l => `“${esc(l)}”`).join(", ")} as a guess, but it does not answer your question yet.` : "I could not read the web text into my lines yet, so I do not guess."}</b><p class="small" style="margin:6px 0 2px">Here is where I got it from:</p><blockquote style="margin:4px 0;padding-left:10px;border-left:3px solid var(--acc)">“${esc(web.quote)}”</blockquote><a href="${esc(web.url)}" target="_blank" rel="noopener">${esc(web.url)}</a></div>` : web?.none ? `<p class="small">I checked the web for “${esc(web.subj)}” and found no clear page.</p>` : "";
   const lb = learned ? `<div class="learn"><b>${learned.ok && learned.read ? `Learned from ${esc(learned.by)} as a guess: ${esc(learned.line)}` : `I asked ${esc(learned.by)} about my doubt "${esc(learned.doubt)}", but its answer did not pass my checks, so I keep it as a question.`}</b><span class="small"> Only my doubt line went to ${esc(learned.by)}, never your question.</span></div>` : "";
   const steps = [...trace.map(plain), ...(learned?.trail ?? [])];
-  turn.querySelector(".bot").innerHTML = `${parts}${lb}<details class="how"><summary>How I got this (${steps.length} steps)</summary><ol>${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol></details>`;
+  turn.querySelector(".bot").innerHTML = `${web?.kept?.length && r.reply.some(x => x.kind === "fact") ? "" : parts}${lb}${wb}<details class="how"><summary>How I got this (${steps.length} steps)</summary><ol>${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol></details>`;
   step = t => {};
 }
 $("starters").innerHTML = STARTERS.map(s=>`<button type="button">${esc(s)}</button>`).join("");
@@ -291,7 +349,7 @@ $("ask").addEventListener("submit", e => { e.preventDefault(); ask($("q").value)
 $("add").addEventListener("click", async () => { $("add").disabled = true; try { await addText($("paste").value); } finally { $("add").disabled = false; } });
 if (WITH4B) {
   const showPending = () => { const ps = FourB.list(); $("pending").innerHTML = ps.length ? ps.map(p => `<li>#${p.id}: ${esc(p.question)}</li>`).join("") : "<li>None right now.</li>"; };
-  FourB.onChange = showPending;
+  FourB.onChange = showPending; FourB.onTalk = m => talk(m);
   document.querySelectorAll('input[name="teacher"]').forEach(r => r.addEventListener("change", async e => { const v = e.target.value;
     $("chromeBox").hidden = v !== "chrome"; $("fourbStatus").textContent = "";
     if (v === "none") { use4B = false; return; }
@@ -307,9 +365,11 @@ if (WITH4B) {
   const lastReply = new Map();
   const TOOLS = [
     { name: "bigger_guide", description: "How to teach Bigger on this page. Call first.", inputSchema: { type: "object", properties: {} },
-      run: async () => ({ guide: "You are Bigger's teacher. Bigger is a store of plain-English lines; it answers only from them and shows its reasons. When it does not know, it asks you its own doubt line (never the user's question). Loop: call bigger_pending; answer each question with bigger_answer (yes or no plus how sure you are, 0-100; for kind 'lines', give short lines in Bigger's shapes). Bigger runs its checks (a second wording, a meaning check for 'is a', a clash check for 'has') and keeps what passes as a guess marked 'from Claude in Chrome'. Answer from your own knowledge, honestly; say no or low sureness when unsure. Use bigger_ask to ask Bigger a question yourself, bigger_teach to give it lines or a passage, bigger_learned to see what it kept.", teacher: FourB.backend === "chrome" && use4B ? "Claude in Chrome is selected" : "Select the 'Claude in Chrome' teacher on the page first (or call bigger_use_claude)." }) },
+      run: async () => ({ guide: "You are Bigger's teacher. Bigger is a store of plain-English lines; it answers only from them and shows its reasons. When it does not know, it asks you its own doubt line (never the user's question). Loop: call bigger_wait (it waits until Bigger has a question); answer each question with bigger_answer; then call bigger_wait again. Keep looping, even when a wait comes back empty: the user asks on the page and new questions arrive later. Stop only when the user tells you to (each answer: yes or no plus how sure you are, 0-100; for kind 'lines', give short lines in Bigger's shapes). Bigger runs its checks (a second wording, a meaning check for 'is a', a clash check for 'has') and keeps what passes as a guess marked 'from Claude in Chrome'. Answer from your own knowledge, honestly; say no or low sureness when unsure. Use bigger_ask to ask Bigger a question yourself, bigger_teach to give it lines or a passage, bigger_learned to see what it kept.", teacher: FourB.backend === "chrome" && use4B ? "Claude in Chrome is selected" : "Select the 'Claude in Chrome' teacher on the page first (or call bigger_use_claude)." }) },
     { name: "bigger_use_claude", description: "Select Claude in Chrome as Bigger's teacher on this page.", inputSchema: { type: "object", properties: {} },
       run: async () => { const r = document.querySelector('input[name="teacher"][value="chrome"]'); r.checked = true; r.dispatchEvent(new Event("change")); return { ok: true }; } },
+    { name: "bigger_wait", description: "Wait until Bigger has a question for you (up to 'seconds', default 30), then return all waiting questions. Use this in a loop instead of checking bigger_pending once.", inputSchema: { type: "object", properties: { seconds: { type: "number" } } },
+      run: async ({ seconds }) => { const ps = await FourB.waitFor(Math.max(1, Math.min(120, +seconds || 30)) * 1000); return ps.length ? { pending: ps } : { pending: [], note: "Nothing yet. Call bigger_wait again; the user may still be typing." }; } },
     { name: "bigger_pending", description: "The questions Bigger is waiting on you to answer (its own doubt lines and check questions).", inputSchema: { type: "object", properties: {} },
       run: async () => ({ pending: FourB.list() }) },
     { name: "bigger_answer", description: "Answer one pending question by id. For yes/no questions give answer 'yes' or 'no' and sure 0-100. For kind 'lines' give the lines as answer.", inputSchema: { type: "object", properties: { id: { type: "number" }, answer: { type: "string" }, sure: { type: "number" } }, required: ["id", "answer"] },

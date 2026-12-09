@@ -4,11 +4,15 @@
 const FourB = (() => {
   const MODEL = 'Qwen3-4B-q4f16_1-MLC', URL = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
   let engine = null, loading = null; const memo = new Map();
-  let backend = '4b'; const pending = new Map(); let pid = 0; let onChange = () => {};
+  let backend = '4b'; const pending = new Map(); let pid = 0; let onChange = () => {}; let onTalk = () => {}; const waiters = new Set();
   const label = () => backend === 'chrome' ? 'Claude in Chrome' : 'the 4B';
   function useChrome() { backend = 'chrome'; } function use4B() { backend = '4b'; }
   // Claude in Chrome: each question waits here until Claude answers it through the page's tools
-  function wait(q, kind) { return new Promise(res => { const id = ++pid; pending.set(id, { id, question: q, kind, res, since: Date.now() }); onChange(); }); }
+  function wait(q, kind) { return new Promise(res => { const id = ++pid; pending.set(id, { id, question: q, kind, res, since: Date.now() }); onChange(); for (const w of [...waiters]) w(); }); }
+  // Claude in Chrome can block on this (bigger_wait) instead of checking once: resolves as soon as a question is waiting, or after the timeout
+  function waitFor(ms = 30000) { if (pending.size) return Promise.resolve(list()); return new Promise(res => { const done = () => { waiters.delete(done); clearTimeout(t); res(list()); }; const t = setTimeout(done, ms); waiters.add(done); }); }
+  // every message between Bigger and the teacher goes out through onTalk, so the page can show the conversation as it happens
+  const talk = (from, text, p) => { try { onTalk({ from, text: String(text ?? ''), p }); } catch {} };
   function list() { return [...pending.values()].map(({ id, question, kind }) => ({ id, question, kind, how: kind === 'lines' ? 'answer with short lines, one per line, each like "A X is a Y." / "A X has Y." / "A X can Y." / "A X can not Y."' : 'answer yes or no, plus how sure you are (0-100)' })); }
   function answer(id, text, sure) { const p = pending.get(+id); if (!p) return { ok: false, why: `No open question ${id}.` };
     pending.delete(+id); onChange();
@@ -18,16 +22,17 @@ const FourB = (() => {
   async function load(onProgress) { if (engine) return engine; if (loading) return loading;
     loading = (async () => { const lib = await import(URL); engine = await lib.CreateMLCEngine(MODEL, { initProgressCallback: r => onProgress?.(r.progress ?? 0, r.text ?? '') }); return engine; })();
     try { return await loading; } catch (e) { loading = null; throw e; } }
-  async function ask(q, maxTokens = 6) { const key = backend + q; if (memo.has(key)) return memo.get(key);
-    if (backend === 'chrome') { const out = await wait(q, 'yesno'); memo.set(key, out); return out; }
+  async function ask(q, maxTokens = 6) { const key = backend + q; talk('bigger', q); if (memo.has(key)) { const m = memo.get(key); talk('teacher', m.a, m.p); return m; }
+    if (backend === 'chrome') { const out = await wait(q, 'yesno'); memo.set(key, out); talk('teacher', out.a, out.p); return out; }
     if (!engine) throw new Error('The 4B is not loaded.');
     const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: SYS }, { role: 'user', content: q }], temperature: 0, max_tokens: maxTokens + 8, logprobs: true, top_logprobs: 1, extra_body: { enable_thinking: false } });
     const raw = r.choices?.[0]?.message?.content ?? ''; const a = raw.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     const toks = (r.choices?.[0]?.logprobs?.content ?? []).filter(t => /[a-z]/i.test(t.token) && !/think/.test(t.token));
-    const out = { a, p: toks.length ? Math.exp(toks[0].logprob) : 0 }; memo.set(key, out); return out; }
-  async function free(q, maxTokens = 160) { if (backend === 'chrome') return wait(q, 'lines'); if (!engine) throw new Error('The 4B is not loaded.');
+    const out = { a, p: toks.length ? Math.exp(toks[0].logprob) : 0 }; memo.set(key, out); talk('teacher', a, out.p); return out; }
+  async function free(q, maxTokens = 160, say) { talk('bigger', say ?? q);
+    if (backend === 'chrome') { const out = await wait(q, 'lines'); talk('teacher', out); return out; } if (!engine) throw new Error('The 4B is not loaded.');
     const r = await engine.chat.completions.create({ messages: [{ role: 'system', content: SYS }, { role: 'user', content: q }], temperature: 0, max_tokens: maxTokens, extra_body: { enable_thinking: false } });
-    return (r.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(); }
+    const out = (r.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim(); talk('teacher', out); return out; }
   const yn = a => /^\W*(yes|true)\b/i.test(a) ? 'yes' : /^\W*(no|false)\b/i.test(a) ? 'no' : 'dk';
   const art = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
   const pc = p => `${Math.round(p * 100)}%`;
@@ -54,14 +59,14 @@ const FourB = (() => {
     if (yn(a2.a) !== 'yes' || a1.p < 0.6 || a2.p < 0.6 || a1.p * a2.p < 0.6) return { ok: false, trail: [...trail, `The two answers do not agree, or ${label()} is not sure enough.`] };
     const ev = { by: label(), model: backend === 'chrome' ? 'Claude in Chrome' : MODEL, asked: [q1, q2], said: [a1.a, a2.a], p: [a1.p, a2.p] };
     if (s.kind === 'is') { const q3 = `Context: the word "${s.x}" is being used in the meaning that goes with "${s.y}", if it has such a meaning. In that meaning, is ${art(s.x)} ${s.ya ? s.ya + ' ' : ''}${s.y}? Answer yes or no.`;
-      log?.('Meaning check'); const a3 = await ask(q3); trail.push(`Meaning check: "${q3}" ${label()[0].toUpperCase() + label().slice(1)} said "${a3.a}" (${pc(a3.p)}).`);
+      log?.(`Meaning check: ${s.x} | ${s.y}`); const a3 = await ask(q3); trail.push(`Meaning check: "${q3}" ${label()[0].toUpperCase() + label().slice(1)} said "${a3.a}" (${pc(a3.p)}).`);
       if (yn(a3.a) !== v || a3.p < 0.6) return { ok: false, trail: [...trail, 'The meaning check disagrees.'] }; ev.meaning = [a3.a, a3.p]; }
     if (s.kind === 'has' && v === 'yes') { const y = s.y.replace(/^(an?|the) /i, '').toLowerCase(); const x = s.x.toLowerCase();
       const owners = [...new Set(b.store.links.filter(l => l.kind === 'hasMany' && !l.not && !l.retracted && l.to === y).map(l => l.from))].filter(o => o !== x).slice(0, 3);
       const xk = b.store.has(x) ? b.store.chain(x) : [x];
       if (owners.length && !owners.some(o => (b.store.has(o) ? b.store.chain(o) : [o]).some(k => k !== 'thing' && xk.includes(k)))) {
         const q4 = `I am checking a fact. Things that usually have ${s.y}: ${owners.map(art).join(', ')}. ${art(x).replace(/^./, c => c.toUpperCase())} is ${xk[1] && xk[1] !== 'thing' ? art(xk[1]) : 'not one of those'}. Knowing this, does ${art(x)} have ${s.y}? Answer yes or no.`;
-        log?.('Clash check'); const a4 = await ask(q4); trail.push(`Clash check: "${q4}" ${label()[0].toUpperCase() + label().slice(1)} said "${a4.a}" (${pc(a4.p)}).`);
+        log?.(`Clash check: ${x} | ${s.y}`); const a4 = await ask(q4); trail.push(`Clash check: "${q4}" ${label()[0].toUpperCase() + label().slice(1)} said "${a4.a}" (${pc(a4.p)}).`);
         if (yn(a4.a) !== 'yes' || a4.p < 0.6) return { ok: false, trail: [...trail, `Asked with the clash, ${label()} does not hold its answer.`] }; ev.clash = [q4, a4.a, a4.p]; } }
     return { ok: true, line, trail, evidence: ev }; }
   // a sentence Bigger could not read -> the teacher rewrites it as short lines in Bigger's shapes, using ONLY the sentence's own words (translator only).
@@ -76,13 +81,13 @@ Rules:
 - Use ONLY words that appear in the sentence (you may add: a, an, is, has, can, not).
 - Each fact must have exactly one of these forms: "A X is a Y." / "A X has a Y." / "A X can Y." / "A X can not Y."
 - X is one thing from the sentence, in the singular. Do not add facts that the sentence does not say.
-Sentence: ${sentence}`, 200);
+Sentence: ${sentence}`, 200, `Please break this into short lines, using only its words: "${sentence}"`);
     const lines = a.split('\n').map(s => s.replace(/^[-*\d.)\s]+/, '').trim()).filter(s => /^[A-Z].*\.$/.test(s)).slice(0, 5);
     return lines.map(tidy).map(line => ({ line, outside: outside(line, sentence) })); }
   // the user edited a proposed line and Bigger could not read their words: put ONLY the user's change into one of Bigger's shapes (shown back as "Do you mean")
   async function fold(line, mine) { const a = await free(`A user changed a line. Write the user's version in exactly one of these forms: "A X is a Y." / "A X has a Y." / "A X can Y." / "A X can not Y." Keep every word the user wrote and change nothing else. Answer with the one line only.
 Line: ${line}
-User's version: ${mine}`, 60);
+User's version: ${mine}`, 60, `You changed "${line}" to "${mine}". Please put your words in one of my shapes.`);
     const out = tidy((a.split('\n').map(t => t.trim()).find(t => /^[A-Z].*\.$/.test(t)) ?? '')); return { line: out && !outside(out, mine).length ? out : null }; }
   // the user's open-text reply to "Do you mean: P?": the teacher judges it. CONFIRM only for a plain yes that changes nothing;
   // a yes or no that carries a change is a CORRECT with a new proposal (P's words + only the user's change); the user's text itself is never altered.
@@ -93,13 +98,13 @@ CONFIRM  (a plain yes, with no change at all)
 REJECT  (a plain no, with nothing to keep)
 CORRECT: <the new ${/\?$/.test(p) ? 'question' : 'line'}: the same form, with the user's change swapped in, every other word kept>
 Examples: "Do you mean: Is a cactus a plant?" + "yes but a rose" -> CORRECT: Is a rose a plant?
-"Do you mean: A seed can grow." + "yep" -> CONFIRM`, 60);
+"Do you mean: A seed can grow." + "yep" -> CONFIRM`, 60, `I asked "Do you mean: ${p}" and the user said "${reply}". Is that a yes, a no, or a change?`);
     const t = a.trim(); let m;
     if ((m = t.match(/^CORRECT:\s*(.+)$/im))) { const line = m[1].trim().replace(/^"|"$/g, ''); return { verdict: 'correct', line: /\?$/.test(p) ? line : tidy(line), raw: t }; }
     if (/^CONFIRM/i.test(t)) return { verdict: 'confirm', raw: t }; if (/^REJECT/i.test(t)) return { verdict: 'reject', raw: t }; return { verdict: 'unclear', raw: t }; }
   // a question Bigger can not read: propose one in its question shapes, using only the question's words (shown as "Do you mean"; never asked silently)
   async function reask(q) { const a = await free(`Rewrite this question in exactly one of these forms, using only its words: "Is a X a Y?" / "Does a X have Y?" / "Can a X Y?" Answer with the one question only.
-Question: ${q}`, 40);
+Question: ${q}`, 40, `I can not read "${q}". Please give me a wording with only its words, as "Is a X a Y?", "Does a X have Y?" or "Can a X Y?".`);
     const out = (a.split('\n').map(t => t.trim()).find(t => /^(Is|Does|Can) .*\?$/.test(t)) ?? ''); return out && !/\b[XY]\b/.test(out) && !/^Is .* (have|has|can|does)\b/i.test(out) && !/^(Does|Can) .* (is|are)\b/i.test(out) && !outside(out, q).length ? out : null; }
   // "A Phospholamban ..." -> "A phospholamban ..."; "A PKA ..." / "A TM6 ..." -> "PKA ..." (names take no article)
   function tidy(line) { return line.replace(/^(An?) (\S+)/, (m, a, w) => /[A-Z].*[A-Z0-9]|\d/.test(w.slice(1)) || /^[A-Z0-9]+$/.test(w) ? w : `${/^[aeiou]/i.test(w) ? 'An' : 'A'} ${w.toLowerCase()}`); } // the engine's say-back wants "an" before any vowel letter
@@ -120,5 +125,5 @@ Question: ${q}`, 40);
       const own = `${(m[1] + ws.slice(0, k).join(' ')).replace(/^./, c => c.toUpperCase())} can ${ws.slice(k).join(' ')}.`;
       return d && /^[A-Z].*\.$/.test(d) && d === own ? d : own; }
     if (d && /^[A-Z].*\.$/.test(d)) return d; const st = statement(q); return st && bag(st) === bag(q) ? st : st; }
-  return { useEngine(e) { engine = e; }, outside, stem, faithful, fold, reask, judge, load, check, rewrite, doubtLine, useChrome, use4B, label, list, answer, set onChange(f) { onChange = f; }, get ready() { return backend === 'chrome' ? true : !!engine; }, get backend() { return backend; }, MODEL };
+  return { useEngine(e) { engine = e; }, outside, stem, faithful, fold, reask, judge, load, check, rewrite, doubtLine, useChrome, use4B, label, list, answer, waitFor, set onChange(f) { onChange = f; }, set onTalk(f) { onTalk = f; }, get ready() { return backend === 'chrome' ? true : !!engine; }, get backend() { return backend; }, MODEL };
 })();
