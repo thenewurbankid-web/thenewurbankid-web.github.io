@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" data-hero="ripple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import an existing app · Cockpit docs</title>
+<meta name="description" content="Bring an app you already have into a Line project, and see what changed before anything is written.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{const t=localStorage.getItem("cockpit-docs-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top"><button class="mbtn" id="mbtn" aria-label="Menu">☰</button><a class="brand" href="index.html"><i></i>Cockpit</a>
+<nav><a href="intro.html">Docs</a><a href="tutorial.html">Tutorial</a><a href="concepts.html">Concepts</a><a href="reference.html">Reference</a></nav>
+<button class="sbtn" id="sbtn">Search <kbd>/</kbd></button><button class="tbtn" id="tbtn" aria-label="Switch light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
+<div class="doc"><aside class="side" id="side"><h4>Get started</h4><a href="intro.html">Introduction</a><a href="getting-started.html">Installation and setup</a><h4>Guide</h4><a href="import.html" aria-current="page">Import an existing app</a><a href="tutorial.html">Tutorial: a to-do app</a><h4>Understand</h4><a href="concepts.html">Concepts</a><a href="faq.html">FAQ</a><h4>Reference</h4><a href="reference.html">Overview</a><a href="reference-screens.html" class="sub">Screens</a><a href="reference-agent.html" class="sub">Agent tools</a><a href="reference-http.html" class="sub">HTTP API</a><a href="reference-types.html" class="sub">Types</a></aside><main><h1>Import an existing app</h1><p class="lede">Bring an app you already have into a Line project, and see what changed before anything is written.</p><p>Cockpit can read an app you already have and turn it into a Line project. The import only reads your folder. It never writes to your app: the Line project is written to a new folder next to your other projects.</p>
+<p><video controls preload="metadata" src="assets/media/import.mp4" poster="assets/shots/import-8.png"><track kind="captions" src="assets/media/import.vtt" srclang="en" label="English"></video></p>
+<h2 id="1-start-cockpit">1. Start Cockpit<a class="hl" href="#1-start-cockpit" aria-label="Link to this section">#</a></h2><p>From the root of the Line repository:</p>
+<pre><code class="language-sh">npm run cockpit:demo
+</code></pre>
+<p>The first start builds Cockpit, which takes about half a minute. Then it prints the address to open, by default <code>http://localhost:8792/react/</code>. If port 8792 is taken, choose another one:</p>
+<pre><code class="language-sh">PORT=4891 npm run cockpit:demo
+</code></pre>
+<p>Cockpit opens in <strong>Focus</strong> mode: tickets on the left, the page in the middle, a calm chat on the right.</p>
+<h2 id="2-make-a-project-and-choose-import">2. Make a project and choose Import<a class="hl" href="#2-make-a-project-and-choose-import" aria-label="Link to this section">#</a></h2><p>Press <strong>Import an app</strong> in the left rail. Type a project name and press <strong>Make the project</strong>, then <strong>Import an existing app</strong>. A step trail appears at the top: Project, Source, Scan, Compare, Convert.</p>
+<h2 id="3-pick-the-folder-and-scan">3. Pick the folder and scan<a class="hl" href="#3-pick-the-folder-and-scan" aria-label="Link to this section">#</a></h2><p>Choose your app under <strong>Folders Line knows</strong>, or type its path, and press <strong>Scan</strong>. Line reads the app step by step: what kind of app it is, its pages, how files use each other, features, components, data and tests.</p>
+<p><img src="assets/shots/import-30.png" alt="Line reading an app step by step"></p>
+<h2 id="4-answer-what-line-is-unsure-about">4. Answer what Line is unsure about<a class="hl" href="#4-answer-what-line-is-unsure-about" aria-label="Link to this section">#</a></h2><p>On the right, <strong>Line is unsure about</strong> lists a few grouped questions. Each answer settles many files at once, and the starred answer is Line&#39;s guess. Tap an answer on each, then press <strong>Compare</strong>.</p>
+<h2 id="5-read-the-comparison">5. Read the comparison<a class="hl" href="#5-read-the-comparison" aria-label="Link to this section">#</a></h2><p>Your app&#39;s features are on the left and the Line project&#39;s features are on the right, with curves showing what became what. At the top you see coverage, pages before and after, tests, and the questions still open. Press a feature, then a file, to see its code before and after.</p>
+<p><img src="assets/shots/import-55.png" alt="Comparing the app with the Line project"></p>
+<h2 id="6-convert">6. Convert<a class="hl" href="#6-convert" aria-label="Link to this section">#</a></h2><p>Press <strong>Convert</strong>, then <strong>Convert</strong> again to confirm. Cockpit writes each part, runs the code check next to your own app (&quot;no new problems&quot;), and carries every page over. Press <strong>Copy the folder&#39;s path</strong> to open the new project in your editor.</p>
+<p><img src="assets/shots/import-80.png" alt="The converted project"></p>
+<h2 id="good-to-know">Good to know<a class="hl" href="#good-to-know" aria-label="Link to this section">#</a></h2><ul>
+<li>On a real app of about 1,600 files and 22 pages, the conversion took about a minute with no new code problems. Small apps take seconds.</li>
+<li>If a step looks stuck, the Import page keeps its place: pick the project again under <strong>Or open one</strong>.</li>
+<li>An imported project opens in Cockpit as code. Its pages, stage and live app need Line&#39;s app model, which the import does not write yet. To try the main flow, use an app made in Cockpit (see the <a href="tutorial.html">tutorial</a>).</li>
+</ul>
+<div class="pn"><a href="getting-started.html"><small>Previous</small>Installation and setup</a><a href="tutorial.html" style="text-align:right"><small>Next</small>Tutorial: a to-do app</a></div></main><aside class="toc"><b>On this page</b><a href="#1-start-cockpit">1. Start Cockpit</a><a href="#2-make-a-project-and-choose-import">2. Make a project and choose Import</a><a href="#3-pick-the-folder-and-scan">3. Pick the folder and scan</a><a href="#4-answer-what-line-is-unsure-about">4. Answer what Line is unsure about</a><a href="#5-read-the-comparison">5. Read the comparison</a><a href="#6-convert">6. Convert</a><a href="#good-to-know">Good to know</a></aside></div>
+<footer>Cockpit and Line · Docs generated 2026-12-21 from commit 76917c31</footer>
+<dialog id="sd"><input id="sq" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off"><div id="sr"></div></dialog>
+<script src="assets/site.js"></script>
+
+</body>
+</html>

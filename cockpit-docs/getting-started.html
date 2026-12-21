@@ -14,7 +14,7 @@
 <header class="top"><button class="mbtn" id="mbtn" aria-label="Menu">☰</button><a class="brand" href="index.html"><i></i>Cockpit</a>
 <nav><a href="intro.html">Docs</a><a href="tutorial.html">Tutorial</a><a href="concepts.html">Concepts</a><a href="reference.html">Reference</a></nav>
 <button class="sbtn" id="sbtn">Search <kbd>/</kbd></button><button class="tbtn" id="tbtn" aria-label="Switch light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
-<div class="doc"><aside class="side" id="side"><h4>Get started</h4><a href="intro.html">Introduction</a><a href="getting-started.html" aria-current="page">Installation and setup</a><h4>Guide</h4><a href="tutorial.html">Tutorial: a to-do app</a><h4>Understand</h4><a href="concepts.html">Concepts</a><a href="faq.html">FAQ</a><h4>Reference</h4><a href="reference.html">Overview</a><a href="reference-screens.html" class="sub">Screens</a><a href="reference-agent.html" class="sub">Agent tools</a><a href="reference-http.html" class="sub">HTTP API</a><a href="reference-types.html" class="sub">Types</a></aside><main><h1>Getting started</h1><p class="lede">Install Cockpit, start it, open a project and connect your Claude.</p><p>This page takes you from an empty machine to Cockpit open in your browser with a project loaded. It takes about ten minutes, most of it waiting for <code>npm install</code>.</p>
+<div class="doc"><aside class="side" id="side"><h4>Get started</h4><a href="intro.html">Introduction</a><a href="getting-started.html" aria-current="page">Installation and setup</a><h4>Guide</h4><a href="import.html">Import an existing app</a><a href="tutorial.html">Tutorial: a to-do app</a><h4>Understand</h4><a href="concepts.html">Concepts</a><a href="faq.html">FAQ</a><h4>Reference</h4><a href="reference.html">Overview</a><a href="reference-screens.html" class="sub">Screens</a><a href="reference-agent.html" class="sub">Agent tools</a><a href="reference-http.html" class="sub">HTTP API</a><a href="reference-types.html" class="sub">Types</a></aside><main><h1>Getting started</h1><p class="lede">Install Cockpit, start it, open a project and connect your Claude.</p><p>This page takes you from an empty machine to Cockpit open in your browser with a project loaded. It takes about ten minutes, most of it waiting for <code>npm install</code>.</p>
 <h2 id="prerequisites">Prerequisites<a class="hl" href="#prerequisites" aria-label="Link to this section">#</a></h2><ul>
 <li><strong>Node.js 22 or newer.</strong> Check with <code>node --version</code>.</li>
 <li><strong>npm</strong>, which comes with Node.</li>
@@ -27,36 +27,32 @@
 cd line
 npm install
 </code></pre>
-<h2 id="2-build-cockpit">2. Build Cockpit<a class="hl" href="#2-build-cockpit" aria-label="Link to this section">#</a></h2><p>Cockpit&#39;s interface is built once into a <code>dist</code> folder that the server then serves.</p>
-<pre><code class="language-sh">npm run build -w packages/line-cockpit-react
+<h2 id="2-start-cockpit">2. Start Cockpit<a class="hl" href="#2-start-cockpit" aria-label="Link to this section">#</a></h2><p>From the repository root, one command builds Cockpit (the first time, about half a minute) and starts it:</p>
+<pre><code class="language-sh">npm run cockpit:demo
 </code></pre>
-<h2 id="3-start-cockpit">3. Start Cockpit<a class="hl" href="#3-start-cockpit" aria-label="Link to this section">#</a></h2><p>Start the server and choose a port. The examples in these docs use port 8800.</p>
-<pre><code class="language-sh">PORT=8800 node packages/line-cockpit/server/serve.mjs
-</code></pre>
-<p>Then open <strong><a href="http://localhost:8800/react/">http://localhost:8800/react/</a></strong> in your browser.</p>
+<p>Then open the address it prints, by default <strong><a href="http://localhost:8792/react/">http://localhost:8792/react/</a></strong>. To use another port, set <code>PORT</code>, for example <code>PORT=4891 npm run cockpit:demo</code>.</p>
 <p>A few things to know:</p>
 <ul>
-<li>Without <code>PORT</code>, the server uses port <strong>8792</strong>.</li>
 <li>By default Cockpit listens only on your own machine (<code>127.0.0.1</code>). Setting <code>HOST=0.0.0.0</code> opens it to other devices on your network, and anyone who can reach it has full control of the project. Only do this on a network you trust.</li>
-<li>When the server is ready it prints <code>Cockpit on http://localhost:&lt;port&gt;/</code> and which project is open, if any.</li>
+<li>To have Claude answer in the chat, Claude Code must be signed in on this machine: run <code>claude</code> once in a terminal.</li>
 </ul>
-<h2 id="4-create-or-open-a-project">4. Create or open a project<a class="hl" href="#4-create-or-open-a-project" aria-label="Link to this section">#</a></h2><h3 id="start-a-new-empty-project">Start a new, empty project<a class="hl" href="#start-a-new-empty-project" aria-label="Link to this section">#</a></h3><p>Line&#39;s own generator can write a new project for you. The folder must be new or empty.</p>
+<h2 id="3-create-or-open-a-project">3. Create or open a project<a class="hl" href="#3-create-or-open-a-project" aria-label="Link to this section">#</a></h2><h3 id="start-a-new-empty-project">Start a new, empty project<a class="hl" href="#start-a-new-empty-project" aria-label="Link to this section">#</a></h3><p>Line&#39;s own generator can write a new project for you. The folder must be new or empty.</p>
 <pre><code class="language-sh">npm run new -w packages/line-cockpit -- ../my-todo-app
 </code></pre>
 <p>This creates the project (Line&#39;s preset, a starter library and a first feature), makes a first Git commit, and starts Cockpit with the project open. Add <code>--no-serve</code> to create the folder without starting Cockpit:</p>
 <pre><code class="language-sh">node packages/line-cockpit/server/new-project.mjs ../my-todo-app --no-serve
 </code></pre>
 <h3 id="open-an-existing-project">Open an existing project<a class="hl" href="#open-an-existing-project" aria-label="Link to this section">#</a></h3><p>Point Cockpit at a folder with <code>COCKPIT_PROJECT</code>:</p>
-<pre><code class="language-sh">COCKPIT_PROJECT=../my-todo-app PORT=8800 node packages/line-cockpit/server/serve.mjs
+<pre><code class="language-sh">COCKPIT_PROJECT=../my-todo-app node packages/line-cockpit/server/serve.mjs
 </code></pre>
 <p>If you start Cockpit without a project, it opens empty and lists the folders you can open.</p>
 <h3 id="import-an-existing-app">Import an existing app<a class="hl" href="#import-an-existing-app" aria-label="Link to this section">#</a></h3><p>Cockpit can also bring an existing app in, either partly (Line lives in one folder of your app) or fully (into a new Line project). Start from an empty project and run the import from inside Cockpit.</p>
-<h2 id="5-connect-your-claude">5. Connect your Claude<a class="hl" href="#5-connect-your-claude" aria-label="Link to this section">#</a></h2><p>Cockpit works without any cloud model: its own static tools and a small built-in model handle naming, questions and many edits. Connecting Claude lets you describe bigger changes in plain words. Claude never gets free access to your files; it works only through Cockpit&#39;s own tools, and every change is a plan you can see.</p>
+<h2 id="4-connect-your-claude">4. Connect your Claude<a class="hl" href="#4-connect-your-claude" aria-label="Link to this section">#</a></h2><p>Cockpit works without any cloud model: its own static tools and a small built-in model handle naming, questions and many edits. Connecting Claude lets you describe bigger changes in plain words. Claude never gets free access to your files; it works only through Cockpit&#39;s own tools, and every change is a plan you can see.</p>
 <p>There are two ways to connect.</p>
 <h3 id="option-a-claude-code-inside-cockpits-chat">Option A: Claude Code inside Cockpit&#39;s chat<a class="hl" href="#option-a-claude-code-inside-cockpits-chat" aria-label="Link to this section">#</a></h3><p>In Cockpit&#39;s chat, choose <strong>Connect Claude Code</strong>. Cockpit starts one Claude Code session per project using your own signed-in account. No API key is asked for or stored. If you are not signed in yet, run <code>claude</code> once in a terminal and log in, then try again.</p>
 <p>The session is limited to Cockpit&#39;s tools: it has no file, shell or web access of its own, and it keeps its context across Cockpit restarts.</p>
 <h3 id="option-b-your-own-claude-code-over-mcp">Option B: your own Claude Code over MCP<a class="hl" href="#option-b-your-own-claude-code-over-mcp" aria-label="Link to this section">#</a></h3><p>If you prefer to run Claude Code in your own terminal, connect it to Cockpit&#39;s chat over MCP. With Cockpit running, run:</p>
-<pre><code class="language-sh">npm run connect -w packages/line-cockpit -- ../my-todo-app http://localhost:8800
+<pre><code class="language-sh">npm run connect -w packages/line-cockpit -- ../my-todo-app http://localhost:8792
 </code></pre>
 <p>This writes the project&#39;s <code>.mcp.json</code> (keeping any servers you already have) and a small <code>cockpit-chat</code> skill. Then, in the project folder:</p>
 <pre><code class="language-sh">cd ../my-todo-app
@@ -65,7 +61,7 @@ claude &quot;/cockpit-chat&quot;
 <p>Now type in Cockpit&#39;s chat. Claude Code reads your messages there, makes its changes as plans through Cockpit&#39;s tools, and replies in the same chat.</p>
 <h3 id="option-c-a-local-model-only">Option C: a local model only<a class="hl" href="#option-c-a-local-model-only" aria-label="Link to this section">#</a></h3><p>Cockpit can also run every role on a small local model through Ollama, with no Claude at all. See the Cockpit package README for the two lines that switch it on.</p>
 <h2 id="next-steps">Next steps<a class="hl" href="#next-steps" aria-label="Link to this section">#</a></h2><p>You are ready to build. Continue with the <a href="tutorial.html">tutorial</a> to make a small to-do app.</p>
-<div class="pn"><a href="intro.html"><small>Previous</small>Introduction</a><a href="tutorial.html" style="text-align:right"><small>Next</small>Tutorial: a to-do app</a></div></main><aside class="toc"><b>On this page</b><a href="#prerequisites">Prerequisites</a><a href="#1-get-the-code">1. Get the code</a><a href="#2-build-cockpit">2. Build Cockpit</a><a href="#3-start-cockpit">3. Start Cockpit</a><a href="#4-create-or-open-a-project">4. Create or open a project</a><a href="#5-connect-your-claude">5. Connect your Claude</a><a href="#next-steps">Next steps</a></aside></div>
+<div class="pn"><a href="intro.html"><small>Previous</small>Introduction</a><a href="import.html" style="text-align:right"><small>Next</small>Import an existing app</a></div></main><aside class="toc"><b>On this page</b><a href="#prerequisites">Prerequisites</a><a href="#1-get-the-code">1. Get the code</a><a href="#2-start-cockpit">2. Start Cockpit</a><a href="#3-create-or-open-a-project">3. Create or open a project</a><a href="#4-connect-your-claude">4. Connect your Claude</a><a href="#next-steps">Next steps</a></aside></div>
 <footer>Cockpit and Line · Docs generated 2026-12-21 from commit 76917c31</footer>
 <dialog id="sd"><input id="sq" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off"><div id="sr"></div></dialog>
 <script src="assets/site.js"></script>

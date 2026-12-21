@@ -1,0 +1,62 @@
+WEBVTT
+
+1
+00:00:00.012 --> 00:00:09.012
+Start Cockpit with one command: npm run cockpit:demo. Then open the address it prints.
+
+2
+00:00:12.340 --> 00:00:16.574
+Cockpit opens in Focus. To bring in your own app, press Import an app.
+
+3
+00:00:16.624 --> 00:00:21.560
+Name the new project. Line makes its own folder for it; your app is only read.
+
+4
+00:00:21.610 --> 00:00:24.492
+Choose Import an existing app.
+
+5
+00:00:24.542 --> 00:00:27.577
+Type your app's folder, or pick it from the folders Line knows. Then Scan.
+
+6
+00:00:27.627 --> 00:00:30.588
+Line reads every file: routes, features, components, data and tests, step by step.
+
+7
+00:00:30.638 --> 00:00:35.772
+Where Line is unsure, it asks. 3 grouped questions: each answer settles many files at once.
+
+8
+00:00:35.822 --> 00:00:44.822
+Read the question, then tap an answer. The starred one is Line's guess.
+
+9
+00:00:46.119 --> 00:00:51.602
+Compare: your app on the left, the Line project on the right. The curves show what became what.
+
+10
+00:00:51.652 --> 00:00:58.268
+On top: how much of your code is covered, routes before and after, tests, and questions still open.
+
+11
+00:00:58.318 --> 00:01:03.074
+Open a feature to see its files, one row each.
+
+12
+00:01:03.124 --> 00:01:08.983
+Click a row: its code, before and after, side by side underneath.
+
+13
+00:01:09.033 --> 00:01:12.885
+Convert writes the Line project into its own folder. Your app stays untouched.
+
+14
+00:01:12.935 --> 00:01:20.054
+Line writes each part, then type-checks the new project against yours and checks every route still has a page.
+
+15
+00:01:20.104 --> 00:01:27.680
+Done: what was written, the type check next to your own app, and the routes kept.
+

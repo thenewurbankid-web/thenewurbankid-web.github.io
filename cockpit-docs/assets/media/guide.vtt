@@ -1,0 +1,58 @@
+WEBVTT
+
+1
+00:00:06.265 --> 00:00:11.922
+This is Cockpit in Focus mode, with a sample Line app open (a task list), so every screen has something to show.
+
+2
+00:00:11.972 --> 00:00:18.173
+Left: the ticket rail. Your project, New ticket, Import an app, and the tickets you work on.
+
+3
+00:00:18.223 --> 00:00:22.677
+Press a ticket to make it the current one: what you do next is linked to it.
+
+4
+00:00:22.727 --> 00:00:28.382
+Middle: the stage. It shows your app page by page, feature by feature; the page menu on top switches pages.
+
+5
+00:00:28.432 --> 00:00:35.285
+Design and Preview. Preview is the live app once it is built. This sample is not built yet, so Cockpit draws each page from the app model.
+
+6
+00:00:35.335 --> 00:00:41.590
+Design opens the design draft, where a click picks a part to change. It lights up once Claude has drafted the design.
+
+7
+00:00:41.640 --> 00:00:46.695
+Right: the chat. Cockpit says what it did and what it needs, in plain words.
+
+8
+00:00:46.745 --> 00:00:52.879
+Under the hood shows all of Cockpit. The switch keeps your place.
+
+9
+00:00:52.929 --> 00:00:59.509
+Canvas: the page to edit, with its layers, style and settings panels.
+
+10
+00:00:59.559 --> 00:01:06.445
+Checks: the questions still open about your app. The dot says whether any are open.
+
+11
+00:01:06.495 --> 00:01:13.698
+Activity: what the app does now, rewritten after every change.
+
+12
+00:01:13.748 --> 00:01:21.065
+A change starts in the chat: say it in your own words.
+
+13
+00:01:21.115 --> 00:01:28.567
+Then press Send. Claude answers here (needs Claude Code signed in on your computer).
+
+14
+00:01:28.617 --> 00:01:35.840
+That is the main flow: tickets on the left, your app in the middle, the chat on the right, and Under the hood when you need it.
+
