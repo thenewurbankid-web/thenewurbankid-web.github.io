@@ -52,20 +52,43 @@ const rnd=n=>Math.random()*n|0,hash=(x,y)=>{let h=x*374761393+y*668265263;h=(h^h
 const NOISE=".,'`:;-~";
 function put(ch,x,y,a,acc,live=acc){if(a<.02||ch===" ")return;const g=live?ltx:ctx;g.globalAlpha=Math.min(1,a);g.fillStyle=typeof acc==="string"?acc:acc?C.acc:C.ink;g.fillText(ch,x,y)}
 
-// ---------- 1 Ripple ----------
-let order;
-function rippleInit(){order=new Float32Array(cols*rows);drops=[]}
+// ---------- 1 Ripple: the whole screen is the story; one change ripples through it ----------
+// One big ring per step turns every character it passes into the next form of the same feature:
+// story -> code -> Fluent -> summary. As it spreads it sets off small ripples (the parts that follow).
+const FORMS=[
+ ["story","#d9c3a5",["As a user, I add a task by typing its title.","An empty title is not added.","The list shows the new task at the end.","As a user, I tick a task when it is done.","Done tasks move to the bottom of the list."]],
+ ["code","#9fb7d9",["function addTask(list, title) {","if (title.trim() === \"\") return list","return [...list, { title, done: false }]","}","const tick = (task) => ({ ...task, done: true })","list.sort((a, b) => a.done - b.done)"]],
+ ["fluent","#b9a3e3",["add a task to the list:","when the title is empty, keep the list","otherwise put a new task with the title at the end","tick a task: the task is done","done tasks go to the bottom of the list"]],
+ ["summary","#a3cdb4",["Adds a task to the end of the list.","Skips empty titles.","Ticking marks a task done.","Done tasks sink to the bottom.","✓ 4 checks pass","✓ names read like the story"]]
+];
+let form,main,small,stageNow;
+const FORM_TEXT=FORMS.map(f=>f[2].join("     ")+"     ");
+function formChar(f,x,y){const tx=FORM_TEXT[f];return tx[(x+y*53+y*y*7)%tx.length]}
+function rippleInit(){form=new Uint8Array(cols*rows);main=null;small=[];stageNow=0}
 function ripple(t,dt){
-  if(!drops.length||t-drops[drops.length-1].t>2600)drops.push({x:cols*(.45+Math.random()*.5),y:rows*(.15+Math.random()*.7),t});
-  drops=drops.filter(d=>t-d.t<9000);
+  const diag=Math.hypot(W,H),speed=260;
+  if(!main||(t-main.t)/1000*speed>diag+200){
+    if(main)stageNow=main.to;
+    main={x:cols*(.5+Math.random()*.4),y:rows*(.2+Math.random()*.6),t,to:(stageNow+1)%FORMS.length,spawned:0};
+  }
+  const r=(t-main.t)/1000*speed;
+  // the main ring sets off a few small ripples as it reaches them
+  // chain reaction, like fireworks: each ripple sets off the next ones as it reaches them
+  if(main.spawned<5&&r>120+main.spawned*240){main.spawned++;const ang=Math.random()*6.28,d=r*.85;small.push({x:main.x+Math.cos(ang)*d/cw,y:main.y+Math.sin(ang)*d/LH,t,gen:1,kids:0})}
+  for(const q of [...small]){const rr=(t-q.t)/1000*120;if(q.gen<4&&q.kids<2&&rr>55+q.kids*45&&small.length<48){q.kids++;const ang=Math.random()*6.28;small.push({x:q.x+Math.cos(ang)*rr/cw,y:q.y+Math.sin(ang)*rr/LH,t,gen:q.gen+1,kids:0})}}
+  small=small.filter(q=>t-q.t<2600-q.gen*350);
+  const col=FORMS[main.to][1];
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
-    const i=y*cols+x;let ring=0;
-    for(const d of drops){const age=(t-d.t)/1000,r=age*230,dist=Math.hypot((x-d.x)*cw,(y-d.y)*LH);const f=Math.abs(dist-r);if(f<16)ring=Math.max(ring,(1-f/16)*Math.max(0,1-age/6));if(f<10)order[i]=1}
-    order[i]=Math.max(0,order[i]-dt*.00012);
-    const m=mask[i],o=order[i];
-    if(ring>.05){put(ring>.6?"o":ring>.3?"~":"-",x*cw,y*LH,ring*.6*m+.04,true);continue}
-    if(o>.15&&y%2===0){const seg=hash(Math.floor(x/(3+hash(y,9)*7|0)),y)>.28;put(seg?"─":" ",x*cw,y*LH,o*.32*m,false);continue}
-    const n=hash(x,y+Math.floor(t/1400+hash(x,y)*9));if(n<.28)put(NOISE[(n*97|0)%NOISE.length],x*cw,y*LH,.2*m*(1-o),false);
+    const i=y*cols+x,m=mask[i],dist=Math.hypot((x-main.x)*cw,(y-main.y)*LH),f=dist-r;
+    if(f<0&&form[i]!==main.to)form[i]=main.to;
+    let ring=Math.abs(f)<18?1-Math.abs(f)/18:0;
+    for(const q of small){const rr=(t-q.t)/1000*120,ff=Math.abs(Math.hypot((x-q.x)*cw,(y-q.y)*LH)-rr);const life=2600-q.gen*350;if(ff<10)ring=Math.max(ring,(1-ff/10)*(.6-q.gen*.08)*(1-(t-q.t)/life))}
+    const fi=form[i],ch=formChar(fi,x,y);
+    if(ch===" ")continue;
+    if(ring>.05){put(Math.abs(f)<18&&ring>.5?SCR[(x*7+y*3+(t/45|0))%SCR.length]:ch,x*cw,y*LH,(.24+ring*.46)*m,Math.abs(f)<18?col:FORMS[fi][1],true);continue}
+    const behind=f<0&&f>-160?1+f/160:0; // just converted: still sharp, fading back into the field
+    if(behind>0)put(ch,x*cw,y*LH,(.12+behind*.22)*m,FORMS[fi][1],true);
+    else put(ch,x*cw,y*LH,.2*m,FORMS[fi][1],false);
   }
 }
 // ---------- 2 Settle ----------
@@ -160,25 +183,13 @@ function compose(t){
   }
 }
 
-// ---------- the Line: one feature shown as story -> code -> Fluent -> summary, decoding in place ----------
-const STAGES=[
- ["story","#d9c3a5",["As a user, I add a task by typing its title.","An empty title is not added.","The list shows the new task at the end."]],
- ["code","#9fb7d9",["function addTask(list, title) {","  if (title.trim() === \"\") return list","  return [...list, { title, done: false }]","}"]],
- ["fluent","#b9a3e3",["add a task to the list:","  when the title is empty, keep the list","  otherwise put a new task with the title","  at the end of the list"]],
- ["summary","#a3cdb4",["Adds a task to the end of the list.","Skips empty titles.","✓ 2 checks pass   ✓ named like it reads"]]
-];
+// ---------- which form the screen is in: story -> code -> fluent -> summary ----------
 const SCR="abcdefghijklmnopqrstuvwxyz{}()[].=:;\"";
-function lineStage(t){
-  const fade=1-Math.min(1,scrollY/(innerHeight*.45));if(W<900||fade<=0)return;
-  t=Math.max(0,t);const HOLD=3600,MOVE=900,P=HOLD+MOVE,N=STAGES.length,k=Math.floor(t/P)%N,p=(t%P)/MOVE,cur=STAGES[k][2],prev=STAGES[(k+N-1)%N][2],col=STAGES[k][1],pcol=STAGES[(k+N-1)%N][1];
-  const dec=Math.min(1,p),width=Math.max(...STAGES.flatMap(s=>s[2].map(l=>l.length))),n=Math.max(cur.length,prev.length);
-  const x0=Math.min(cols-width-3,Math.floor(cols*.6)),y0=Math.floor(rows*.42)-2;
-  // the path: story -> code -> fluent -> summary, current step lit
-  let x=x0;STAGES.forEach(([name,c],i)=>{for(const ch of name)put(ch,(x++)*cw,y0*LH,(i===k?.9:.3)*fade,i===k?c:false,true);if(i<STAGES.length-1){x++;put("→",x*cw,y0*LH,.3,false,true);x+=2}});
-  for(let r=0;r<n;r++){const a=cur[r]||"",b=prev[r]||"",L=Math.max(a.length,b.length);
-    for(let c=0;c<L;c++){const locked=c/L<dec*1.15-(r*.06);let ch=locked?(a[c]||" "):(b[c]||" ");
-      if(!locked&&dec>0&&dec<1&&(a[c]||b[c])&&(a[c]||b[c])!==" ")ch=SCR[(c*7+r*3+Math.floor(t/50))%SCR.length];
-      put(ch,(x0+c)*cw,(y0+2+r)*LH,(locked?.85:.4)*fade,locked?col:pcol,true)}}
+function lineStage(){
+  if(opt.id!=="ripple"||!main)return;
+  const fade=1-Math.min(1,scrollY/(innerHeight*.45));if(fade<=0)return;
+  const names=FORMS.map(f=>f[0]),len=names.join(" → ").length;let x=Math.max(2,cols-len-4);const y=rows-3;
+  FORMS.forEach(([n,c],i)=>{const on=i===stageNow,next=i===main.to;for(const ch of n)put(ch,(x++)*cw,y*LH,(on?.85:next?.5:.28)*fade,on||next?c:false,true);if(i<FORMS.length-1){x++;put("→",x*cw,y*LH,.3*fade,false,true);x+=2}});
 }
 const impl={ripple:[rippleInit,ripple],settle:[settleInit,settle],fluent:[fluentInit,fluent],compose:[composeInit,compose]};
 function init(){impl[opt.id][0]()}
@@ -186,7 +197,7 @@ let last=performance.now();
 function frame(now){
   const t=now-t0,dt=Math.min(64,now-last);last=now;
   ctx.clearRect(0,0,W,H);ctx.font=FONT;ctx.textBaseline="top";if(lv){ltx.clearRect(0,0,W,H);ltx.font=FONT;ltx.textBaseline="top"}
-  impl[opt.id][1](reduce?7000:t,dt);lineStage(reduce?2000:t);
+  impl[opt.id][1](reduce?7000:t,dt);lineStage();
   if(!reduce)requestAnimationFrame(frame);
 }
 function select(id){opt=opts.find(o=>o.id===id)||opts[0];t0=performance.now();init();if(reduce)frame(performance.now())}
