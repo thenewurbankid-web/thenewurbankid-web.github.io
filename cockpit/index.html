@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-hero="ripple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cockpit: build apps you can read</title>
+<meta name="description" content="Build apps you can read.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{const t=localStorage.getItem("cockpit-docs-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top clear"><button class="mbtn" id="mbtn" aria-label="Menu">☰</button><a class="brand" href="index.html"><i></i>Cockpit</a>
+<nav><a href="intro.html">Docs</a><a href="tutorial.html">Tutorial</a><a href="concepts.html">Concepts</a><a href="reference.html">Reference</a></nav>
+<button class="sbtn" id="sbtn">Search <kbd>/</kbd></button><button class="tbtn" id="tbtn" aria-label="Switch light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
+<section id="hero"><canvas id="ascii" aria-hidden="true"></canvas>
+<div class="copy"><h1 id="hero-title">Build apps you can read.</h1>
+<p id="hero-sub">Cockpit is a visual workspace for building web apps with AI. You shape pages and states, Line writes and checks the code, and you review plain summaries instead of diffs.</p>
+<div class="cta"><a class="p" href="getting-started.html">Get started</a><a class="s" href="tutorial.html">Watch the tour</a><code><span style="color:var(--acc)">$</span> npm run new my-app</code></div></div>
+<a class="scrollcue" href="#learn">Read the docs ↓</a></section>
+<section class="band" id="learn"><h2>One change, and everything follows.</h2>
+<p>Line is the framework underneath: small named pieces composed into features, with rules the build enforces. Cockpit is where you work with it. Edit a page state and the workflow, tests, summaries and checks update with it.</p>
+<div class="flow"><span>Story</span><em>→</em><span>Features</span><em>→</em><span>Pages and states</span><em>→</em><span>Components</span><em>→</em><span>Workflows</span><em>→</em><span>Checks ✓</span></div>
+<div class="grid">
+<a href="intro.html"><b>Introduction</b><span>What Cockpit and Line are, and the problem they solve.</span></a>
+<a href="getting-started.html"><b>Installation and setup</b><span>Install, start Cockpit, open a project and connect your Claude.</span></a>
+<a href="tutorial.html"><b>Tutorial</b><span>Build a small to-do app step by step, with the video tour.</span></a>
+<a href="concepts.html"><b>Concepts</b><span>Features, pages, states, workflows, service layer, promises and checks.</span></a>
+<a href="reference.html"><b>Reference</b><span>Every screen, agent tool, route and type, generated from the code.</span></a>
+<a href="faq.html"><b>FAQ</b><span>Short answers to common questions.</span></a>
+</div></section>
+<footer>Cockpit and Line · Docs generated 2026-12-21 from commit 76917c31</footer>
+<dialog id="sd"><input id="sq" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off"><div id="sr"></div></dialog>
+<script src="assets/site.js"></script>
+<script type="module" src="assets/ascii.js"></script>
+</body>
+</html>

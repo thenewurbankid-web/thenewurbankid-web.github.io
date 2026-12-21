@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" data-hero="ripple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concepts · Cockpit docs</title>
+<meta name="description" content="The ideas behind Line - features, workflows, page states, components, data, promises, checks and summaries.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{const t=localStorage.getItem("cockpit-docs-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top"><button class="mbtn" id="mbtn" aria-label="Menu">☰</button><a class="brand" href="index.html"><i></i>Cockpit</a>
+<nav><a href="intro.html">Docs</a><a href="tutorial.html">Tutorial</a><a href="concepts.html">Concepts</a><a href="reference.html">Reference</a></nav>
+<button class="sbtn" id="sbtn">Search <kbd>/</kbd></button><button class="tbtn" id="tbtn" aria-label="Switch light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
+<div class="doc"><aside class="side" id="side"><h4>Get started</h4><a href="intro.html">Introduction</a><a href="getting-started.html">Installation and setup</a><h4>Guide</h4><a href="tutorial.html">Tutorial: a to-do app</a><h4>Understand</h4><a href="concepts.html" aria-current="page">Concepts</a><a href="faq.html">FAQ</a><h4>Reference</h4><a href="reference.html">Overview</a><a href="reference-screens.html" class="sub">Screens</a><a href="reference-agent.html" class="sub">Agent tools</a><a href="reference-http.html" class="sub">HTTP API</a><a href="reference-types.html" class="sub">Types</a></aside><main><h1>Concepts</h1><p class="lede">The ideas behind Line - features, workflows, page states, components, data, promises, checks and summaries.</p><p>This page explains the ideas Line is built on. You do not need all of them to start; come back here when a word in Cockpit is unfamiliar.</p>
+<h2 id="the-story">The story<a class="hl" href="#the-story" aria-label="Link to this section">#</a></h2><p>Every app starts with a <strong>story</strong>: one or a few sentences that say what the app is for and who uses it. Cockpit reads the story, proposes features and pages from it, and turns anything it cannot decide into an open question for you.</p>
+<p>You can also start from a ticket, for example a pasted issue with acceptance criteria. Criteria read from a ticket are only proposals until you confirm them; confirmed criteria become tests.</p>
+<h2 id="features">Features<a class="hl" href="#features" aria-label="Link to this section">#</a></h2><p>A <strong>feature</strong> is a module of things a person can do, such as &quot;Tasks&quot; or &quot;Checkout&quot;. It owns its pages, components, workflows, sample data and spec. It is the unit you navigate by in Cockpit and the unit an agent works in.</p>
+<p>Features stay independent:</p>
+<ul>
+<li>A feature has a public index (<code>features/&lt;name&gt;/index.ts</code>). Another feature may use only what that index exports.</li>
+<li>A deep import into another feature&#39;s files fails the check, with the import that should be used instead.</li>
+<li>Shared building blocks live in the <strong>library</strong>. Every feature item is based on one library item of the same kind, so the library stays the single source every feature builds on.</li>
+</ul>
+<pre><code class="language-text">library/                 complete items every feature builds on
+  components/ pages/ workflows/ fixtures/
+features/&lt;name&gt;/         one feature
+  components/ pages/ workflows/ fixtures/ spec.md index.ts
+</code></pre>
+<h2 id="workflows-and-capabilities">Workflows and capabilities<a class="hl" href="#workflows-and-capabilities" aria-label="Link to this section">#</a></h2><p>Each feature has a <strong>workflow</strong>: a state machine (built on XState) that describes what can happen in the feature and in which order. A route enters the workflow; after that, the workflow moves the app between pages and page states as the person acts.</p>
+<p>Cockpit draws workflows as diagrams. Drawing a line between two states adds a transition, and the change is kept only if the machine still runs. The things a person can do in a feature (add a task, tick it off) are its capabilities; each one is a transition in the workflow and a step in its tests.</p>
+<h2 id="pages-and-page-states">Pages and page states<a class="hl" href="#pages-and-page-states" aria-label="Link to this section">#</a></h2><p>A <strong>page</strong> belongs to exactly one feature. A page is a component, so its name is written like one: <code>TaskList</code>, not &quot;task list&quot;.</p>
+<p>Each page has <strong>states</strong>: the different ways it looks depending on what is going on, written in lower-case words such as <code>no tasks</code>, <code>some tasks</code> or <code>all done</code>. States matter because:</p>
+<ul>
+<li>you can review each one on its own, with sample data, before the real backend exists;</li>
+<li>the workflow&#39;s states point at them, so behaviour and screens stay linked;</li>
+<li>tests are generated per state.</li>
+</ul>
+<p>Pages contain no business logic. They take props and render; workflows, services and domain code own data and behaviour.</p>
+<h2 id="components-atoms-molecules-features">Components: atoms, molecules, features<a class="hl" href="#components-atoms-molecules-features" aria-label="Link to this section">#</a></h2><p>Components are built in layers, from small to large:</p>
+<ul>
+<li><strong>Atoms</strong>: the smallest pieces, such as a button, a field or a badge.</li>
+<li><strong>Molecules</strong>: atoms combined into a useful unit, such as a list editor or a menu.</li>
+<li><strong>Features</strong>: molecules and atoms composed into the pages of a feature.</li>
+</ul>
+<p>Component code uses design tokens (colours, spacing, type) defined first in Cockpit&#39;s Design screen. A raw value in code is a build error; a genuinely new value goes in only as a named token that you can audit.</p>
+<h2 id="data-services-and-mock-data">Data, services and mock data<a class="hl" href="#data-services-and-mock-data" aria-label="Link to this section">#</a></h2><p>Line keeps your app&#39;s data model in one place, the project&#39;s model (written in the JDL format known from JHipster), together with its sample data (fixtures). From that model Line derives:</p>
+<ul>
+<li>the shape of each kind of data and its fields,</li>
+<li>the <strong>central data</strong>: one set of sample rows every page is fed from while you build,</li>
+<li>a mock API and mock services that serve that data.</li>
+</ul>
+<p>Outside code reaches the app only through <strong>services</strong>. Following the ports and adapters pattern, a service is a port with two adapters: the mock, used while building and testing, and the real API. A project setting switches between them, so pages and workflows never change when the backend arrives.</p>
+<h2 id="promises">Promises<a class="hl" href="#promises" aria-label="Link to this section">#</a></h2><p>Every change in Cockpit is a plan made of goals, and each goal states up front what it <strong>needs</strong> and what it <strong>promises</strong>. For example, adding a field promises <code>Task.dueDate: LocalDate</code>; a page that shows the due date needs that promise.</p>
+<p>Because goals plan against each other&#39;s promises rather than each other&#39;s code:</p>
+<ul>
+<li>independent goals can run side by side;</li>
+<li>a goal that fails is dropped alone, and only the goals that needed its promise wait;</li>
+<li>a finished goal is never thrown away because a later part of the plan changed.</li>
+</ul>
+<h2 id="checks-and-validations">Checks and validations<a class="hl" href="#checks-and-validations" aria-label="Link to this section">#</a></h2><p>Line&#39;s rules are enforced, not just documented. Every check is static: it reads and parses files, never runs project code and never calls a model. Each failure says what is wrong, where, and how to fix it, for example:</p>
+<pre><code class="language-text">features/tasks/pages/TaskList.tsx(12,1): error &lt;what is wrong&gt;: &lt;how to fix it&gt;
+</code></pre>
+<p>The rules cover, among other things, that each feature item has a library base, that each page has one owner, that features import each other only through their public index, and that every file write goes through Line&#39;s checked writer.</p>
+<p>A change counts only when its checks pass: the rules, the types and the behaviour tests. When the checks cannot decide, Cockpit asks you one clear question instead of looping.</p>
+<p>The <strong>meter</strong> on every screen sums this up: how much is there, and how much is still missing.</p>
+<h2 id="summaries">Summaries<a class="hl" href="#summaries" aria-label="Link to this section">#</a></h2><p>Cockpit explains your app in plain English: each feature, page and state has a summary, and the Summary screen describes the whole app in sentences. Summaries are generated from the code, never written by hand, so they always match what the app does.</p>
+<p>This is also what an AI agent sees. The agent works from summaries and named addresses (feature, page, state), not by reading folders and files.</p>
+<h2 id="naming-rules">Naming rules<a class="hl" href="#naming-rules" aria-label="Link to this section">#</a></h2><p>Line checks every name you type, whether you click it in Cockpit or an agent sends it. Each kind of name has a shape:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Shape</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Feature, app</td>
+<td>letters, digits, <code>-</code> and <code>_</code></td>
+<td><code>tasks</code></td>
+</tr>
+<tr>
+<td>Page</td>
+<td>one word per part, each capitalised</td>
+<td><code>TaskList</code></td>
+</tr>
+<tr>
+<td>Page state, state</td>
+<td>lower-case words</td>
+<td><code>all done</code></td>
+</tr>
+<tr>
+<td>Field, data, kind of data</td>
+<td>lowerCamel</td>
+<td><code>dueDate</code>, <code>tasks</code>, <code>task</code></td>
+</tr>
+<tr>
+<td>Function (atom or molecule)</td>
+<td>lowerCamel</td>
+<td><code>formatTaskLine</code></td>
+</tr>
+</tbody></table>
+</div><p>Names must also be English words or words your project already uses. When a name does not fit, Cockpit suggests a fix you can accept in one click.</p>
+<h2 id="roles-who-does-what">Roles: who does what<a class="hl" href="#roles-who-does-what" aria-label="Link to this section">#</a></h2><p>Line separates three roles, and Cockpit refuses a call from the wrong one:</p>
+<ul>
+<li><strong>You</strong> give the ticket or story and make the decisions.</li>
+<li><strong>The agent</strong> (for example your Claude) plans and makes the contracts through Cockpit&#39;s tools.</li>
+<li><strong>The worker</strong> (a small model) fills the code stubs inside the contracts.</li>
+</ul>
+<h2 id="focus-and-under-the-hood">Focus and Under the hood<a class="hl" href="#focus-and-under-the-hood" aria-label="Link to this section">#</a></h2><p>Cockpit has two modes. <strong>Focus</strong> shows your app and what to do next, with as little tooling as possible. <strong>Under the hood</strong> shows all of Cockpit: the architecture map, the build, the checks and the history. Switching modes changes only what is drawn; where you are and what you were doing stay the same.</p>
+<div class="pn"><a href="tutorial.html"><small>Previous</small>Tutorial: a to-do app</a><a href="faq.html" style="text-align:right"><small>Next</small>FAQ</a></div></main><aside class="toc"><b>On this page</b><a href="#the-story">The story</a><a href="#features">Features</a><a href="#workflows-and-capabilities">Workflows and capabilities</a><a href="#pages-and-page-states">Pages and page states</a><a href="#components-atoms-molecules-features">Components: atoms, molecules, features</a><a href="#data-services-and-mock-data">Data, services and mock data</a><a href="#promises">Promises</a><a href="#checks-and-validations">Checks and validations</a><a href="#summaries">Summaries</a><a href="#naming-rules">Naming rules</a><a href="#roles-who-does-what">Roles: who does what</a><a href="#focus-and-under-the-hood">Focus and Under the hood</a></aside></div>
+<footer>Cockpit and Line · Docs generated 2026-12-21 from commit 76917c31</footer>
+<dialog id="sd"><input id="sq" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off"><div id="sr"></div></dialog>
+<script src="assets/site.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en" data-hero="ripple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction · Cockpit docs</title>
+<meta name="description" content="What Cockpit and Line are, and why they work the way they do.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{const t=localStorage.getItem("cockpit-docs-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top"><button class="mbtn" id="mbtn" aria-label="Menu">☰</button><a class="brand" href="index.html"><i></i>Cockpit</a>
+<nav><a href="intro.html">Docs</a><a href="tutorial.html">Tutorial</a><a href="concepts.html">Concepts</a><a href="reference.html">Reference</a></nav>
+<button class="sbtn" id="sbtn">Search <kbd>/</kbd></button><button class="tbtn" id="tbtn" aria-label="Switch light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
+<div class="doc"><aside class="side" id="side"><h4>Get started</h4><a href="intro.html" aria-current="page">Introduction</a><a href="getting-started.html">Installation and setup</a><h4>Guide</h4><a href="tutorial.html">Tutorial: a to-do app</a><h4>Understand</h4><a href="concepts.html">Concepts</a><a href="faq.html">FAQ</a><h4>Reference</h4><a href="reference.html">Overview</a><a href="reference-screens.html" class="sub">Screens</a><a href="reference-agent.html" class="sub">Agent tools</a><a href="reference-http.html" class="sub">HTTP API</a><a href="reference-types.html" class="sub">Types</a></aside><main><h1>Introduction</h1><p class="lede">What Cockpit and Line are, and why they work the way they do.</p><p>Cockpit is a visual workspace for building web apps with AI. Line is the framework underneath it. You describe what your app is for, Cockpit turns that into features, pages and data, and an AI agent fills in the code. You stay in charge by reviewing plain-English summaries and answering open questions, not by reading every line the AI wrote.</p>
+<h2 id="what-is-cockpit">What is Cockpit?<a class="hl" href="#what-is-cockpit" aria-label="Link to this section">#</a></h2><p>Cockpit is the app you work in. It runs in your browser, on your own machine, and shows your project as the things you actually care about:</p>
+<ul>
+<li><strong>Story</strong>: what the app is for, in your own words.</li>
+<li><strong>Features</strong>: the parts of the app, such as &quot;Tasks&quot; or &quot;Settings&quot;.</li>
+<li><strong>Pages and states</strong>: the screens in each feature, and what each screen looks like when it is empty, loading, filled or showing an error.</li>
+<li><strong>Data</strong>: the kinds of data your app keeps, and the sample data every page is fed from while you build.</li>
+<li><strong>Checks, tests and docs</strong>: what still needs work, tests made from your app, and design and developer docs you can share.</li>
+</ul>
+<p>Every screen has a meter that shows how much is done and what is still missing, and a chat where you talk to Cockpit or to your own Claude.</p>
+<h2 id="what-is-line">What is Line?<a class="hl" href="#what-is-line" aria-label="Link to this section">#</a></h2><p>Line is a framework with an enforced architecture, in the spirit of generator frameworks such as JHipster. It decides where things live (features, pages, components, workflows, data, services) and checks every change against those rules.</p>
+<p>Line is not an AI tool on its own. It is the set of rules, generators and checks that make AI-written code safe to accept:</p>
+<ul>
+<li>Generators write the known parts of your app (folders, stubs, contracts) the same way every time.</li>
+<li>An AI model fills in only the small pieces that need judgement, inside well-defined slots.</li>
+<li>Static checks, types and tests decide whether a change is kept.</li>
+</ul>
+<h2 id="why-it-works-this-way">Why it works this way<a class="hl" href="#why-it-works-this-way" aria-label="Link to this section">#</a></h2><p>Building with AI today often means reading a large diff you did not write and hoping it is right. Cockpit and Line are designed to remove that anxiety.</p>
+<ul>
+<li><strong>The AI writes the code; you review the meaning.</strong> Cockpit shows each change as a short summary in plain English and asks you only the questions the checks cannot answer.</li>
+<li><strong>Code is the source of truth.</strong> Summaries, docs and diagrams are generated from the code, so they cannot drift from what the app really does.</li>
+<li><strong>Errors guide the AI.</strong> Every Line rule fails the build with a sentence that says what is wrong and how to fix it. The AI reads that sentence and corrects itself, the same way a developer would.</li>
+<li><strong>A person stays in the loop.</strong> Changes are plans you can see, approve, undo and review in your project&#39;s history.</li>
+</ul>
+<h2 id="how-it-fits-together">How it fits together<a class="hl" href="#how-it-fits-together" aria-label="Link to this section">#</a></h2><ol>
+<li><strong>Story</strong>: one or two sentences about what the app is for.</li>
+<li><strong>Features</strong>: the story is split into features, each a module of things a person can do.</li>
+<li><strong>Pages and components</strong>: each feature gets pages, built from shared components.</li>
+<li><strong>Workflows</strong>: each feature&#39;s workflow moves its pages between states as the person uses the app.</li>
+<li><strong>Checks</strong>: architecture rules, types, tests and the completeness meter confirm each step before it counts.</li>
+</ol>
+<h2 id="where-to-go-next">Where to go next<a class="hl" href="#where-to-go-next" aria-label="Link to this section">#</a></h2><ul>
+<li><a href="getting-started.html">Getting started</a>: install Cockpit and open your first project.</li>
+<li><a href="tutorial.html">Tutorial</a>: build a small to-do app step by step.</li>
+<li><a href="concepts.html">Concepts</a>: the ideas behind Line.</li>
+<li><a href="faq.html">FAQ</a>: short answers to common questions.</li>
+</ul>
+<div class="pn"><span></span><a href="getting-started.html" style="text-align:right"><small>Next</small>Installation and setup</a></div></main><aside class="toc"><b>On this page</b><a href="#what-is-cockpit">What is Cockpit?</a><a href="#what-is-line">What is Line?</a><a href="#why-it-works-this-way">Why it works this way</a><a href="#how-it-fits-together">How it fits together</a><a href="#where-to-go-next">Where to go next</a></aside></div>
+<footer>Cockpit and Line · Docs generated 2026-12-21 from commit 76917c31</footer>
+<dialog id="sd"><input id="sq" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off"><div id="sr"></div></dialog>
+<script src="assets/site.js"></script>
+
+</body>
+</html>

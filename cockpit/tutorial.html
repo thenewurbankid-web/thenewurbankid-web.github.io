@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" data-hero="ripple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial: build a to-do app · Cockpit docs</title>
+<meta name="description" content="Build a small to-do app in Cockpit, from a one-line story to tests and shareable docs.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/docs.css">
+<script>try{const t=localStorage.getItem("cockpit-docs-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<header class="top"><button class="mbtn" id="mbtn" aria-label="Menu">☰</button><a class="brand" href="index.html"><i></i>Cockpit</a>
+<nav><a href="intro.html">Docs</a><a href="tutorial.html">Tutorial</a><a href="concepts.html">Concepts</a><a href="reference.html">Reference</a></nav>
+<button class="sbtn" id="sbtn">Search <kbd>/</kbd></button><button class="tbtn" id="tbtn" aria-label="Switch light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
+<div class="doc"><aside class="side" id="side"><h4>Get started</h4><a href="intro.html">Introduction</a><a href="getting-started.html">Installation and setup</a><h4>Guide</h4><a href="tutorial.html" aria-current="page">Tutorial: a to-do app</a><h4>Understand</h4><a href="concepts.html">Concepts</a><a href="faq.html">FAQ</a><h4>Reference</h4><a href="reference.html">Overview</a><a href="reference-screens.html" class="sub">Screens</a><a href="reference-agent.html" class="sub">Agent tools</a><a href="reference-http.html" class="sub">HTTP API</a><a href="reference-types.html" class="sub">Types</a></aside><main><h1>Tutorial: build a to-do app</h1><p class="lede">Build a small to-do app in Cockpit, from a one-line story to tests and shareable docs.</p><video controls preload="metadata" src="assets/media/tour.mp4" poster="assets/media/tour.jpg"></video><p class="gen">The tour: building a to-do app in Cockpit, start to finish.</p><p>In this tutorial you build a small to-do app with Cockpit. You will not write code by hand. Instead you will describe the app, shape its features and pages, check the result and share it.</p>
+<p>By the end you will have:</p>
+<ul>
+<li>a <strong>Tasks</strong> feature with a <strong>TaskList</strong> page,</li>
+<li>page states for an empty list, a filled list and a finished list,</li>
+<li>sample data the pages are fed from,</li>
+<li>generated tests, and</li>
+<li>design and developer docs ready to share.</li>
+</ul>
+<p>Before you start, follow <a href="getting-started.html">Getting started</a> so Cockpit is running with a new, empty project open. Connecting Claude is optional for this tutorial.</p>
+<h2 id="step-1-pick-your-colours">Step 1: Pick your colours<a class="hl" href="#step-1-pick-your-colours" aria-label="Link to this section">#</a></h2><p>Open the menu and choose <strong>Design</strong>. Set the main colour of your app, for example a purple.</p>
+<p>Every button and highlight in your app now uses that colour. Contrast badges next to each colour tell you whether text stays readable on it. Line keeps all colours as design tokens, so generated code never contains a raw colour value.</p>
+<h2 id="step-2-say-what-the-app-is-for">Step 2: Say what the app is for<a class="hl" href="#step-2-say-what-the-app-is-for" aria-label="Link to this section">#</a></h2><p>Type one sentence into the chat box and send it. For example:</p>
+<blockquote>
+<p>People add tasks, see all their tasks in one list, and tick a task off when it is done.</p>
+</blockquote>
+<p>This sentence is your app&#39;s <strong>story</strong>. Cockpit reads it and makes a first page with one card per thing you said. The meter at the top shows what is still missing.</p>
+<h2 id="step-3-answer-a-question">Step 3: Answer a question<a class="hl" href="#step-3-answer-a-question" aria-label="Link to this section">#</a></h2><p>Some cards show a small numbered marker. Each one is an open question: something Cockpit could not decide from your story alone, such as whether a done task stays in the list.</p>
+<p>Click a marker and pick an answer. Cockpit asks instead of guessing, and each answer removes one open question.</p>
+<h2 id="step-4-add-a-feature-and-a-page">Step 4: Add a feature and a page<a class="hl" href="#step-4-add-a-feature-and-a-page" aria-label="Link to this section">#</a></h2><p>Open the menu and choose <strong>Features</strong>. Add a feature called <code>tasks</code>, then give it a page called &quot;Task list&quot;.</p>
+<p>Line checks every name you type. Pages are components, so it suggests the tidier name <code>TaskList</code>. Accept the suggestion with one click.</p>
+<h2 id="step-5-give-the-page-its-states">Step 5: Give the page its states<a class="hl" href="#step-5-give-the-page-its-states" aria-label="Link to this section">#</a></h2><p>A page looks different depending on what is going on. Open <strong>Features &gt; tasks &gt; TaskList</strong> and add its states, in lower-case words:</p>
+<ul>
+<li><code>no tasks</code> - the list is empty.</li>
+<li><code>some tasks</code> - the list shows tasks, some open and some done.</li>
+<li><code>all done</code> - every task is ticked off.</li>
+</ul>
+<p>Each state is something you can see, review and test on its own. See <a href="concepts.html#pages-and-page-states">Pages and page states</a> for more.</p>
+<h2 id="step-6-describe-the-data">Step 6: Describe the data<a class="hl" href="#step-6-describe-the-data" aria-label="Link to this section">#</a></h2><p>Open <strong>Data</strong>. Add a kind of data called <code>task</code> with two fields:</p>
+<ul>
+<li><code>title</code> (text)</li>
+<li><code>done</code> (yes or no)</li>
+</ul>
+<p>Then, in the central data, add a piece called <code>tasks</code> of type <code>task</code>. Line makes sample rows for it. Every page is fed from this one set of sample data while you build, so you can see real-looking content before any backend exists.</p>
+<h2 id="step-7-try-it-out">Step 7: Try it out<a class="hl" href="#step-7-try-it-out" aria-label="Link to this section">#</a></h2><p>Go back to the app view and switch to <strong>Edit</strong> mode.
+ Add a task and tick it off.</p>
+<p>The page moves through its states on the sample data, driven by the feature&#39;s workflow. Open <strong>Summary</strong> to read your app explained in plain sentences, generated from the code.</p>
+<h2 id="step-8-let-cockpit-check">Step 8: Let Cockpit check<a class="hl" href="#step-8-let-cockpit-check" aria-label="Link to this section">#</a></h2><p>Look at the meter on the screen you are on. It shows how much is there and how much is missing.</p>
+<p>Then open <strong>Architecture</strong> and choose <strong>On this app</strong>. Cockpit lists anything that does not fit Line&#39;s building rules, one plain sentence each, together with the fix. If Claude is connected, it can apply those fixes for you; each one is still a plan you can see.</p>
+<h2 id="step-9-generate-tests">Step 9: Generate tests<a class="hl" href="#step-9-generate-tests" aria-label="Link to this section">#</a></h2><p>Open <strong>Tests</strong> and press <strong>Generate</strong>. Cockpit writes tests from your app: unit tests for each page state, and click-through tests that use the app the way a person would.</p>
+<p>You can also record your own clicks, or write a test as plain-English steps picked from what exists in your app (its pages, states and buttons). A new page with no states yet gets no tests; Cockpit tells you what to add first.</p>
+<h2 id="step-10-share-it">Step 10: Share it<a class="hl" href="#step-10-share-it" aria-label="Link to this section">#</a></h2><p>Open <strong>Docs</strong> and press <strong>Export</strong>. Cockpit writes design docs (each feature&#39;s pages and states, drawn small) and developer docs, both generated from the app. Save them to share with your team.</p>
+<h2 id="whats-next">What&#39;s next<a class="hl" href="#whats-next" aria-label="Link to this section">#</a></h2><ul>
+<li>Add a second feature the same way, for example <strong>Lists</strong> so tasks can be grouped.</li>
+<li>Read <a href="concepts.html">Concepts</a> to understand features, states, data and checks in depth.</li>
+<li>Connect your Claude (see <a href="getting-started.html#5-connect-your-claude">Getting started</a>) and ask for a change in plain words, such as &quot;Let me set a due date on a task&quot;.</li>
+</ul>
+<div class="pn"><a href="getting-started.html"><small>Previous</small>Installation and setup</a><a href="concepts.html" style="text-align:right"><small>Next</small>Concepts</a></div></main><aside class="toc"><b>On this page</b><a href="#step-1-pick-your-colours">Step 1: Pick your colours</a><a href="#step-2-say-what-the-app-is-for">Step 2: Say what the app is for</a><a href="#step-3-answer-a-question">Step 3: Answer a question</a><a href="#step-4-add-a-feature-and-a-page">Step 4: Add a feature and a page</a><a href="#step-5-give-the-page-its-states">Step 5: Give the page its states</a><a href="#step-6-describe-the-data">Step 6: Describe the data</a><a href="#step-7-try-it-out">Step 7: Try it out</a><a href="#step-8-let-cockpit-check">Step 8: Let Cockpit check</a><a href="#step-9-generate-tests">Step 9: Generate tests</a><a href="#step-10-share-it">Step 10: Share it</a><a href="#whats-next">What&amp;#39;s next</a></aside></div>
+<footer>Cockpit and Line · Docs generated 2026-12-21 from commit 76917c31</footer>
+<dialog id="sd"><input id="sq" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off"><div id="sr"></div></dialog>
+<script src="assets/site.js"></script>
+
+</body>
+</html>
