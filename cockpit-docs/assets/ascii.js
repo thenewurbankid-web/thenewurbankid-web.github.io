@@ -9,6 +9,8 @@ const opts=[
 ];
 const root=document.documentElement;
 const cv=document.getElementById("ascii"),ctx=cv.getContext("2d");
+// the moving parts draw on a second, sharp layer above the tint; the calm field stays on the blurred one
+const lv=document.getElementById("ascii-live"),ltx=lv?lv.getContext("2d"):ctx;
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const FS=13,LH=18,FONT=`${FS}px "JetBrains Mono", monospace`;
 let W,H,cols,rows,cw,dpr,mask,opt=opts[0],t0=performance.now(),drops=[],pt=null;
@@ -44,11 +46,11 @@ function buildMask(){
 }
 function size(){
   dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
-  ctx.setTransform(dpr,0,0,dpr,0,0);cw=cellW();cols=Math.ceil(W/cw);rows=Math.ceil(H/LH);buildMask();init();
+  ctx.setTransform(dpr,0,0,dpr,0,0);if(lv){lv.width=W*dpr;lv.height=H*dpr;ltx.setTransform(dpr,0,0,dpr,0,0)}cw=cellW();cols=Math.ceil(W/cw);rows=Math.ceil(H/LH);buildMask();init();
 }
 const rnd=n=>Math.random()*n|0,hash=(x,y)=>{let h=x*374761393+y*668265263;h=(h^h>>13)*1274126177;return((h^h>>16)>>>0)/4294967295};
 const NOISE=".,'`:;-~";
-function put(ch,x,y,a,acc){if(a<.02||ch===" ")return;ctx.globalAlpha=Math.min(1,a);ctx.fillStyle=acc?C.acc:C.ink;ctx.fillText(ch,x,y)}
+function put(ch,x,y,a,acc,live=acc){if(a<.02||ch===" ")return;const g=live?ltx:ctx;g.globalAlpha=Math.min(1,a);g.fillStyle=typeof acc==="string"?acc:acc?C.acc:C.ink;g.fillText(ch,x,y)}
 
 // ---------- 1 Ripple ----------
 let order;
@@ -61,7 +63,7 @@ function ripple(t,dt){
     for(const d of drops){const age=(t-d.t)/1000,r=age*230,dist=Math.hypot((x-d.x)*cw,(y-d.y)*LH);const f=Math.abs(dist-r);if(f<16)ring=Math.max(ring,(1-f/16)*Math.max(0,1-age/6));if(f<10)order[i]=1}
     order[i]=Math.max(0,order[i]-dt*.00012);
     const m=mask[i],o=order[i];
-    if(ring>.05){put(ring>.6?"o":ring>.3?"~":"-",x*cw,y*LH,ring*.9*m+.05,true);continue}
+    if(ring>.05){put(ring>.6?"o":ring>.3?"~":"-",x*cw,y*LH,ring*.6*m+.04,true);continue}
     if(o>.15&&y%2===0){const seg=hash(Math.floor(x/(3+hash(y,9)*7|0)),y)>.28;put(seg?"─":" ",x*cw,y*LH,o*.32*m,false);continue}
     const n=hash(x,y+Math.floor(t/1400+hash(x,y)*9));if(n<.28)put(NOISE[(n*97|0)%NOISE.length],x*cw,y*LH,.2*m*(1-o),false);
   }
@@ -93,7 +95,7 @@ function settle(t){
     let k=p<.45?ease((p/.45)*1.6-q.d):p<.75?1:1-ease(((p-.75)/.25)*1.4-q.d*.5);
     const x=q.sx+(q.tx-q.sx)*k,y=q.sy+(q.ty-q.sy)*k,i=Math.min(rows-1,Math.max(0,Math.round(y)))*cols+Math.min(cols-1,Math.max(0,Math.round(x)));
     const ch=k>.92?q.ch:NOISE[(q.tx+q.ty)%NOISE.length];
-    put(ch,x*cw,y*LH,(k>.92?.5:.22)*mask[i],k>.92&&/[A-Za-z]/.test(ch)&&q.ty%5===0);
+    put(ch,x*cw,y*LH,(k>.92?.5:.22)*mask[i],k>.92&&/[A-Za-z]/.test(ch)&&q.ty%5===0,k>.05&&k<1);
   }
 }
 // ---------- 3 Fluent ----------
@@ -119,7 +121,7 @@ function fluent(t){
     for(let c=0;c<L&&r.x+c<cols;c++){
       const i=r.y*cols+r.x+c,locked=c/L<dec;let ch=s[c]||" ";
       if(!locked&&ch!==" ")ch=GLY[(c*7+Math.floor(t/60))%GLY.length];
-      put(ch,(r.x+c)*cw,r.y*LH,(locked?(acc?.42:.3):.16)*mask[i],acc&&locked&&/[(){}.=>]/.test(ch));
+      put(ch,(r.x+c)*cw,r.y*LH,(locked?(acc?.42:.3):.16)*mask[i],acc&&locked&&/[(){}.=>]/.test(ch),!locked||acc);
     }
   }
 }
@@ -157,13 +159,34 @@ function compose(t){
     if(p>.62+g.d)box(g,1,0,true,p<.88);
   }
 }
+
+// ---------- the Line: one feature shown as story -> code -> Fluent -> summary, decoding in place ----------
+const STAGES=[
+ ["story","#d9c3a5",["As a user, I add a task by typing its title.","An empty title is not added.","The list shows the new task at the end."]],
+ ["code","#9fb7d9",["function addTask(list, title) {","  if (title.trim() === \"\") return list","  return [...list, { title, done: false }]","}"]],
+ ["fluent","#b9a3e3",["add a task to the list:","  when the title is empty, keep the list","  otherwise put a new task with the title","  at the end of the list"]],
+ ["summary","#a3cdb4",["Adds a task to the end of the list.","Skips empty titles.","✓ 2 checks pass   ✓ named like it reads"]]
+];
+const SCR="abcdefghijklmnopqrstuvwxyz{}()[].=:;\"";
+function lineStage(t){
+  const fade=1-Math.min(1,scrollY/(innerHeight*.45));if(W<900||fade<=0)return;
+  t=Math.max(0,t);const HOLD=3600,MOVE=900,P=HOLD+MOVE,N=STAGES.length,k=Math.floor(t/P)%N,p=(t%P)/MOVE,cur=STAGES[k][2],prev=STAGES[(k+N-1)%N][2],col=STAGES[k][1],pcol=STAGES[(k+N-1)%N][1];
+  const dec=Math.min(1,p),width=Math.max(...STAGES.flatMap(s=>s[2].map(l=>l.length))),n=Math.max(cur.length,prev.length);
+  const x0=Math.min(cols-width-3,Math.floor(cols*.6)),y0=Math.floor(rows*.42)-2;
+  // the path: story -> code -> fluent -> summary, current step lit
+  let x=x0;STAGES.forEach(([name,c],i)=>{for(const ch of name)put(ch,(x++)*cw,y0*LH,(i===k?.9:.3)*fade,i===k?c:false,true);if(i<STAGES.length-1){x++;put("→",x*cw,y0*LH,.3,false,true);x+=2}});
+  for(let r=0;r<n;r++){const a=cur[r]||"",b=prev[r]||"",L=Math.max(a.length,b.length);
+    for(let c=0;c<L;c++){const locked=c/L<dec*1.15-(r*.06);let ch=locked?(a[c]||" "):(b[c]||" ");
+      if(!locked&&dec>0&&dec<1&&(a[c]||b[c])&&(a[c]||b[c])!==" ")ch=SCR[(c*7+r*3+Math.floor(t/50))%SCR.length];
+      put(ch,(x0+c)*cw,(y0+2+r)*LH,(locked?.85:.4)*fade,locked?col:pcol,true)}}
+}
 const impl={ripple:[rippleInit,ripple],settle:[settleInit,settle],fluent:[fluentInit,fluent],compose:[composeInit,compose]};
 function init(){impl[opt.id][0]()}
 let last=performance.now();
 function frame(now){
   const t=now-t0,dt=Math.min(64,now-last);last=now;
-  ctx.clearRect(0,0,W,H);ctx.font=FONT;ctx.textBaseline="top";
-  impl[opt.id][1](reduce?7000:t,dt);
+  ctx.clearRect(0,0,W,H);ctx.font=FONT;ctx.textBaseline="top";if(lv){ltx.clearRect(0,0,W,H);ltx.font=FONT;ltx.textBaseline="top"}
+  impl[opt.id][1](reduce?7000:t,dt);lineStage(reduce?2000:t);
   if(!reduce)requestAnimationFrame(frame);
 }
 function select(id){opt=opts.find(o=>o.id===id)||opts[0];t0=performance.now();init();if(reduce)frame(performance.now())}
@@ -173,4 +196,8 @@ new MutationObserver(()=>{C=colors()}).observe(root,{attributes:true,attributeFi
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{C=colors()});
 size();select(root.dataset.hero||"ripple");
 if(!reduce)requestAnimationFrame(frame);
+
+// the field is a fixed page background: keep the text mask under the words as the page scrolls
+{let q=0;addEventListener("scroll",()=>{if(!q)q=requestAnimationFrame(()=>{q=0;buildMask()})},{passive:true})}
+
 }

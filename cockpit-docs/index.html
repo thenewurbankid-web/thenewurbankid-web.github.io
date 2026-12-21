@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="assets/docs.css">
 <script>try{const t=localStorage.getItem("cockpit-docs-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
-<body>
+<body class="home">
 <header class="top clear"><button class="mbtn" id="mbtn" aria-label="Menu">☰</button><a class="brand" href="index.html"><i></i>Cockpit</a>
 <nav><a href="intro.html">Docs</a><a href="tutorial.html">Tutorial</a><a href="concepts.html">Concepts</a><a href="reference.html">Reference</a></nav>
 <button class="sbtn" id="sbtn">Search <kbd>/</kbd></button><button class="tbtn" id="tbtn" aria-label="Switch light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
-<section id="hero"><canvas id="ascii" aria-hidden="true"></canvas>
+<canvas id="ascii" aria-hidden="true"></canvas><canvas id="ascii-live" aria-hidden="true"></canvas><section id="hero">
 <div class="copy"><h1 id="hero-title">Build apps you can read.</h1>
 <p id="hero-sub">Cockpit is a visual workspace for building web apps with AI. You shape pages and states, Line writes and checks the code, and you review plain summaries instead of diffs.</p>
 <div class="cta"><a class="p" href="getting-started.html">Get started</a><a class="s" href="tutorial.html">Watch the tour</a><code><span style="color:var(--acc)">$</span> npm run new my-app</code></div></div>

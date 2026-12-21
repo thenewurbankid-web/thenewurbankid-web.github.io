@@ -89,3 +89,12 @@ dialog input{width:100%;font:inherit;font-size:17px;padding:16px 18px;border:0;b
 .flow em{font-style:normal;color:var(--acc);align-self:center}
 footer{border-top:1px solid var(--line);padding:30px clamp(16px,4vw,48px);color:var(--dim);font-size:14px;text-align:center}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+/* full-screen background: the calm ASCII field is fixed and blurred under a black tint; only the moving parts sit sharp above it, under the text */
+body.home{background:#07070a;color-scheme:dark;--bg:#07070a;--ink:#ecebf2;--dim:#a6a3b4;--acc:#a78bfa;--acc-ink:#140f22;--line:#ffffff1f;--panel:#12121899;--chip:#14141bcc}
+body.home #ascii{position:fixed;inset:0;z-index:0;filter:blur(1.4px)}
+body.home::before{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 30% 45%,#000000b8,#00000070 60%,#000000a0)}
+body.home #ascii-live{position:fixed;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
+body.home>header,body.home>section,body.home>footer{position:relative;z-index:3}
+body.home .top.clear{position:absolute}
+body.home .grid a{backdrop-filter:blur(8px)}
+@media(prefers-reduced-motion:reduce){body.home #ascii{filter:none}}
