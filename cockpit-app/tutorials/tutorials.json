@@ -91,6 +91,36 @@
     ]
   },
   {
+    "id": "import-figma",
+    "title": "Import a design system from Figma files",
+    "screens": [
+      "project",
+      "import-design"
+    ],
+    "steps": [
+      {
+        "says": "In your project, choose \"Import a design system\", then \"From Figma files\". The screen says what to do in Figma: open the Variables window and choose Export modes on each collection.",
+        "picture": "tutorials/import-figma-1.png"
+      },
+      {
+        "says": "Drop all the exported files at once, or choose them. Cockpit lists their names.",
+        "picture": "tutorials/import-figma-2.png"
+      },
+      {
+        "says": "Type the Figma file's name. It shows in the project as where the design system came from.",
+        "picture": "tutorials/import-figma-3.png"
+      },
+      {
+        "says": "Choose Import. Cockpit reads the files in your browser, saves the tokens in the project and opens it.",
+        "picture": "tutorials/import-figma-4.png"
+      },
+      {
+        "says": "Look over the tokens. Each colour from a Light and a Dark mode shows both values.",
+        "picture": "tutorials/import-figma-5.png"
+      }
+    ]
+  },
+  {
     "id": "find-docs",
     "title": "Find your way in the docs",
     "screens": [
