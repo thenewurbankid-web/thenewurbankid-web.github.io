@@ -1,0 +1,126 @@
+[
+  {
+    "id": "connect-github",
+    "title": "Connect GitHub",
+    "screens": [
+      "home",
+      "connect-github"
+    ],
+    "steps": [
+      {
+        "says": "Open Cockpit. You land on your projects, with an offer to connect GitHub.",
+        "picture": "tutorials/connect-github-1.png"
+      },
+      {
+        "says": "Choose Connect GitHub.",
+        "picture": "tutorials/connect-github-2.png"
+      },
+      {
+        "says": "Choose \"Make a token on GitHub\". GitHub opens a page already filled in with read-only access: pick your repositories, create the token and copy it.",
+        "picture": "tutorials/connect-github-3.png"
+      },
+      {
+        "says": "Paste the token into \"Your token\".",
+        "picture": "tutorials/connect-github-4.png"
+      },
+      {
+        "says": "Choose Connect. Cockpit shows who you are connected as.",
+        "picture": "tutorials/connect-github-5.png"
+      }
+    ]
+  },
+  {
+    "id": "new-project",
+    "title": "Make a new project",
+    "screens": [
+      "home",
+      "new-project",
+      "project"
+    ],
+    "steps": [
+      {
+        "says": "Choose Projects at the top to see your projects.",
+        "picture": "tutorials/new-project-1.png"
+      },
+      {
+        "says": "Choose New project.",
+        "picture": "tutorials/new-project-2.png"
+      },
+      {
+        "says": "Type a name for the project.",
+        "picture": "tutorials/new-project-3.png"
+      },
+      {
+        "says": "Choose Create. The new project opens; it is saved in this browser.",
+        "picture": "tutorials/new-project-4.png"
+      }
+    ]
+  },
+  {
+    "id": "import-design",
+    "title": "Import a design system from GitHub",
+    "screens": [
+      "project",
+      "import-design"
+    ],
+    "steps": [
+      {
+        "says": "In your project, choose \"Import a design system\".",
+        "picture": "tutorials/import-design-1.png"
+      },
+      {
+        "says": "Pick the repository that holds the design system.",
+        "picture": "tutorials/import-design-2.png"
+      },
+      {
+        "says": "Check the branch. Cockpit picks the main branch for you.",
+        "picture": "tutorials/import-design-3.png"
+      },
+      {
+        "says": "Choose Import. Cockpit reads the tokens and components, saves them in the project and opens it.",
+        "picture": "tutorials/import-design-4.png"
+      },
+      {
+        "says": "Look over the tokens, grouped. Each colour shows its light and its dark value.",
+        "picture": "tutorials/import-design-5.png"
+      },
+      {
+        "says": "Look over the components, each with its kit and its variants.",
+        "picture": "tutorials/import-design-6.png"
+      }
+    ]
+  },
+  {
+    "id": "find-docs",
+    "title": "Find your way in the docs",
+    "screens": [
+      "docs"
+    ],
+    "steps": [
+      {
+        "says": "Choose Docs at the top. Tutorials come first.",
+        "picture": "tutorials/find-docs-1.png"
+      },
+      {
+        "says": "Choose a tutorial to walk through it, one step and one picture at a time.",
+        "picture": "tutorials/find-docs-2.png"
+      },
+      {
+        "says": "Choose Help to see what each screen is for, with its tutorials.",
+        "picture": "tutorials/find-docs-3.png"
+      },
+      {
+        "says": "Choose Reference and type in the search box to find any part of Cockpit.",
+        "picture": "tutorials/find-docs-4.png"
+      },
+      {
+        "says": "Choose Explanation to read why each part exists.",
+        "picture": "tutorials/find-docs-5.png"
+      },
+      {
+        "says": "On any screen, choose Help to open the help for that screen.",
+        "picture": "tutorials/find-docs-6.png"
+      }
+    ]
+  }
+]
