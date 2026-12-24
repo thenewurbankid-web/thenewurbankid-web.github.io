@@ -130,3 +130,5 @@ input[type="radio"] { accent-color: var(--accent-text); }
 .steps-list { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--muted); }
 .pal-group { margin: 0.4rem 0 1rem; }
 .pal-group summary { cursor: pointer; color: var(--accent-text); margin-bottom: 0.6rem; }
+
+.component-list .guessed { grid-column: 3; color: var(--warn, #c9a227); font-size: 0.85em; }

@@ -121,6 +121,32 @@
     ]
   },
   {
+    "id": "import-figma-components",
+    "title": "Import components from Figma with a token",
+    "screens": [
+      "project",
+      "import-design"
+    ],
+    "steps": [
+      {
+        "says": "In your project, choose \"Import a design system\", then \"From Figma files\". Drop the exported files and type the Figma file's name, as for tokens.",
+        "picture": "tutorials/import-figma-components-1.png"
+      },
+      {
+        "says": "Open \"Also read styles and components\". Paste the Figma file's link and a Figma token (Figma: Settings, Security, Personal access tokens, read-only file content). The token is used for this import only.",
+        "picture": "tutorials/import-figma-components-2.png"
+      },
+      {
+        "says": "Choose Import. Cockpit reads the component sets from Figma a few at a time and shows how many are done. When it is done it says what it guessed: here the exported files do not name Figma's variables by id, so token links were matched by value.",
+        "picture": "tutorials/import-figma-components-3.png"
+      },
+      {
+        "says": "Open the project. Each component shows its variants, and how many of its token links were guessed, so you know which to check.",
+        "picture": "tutorials/import-figma-components-4.png"
+      }
+    ]
+  },
+  {
     "id": "find-docs",
     "title": "Find your way in the docs",
     "screens": [
