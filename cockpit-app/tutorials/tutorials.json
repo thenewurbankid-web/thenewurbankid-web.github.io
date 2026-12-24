@@ -121,28 +121,40 @@
     ]
   },
   {
-    "id": "import-figma-components",
-    "title": "Import components from Figma with a token",
+    "id": "import-figma-link",
+    "title": "Import from a Figma link",
     "screens": [
       "project",
       "import-design"
     ],
     "steps": [
       {
-        "says": "In your project, choose \"Import a design system\", then \"From Figma files\". Drop the exported files and type the Figma file's name, as for tokens.",
-        "picture": "tutorials/import-figma-components-1.png"
+        "says": "In your project, choose \"Import a design system\", then \"From a Figma link\".",
+        "picture": "tutorials/import-figma-link-1.png"
       },
       {
-        "says": "Open \"Also read styles and components\". Paste the Figma file's link and a Figma token (Figma: Settings, Security, Personal access tokens, read-only file content). The token is used for this import only.",
-        "picture": "tutorials/import-figma-components-2.png"
+        "says": "Paste the Figma file's link, from the address bar or Share in Figma. Then paste a Figma token: the Settings link takes you to Figma, where the Security tab makes one. Give it only \"File content: Read-only\".",
+        "picture": "tutorials/import-figma-link-2.png"
       },
       {
-        "says": "Choose Import. Cockpit reads the component sets from Figma a few at a time and shows how many are done. When it is done it says what it guessed: here the exported files do not name Figma's variables by id, so token links were matched by value.",
-        "picture": "tutorials/import-figma-components-3.png"
+        "says": "To skip pasting the token next time, tick \"Remember the token on this device\". It is off unless you tick it; the text below says where the token is kept.",
+        "picture": "tutorials/import-figma-link-3.png"
       },
       {
-        "says": "Open the project. Each component shows its variants, and how many of its token links were guessed, so you know which to check.",
-        "picture": "tutorials/import-figma-components-4.png"
+        "says": "Choose Import. Cockpit reads the components and styles from Figma, a few at a time, and says what came in. Variables are not in Figma's API on most plans, so it asks for the Export modes files.",
+        "picture": "tutorials/import-figma-link-4.png"
+      },
+      {
+        "says": "Drop the Export modes files right there and choose \"Import with these files\". The components already read are not fetched again.",
+        "picture": "tutorials/import-figma-link-5.png"
+      },
+      {
+        "says": "Open the project. Each component shows its variants, and how many of its token links were matched by value, so you know which to check.",
+        "picture": "tutorials/import-figma-link-6.png"
+      },
+      {
+        "says": "Next time, the link screen says a token is remembered and uses it when the box is empty. Choose \"Forget it\" to remove it from this device.",
+        "picture": "tutorials/import-figma-link-7.png"
       }
     ]
   },

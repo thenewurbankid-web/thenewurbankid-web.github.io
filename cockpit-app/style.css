@@ -132,3 +132,5 @@ input[type="radio"] { accent-color: var(--accent-text); }
 .pal-group summary { cursor: pointer; color: var(--accent-text); margin-bottom: 0.6rem; }
 
 .component-list .guessed { grid-column: 3; color: var(--warn, #c9a227); font-size: 0.85em; }
+.check { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
+.add-variables { margin-top: 1rem; display: grid; gap: 0.6rem; justify-items: start; }
