@@ -8,7 +8,7 @@
     ],
     "steps": [
       {
-        "says": "Open Cockpit. You land on your projects, with an offer to connect GitHub.",
+        "says": "Open Cockpit. You land on your projects; Connect GitHub is the small button at the top.",
         "picture": "tutorials/connect-github-1.png"
       },
       {
@@ -39,7 +39,7 @@
     ],
     "steps": [
       {
-        "says": "Choose Projects at the top to see your projects.",
+        "says": "Choose Projects in the rail on the left to see your projects.",
         "picture": "tutorials/new-project-1.png"
       },
       {
@@ -65,7 +65,7 @@
     ],
     "steps": [
       {
-        "says": "In your project, choose \"Import a design system\".",
+        "says": "In your project, choose \"Import a design system\", then GitHub.",
         "picture": "tutorials/import-design-1.png"
       },
       {
@@ -99,7 +99,7 @@
     ],
     "steps": [
       {
-        "says": "In your project, choose \"Import a design system\", then \"From Figma files\". The screen says what to do in Figma: open the Variables window and choose Export modes on each collection.",
+        "says": "In your project, choose \"Import a design system\", then \"Figma files\". The screen says what to do in Figma: open the Variables window and choose Export modes on each collection.",
         "picture": "tutorials/import-figma-1.png"
       },
       {
@@ -129,7 +129,7 @@
     ],
     "steps": [
       {
-        "says": "In your project, choose \"Import a design system\", then \"From a Figma link\".",
+        "says": "In your project, choose \"Import a design system\", then \"Paste a Figma link\".",
         "picture": "tutorials/import-figma-link-1.png"
       },
       {
@@ -166,7 +166,7 @@
     ],
     "steps": [
       {
-        "says": "Choose Docs at the top. Tutorials come first.",
+        "says": "Choose Docs in the rail on the left. Tutorials come first.",
         "picture": "tutorials/find-docs-1.png"
       },
       {
