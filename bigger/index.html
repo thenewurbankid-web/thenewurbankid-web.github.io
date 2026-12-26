@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat with Bigger</title>
 <meta name="claude:search" content="A full-page chat with Bigger, a small program that only knows what it was taught, running live in the browser. Type a question and Bigger answers from its taught lines or says it doesn't know; nothing you say is kept after the chat. Looks like a modern AI chat app: sidebar, centred conversation, rounded message box at the bottom, with a short docs page.">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#212121);--side:light-dark(#f9f9f9,#171717);--ink:light-dark(#0d0d0d,#ececec);--muted:light-dark(#5d5d5d,#b4b4b4);
@@ -14,7 +13,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;display:flex;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,a:focus-visible,.box:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 aside{width:260px;flex:none;background:var(--side);display:flex;flex-direction:column;padding:10px;gap:2px;border-right:1px solid var(--line)}
