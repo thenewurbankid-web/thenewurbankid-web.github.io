@@ -74,7 +74,7 @@ textarea{flex:1;resize:none;border:0;background:none;color:var(--ink);font:inher
 <button type="button" disabled>All words A to Z <span class="soon">next build</span></button>
 <div class="sep"></div>
 <button id="toDocs" type="button">Docs</button>
-<div class="foot">Build 1b · runs in your browser · nothing you say is kept</div>
+<div class="foot">Build 1b + R3 · runs in your browser · nothing you say is kept</div>
 </aside>
 <div class="main">
 <div class="top"><button id="menu" aria-label="Menu">☰</button><div><div class="t" id="title">Bigger</div><div id="status" aria-live="polite">Starting…</div></div></div>
@@ -87,7 +87,7 @@ textarea{flex:1;resize:none;border:0;background:none;color:var(--ink);font:inher
 <button type="button" data-q="What is a cup?"><b>What is a cup?</b><span>describe a home thing</span></button>
 <button type="button" data-q="What are towels?"><b>What are towels?</b><span>more than one</span></button>
 <button type="button" data-q="Is a jug an object?"><b>Is a jug an object?</b><span>yes or no</span></button>
-<button type="button" data-q="What is a spoon?"><b>What is a spoon?</b><span>a word it wasn't taught</span></button>
+<button type="button" data-q="A cup, a jug, a plate.|What is first?"><b>A cup, a jug, a plate.</b><span>then: What is first?</span></button>
 </div>
 </div>
 <div class="col" id="log"></div>
@@ -109,7 +109,7 @@ textarea{flex:1;resize:none;border:0;background:none;color:var(--ink);font:inher
 <h2>What it was taught</h2>
 <p>Its <b>frozen part</b> (finished and checked): what is, has and can do, letters, phonics and their sounds, and 47,418 words by spelling. On top of that, the lessons being taught now: questions and answers, first and last, objects, space and properties, and five home things.</p>
 <h2>Use mode</h2>
-<p>This chat is use mode. Each chat runs on a throwaway copy of Bigger's brain. A new chat or a reload starts clean, so nothing a visitor says stays.</p>
+<p>This chat is use mode. Each chat gets its own notepad. When you tell Bigger something, like "A cup, a jug, a plate.", it says "OK." and keeps it in that chat's notepad only. Its brain doesn't change. A new chat or a reload starts clean, so nothing a visitor says stays.</p>
 <h2>For developers</h2>
 <p>One way in for everything a person says:</p>
 <pre><code>const bigger = new Bigger(model)
@@ -129,7 +129,7 @@ const r = bigger.run("What is a cup?")
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // ../h1/src/model/bus.ts
+  // ../r3/src/model/bus.ts
   var keysOf = (s) => s.type === "linked" ? [`${s.link.from}.${s.link.rel}.${s.link.to}`, `${s.link.from}.${s.link.rel}`, s.link.from] : [`${s.of}.${s.prop}`, s.of];
   var ANY = "*";
   var Bus = class {
@@ -162,7 +162,7 @@ const r = bigger.run("What is a cup?")
     }
   };
 
-  // ../h1/src/model/words.ts
+  // ../r3/src/model/words.ts
   var PLACES = { kind: "kind", property: "property", action: "action" };
   var SLOT_OF = { kind: "extends", property: "properties", action: "functions" };
   var NAME = "name";
@@ -336,6 +336,7 @@ const r = bigger.run("What is a cup?")
     meansOneThing: "{x} means one thing",
     meansMore: "{x} means more than one thing",
     goesWith: "{x} goes with {x}",
+    listIs: "a list is things one after another",
     resolved: "when a question's answer is used in the same sentence the question is resolved",
     replaced: "a resolved question is replaced by its answer",
     restSays: "the rest says what kind of sentence it is",
@@ -366,8 +367,9 @@ const r = bigger.run("What is a cup?")
     yes: "{Y}. {T} {x} is {c}, and {r}.",
     dontKnow: "{D}. I know that {r}, but I don't know if {t} {x} is {c}."
   };
+  var CHAT_SAY = { ok: "OK.", isPos: "{T} {x} is {p}.", notInList: "I don't know. No list was said in this chat.", notListed: "The {x} is not in the list.", none: "Nothing is {p}." };
 
-  // ../h1/src/model/errors.ts
+  // ../r3/src/model/errors.ts
   var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
   var askWord = (m, missing) => linksFrom(m, MISSING[missing]).find((l) => l.rel === "askWith" && l.not !== true)?.to ?? null;
@@ -408,7 +410,7 @@ const r = bigger.run("What is a cup?")
     }
   }
 
-  // ../h1/src/model/abilities.ts
+  // ../r3/src/model/abilities.ts
   var ABILITY_FUNCTIONS = {
     learn: "model.ts learn",
     describe: "things.ts describe",
@@ -419,7 +421,7 @@ const r = bigger.run("What is a cup?")
   var can = (m, a) => linksFrom(m, PEOPLE.you).some((l) => l.rel === "can" && l.to === a && l.not !== true);
   var abilities = (m) => linksFrom(m, PEOPLE.you).filter((l) => l.rel === "can" && l.not !== true && l.to in ABILITY_FUNCTIONS).map((l) => ({ ability: l.to, fn: ABILITY_FUNCTIONS[l.to], sentence: l.sentence }));
 
-  // ../h1/src/model/things.ts
+  // ../r3/src/model/things.ts
   var cap2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var an = (w) => /^[aeiou]/.test(w) ? "an" : "a";
   var list = (xs, and) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${and} ${xs[xs.length - 1]}`;
@@ -523,7 +525,7 @@ const r = bigger.run("What is a cup?")
     return THING_SAY.dontKnowIf.replace("{a}", an(x)).replace("{x}", x).replace("{b}", an(k)).replace("{k}", k).replace("{r}", ks.length > 1 ? reason(m, x, top).replace(/^A/, "a") : `${an(x)} ${x} is a word`);
   }
 
-  // ../h1/src/model/positions.ts
+  // ../r3/src/model/positions.ts
   var nothingBefore = (_list, i) => i === 0;
   var nothingAfter = (list2, i) => i === list2.length - 1;
   var positionAtom = (m, word) => linksFrom(m, word.toLowerCase()).find((l) => l.rel === "position" && l.not !== true)?.to;
@@ -531,10 +533,11 @@ const r = bigger.run("What is a cup?")
     const a = positionAtom(m, word);
     return a === void 0 ? null : a === "nothingBefore" ? nothingBefore(list2, i) : nothingAfter(list2, i);
   }
+  var pick = (m, word, list2) => list2.filter((_, i) => holds(m, word, list2, i) === true);
   var placeIn = (m, word, kind) => linksFrom(m, word).find((l) => l.rel === "comesIn" && l.to === kind && l.not !== true)?.prop;
   var comesAfterWord = (m, word, other) => linksFrom(m, word).some((l) => l.rel === "comesAfter" && l.to === other && l.not !== true);
 
-  // ../h1/src/model/rules.ts
+  // ../r3/src/model/rules.ts
   var gate = (m) => ["nested", "resolved"].every((f) => linksFrom(m, f).some((l) => l.rel === "when")) && linksFrom(m, "rest").some((l) => l.rel === "says");
   var learned2 = (s) => ({ learned: [`Learned: ${s}`], asks: null, says: [], couldNot: [], steps: 0 });
   var cap3 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -575,8 +578,40 @@ const r = bigger.run("What is a cup?")
     const rule = rules[0];
     return RULE_SAY.dontKnow.replace("{D}", dont).replace("{r}", r(rule.sentence)).replace("{t}", art).replace("{x}", x).replace("{c}", rule.from);
   }
+  function readThingList(m, line) {
+    if (!linksFrom(m, "list").some((l) => l.rel === "is" && l.not !== true)) return null;
+    const parts = line.trim().replace(/\.$/, "").split(/,\s*|\s+and\s+/i).map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 2) return null;
+    const items = [];
+    for (const p of parts) {
+      const t = readThingPart(m, p.split(/\s+/));
+      if (t === null || t.rest.length > 0 || t.ref.k !== "any" && t.ref.k !== "one" && t.ref.k !== "known") return null;
+      items.push(t.ref.name);
+    }
+    const s = line.trim();
+    items.forEach((x, i) => store(m, { from: x, rel: "item", to: s, prop: String(i), sentence: s }));
+    return learned2(s);
+  }
+  function lastList(m) {
+    const its = m.byFrom.get("item") ?? [];
+    const last = its[its.length - 1]?.to;
+    return last === void 0 ? [] : its.filter((l) => l.to === last).sort((a, b) => Number(a.prop) - Number(b.prop)).map((l) => l.from);
+  }
+  function positionInList(m, word) {
+    const list2 = lastList(m);
+    if (list2.length === 0) return CHAT_SAY.notInList;
+    const got = pick(m, word, list2);
+    return got.length === 0 ? CHAT_SAY.none.replace("{p}", word) : got.map((x) => CHAT_SAY.isPos.replace("{T}", "The").replace("{x}", x).replace("{p}", word)).join(" ");
+  }
+  function listTruth(m, lw, yes, no, dont) {
+    if (lw.length !== 4 || !meansOne(m, lw[1]) || positionAtom(m, lw[3]) === void 0) return null;
+    const x = lw[2], w = lw[3], list2 = lastList(m);
+    if (!list2.includes(x)) return `${dont}. ${list2.length === 0 ? CHAT_SAY.notInList.replace(/^I don't know\. /, "") : CHAT_SAY.notListed.replace("{x}", x)}`;
+    const got = pick(m, w, list2);
+    return got.includes(x) ? `${cap3(yes)}. ${CHAT_SAY.isPos.replace("{T}", "The").replace("{x}", x).replace("{p}", w)}` : `${cap3(no)}. ${CHAT_SAY.isPos.replace("{T}", "The").replace("{x}", got[0] ?? "").replace("{p}", w)}`;
+  }
 
-  // ../h1/src/model/questions.ts
+  // ../r3/src/model/questions.ts
   var QUESTION = "question";
   var MISSING2 = "missing";
   var TRUE = "true";
@@ -647,6 +682,8 @@ const r = bigger.run("What is a cup?")
             return { from: c[1], rel: "comesAfter", to: c[2] };
           case "oneComesAfter":
             return { from: c[0], rel: "comesAfter", to: c[1] };
+          case "listIs":
+            return { from: "list", rel: "is", to: "things one after another" };
           case "resolved":
             return { from: "nested", rel: "when", to: "resolved" };
           case "replaced":
@@ -734,6 +771,7 @@ const r = bigger.run("What is a cup?")
         return v === null ? null : QA_SAY.myValue.replace("{p}", ref.prop).replace("{v}", v.value);
       }
       case "named": {
+        if (positionAtom(m, ref.name) !== void 0) return positionInList(m, ref.name);
         const r = ask(m, t);
         return r.startsWith("I don't know") ? null : r;
       }
@@ -801,6 +839,12 @@ const r = bigger.run("What is a cup?")
     if (asksFor === TRUE) {
       const tr = truthOf(m, ["is", ...rest.map((w2) => w2.toLowerCase())]);
       if (tr === null) {
+        const byList = listTruth(m, ["is", ...rest.map((w2) => w2.toLowerCase())], yes ?? "", no ?? "", dont ?? QA_SAY.noAnswerWord);
+        if (byList !== null) {
+          put("found", "the list said last");
+          put("answer", "given");
+          return say(trace, byList).said;
+        }
         const byRule = ruleTruth(m, ["is", ...rest.map((w2) => w2.toLowerCase())], yes ?? "", dont ?? QA_SAY.noAnswerWord);
         if (byRule !== null) {
           put("found", "a rule");
@@ -825,7 +869,7 @@ const r = bigger.run("What is a cup?")
     if (asksFor === "thing" && number !== void 0 && thing.rest.length === 0) {
       const name = thing.ref.k === "your" ? thing.ref.prop : thing.ref.k === "answerOf" ? thing.ref.said : thing.ref.name, low4 = name.toLowerCase(), sing = singular(m, low4), plural = sing !== low4;
       const goes = one(m, low4, "goesWith") === nw;
-      if (!plural && !goes && !m.kinds.has(low4) && thing.ref.k !== "your") {
+      if (!plural && !goes && !m.kinds.has(low4) && thing.ref.k !== "your" && positionAtom(m, low4) === void 0) {
         const q2 = newWordQuestion(m, name);
         if (q2 !== null) {
           put("found", `"${name}" is a new word`);
@@ -865,7 +909,7 @@ const r = bigger.run("What is a cup?")
   }
   var cap4 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  // ../h1/src/plain/words.ts
+  // ../r3/src/plain/words.ts
   var FACT = {
     plural: { shape: "{P} means more than one {K}", atom: "plural", does: "the word for more than one" },
     madeOf: { shape: "a {K} is a list of {L}", atom: "madeOf", does: 'what a kind is made of: "A word is a list of letters.", "A line is a list of words and marks."' },
@@ -1117,7 +1161,7 @@ const r = bigger.run("What is a cup?")
     rest: "rest"
   };
 
-  // ../h1/src/plain/intent.ts
+  // ../r3/src/plain/intent.ts
   var NO_SIGNS = { on: false, start: /* @__PURE__ */ new Map(), end: /* @__PURE__ */ new Map(), leaveOut: /* @__PURE__ */ new Set(), same: /* @__PURE__ */ new Map(), questionWords: /* @__PURE__ */ new Set(), helpingWords: /* @__PURE__ */ new Set(), shapes: /* @__PURE__ */ new Set(), lessonFirst: false };
   var low = (s) => s.toLowerCase().replace(/[.!]$/, "").trim();
   var MEANS = "means";
@@ -1185,7 +1229,7 @@ const r = bigger.run("What is a cup?")
     }
   }
 
-  // ../h1/src/plain/usage.ts
+  // ../r3/src/plain/usage.ts
   var NO_USAGE = { one: /* @__PURE__ */ new Set(), many: /* @__PURE__ */ new Set(), before: /* @__PURE__ */ new Map(), stands: /* @__PURE__ */ new Map(), points: /* @__PURE__ */ new Set(), owns: /* @__PURE__ */ new Map(), shortFor: /* @__PURE__ */ new Map(), ownsBy: /* @__PURE__ */ new Map(), notAsks: false, gaps: false };
   var low2 = (s) => s.toLowerCase().replace(/[.!]$/, "").trim();
   var MANY = USAGE_WORDS.many;
@@ -1260,7 +1304,7 @@ const r = bigger.run("What is a cup?")
     }
   }
 
-  // ../h1/src/model/places.ts
+  // ../r3/src/model/places.ts
   var NO_PLACES = { lines: [], definesPart: false, inEvery: false, afterNaming: false, first: false, inQuestion: false, afterWords: [], endings: [], notAfter: [], helpingToo: false, andWords: [], endingNeedsWord: false };
   var escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   var patternOf2 = (shape) => new RegExp(`^${escape(shape).replace(/"\\\.\\\.\\\."/g, `((?:"[^"]+"(?:,\\s*|\\s+(?:and|or)\\s+)?)+)`).replace(/\\\{K\\\}/g, "([\\p{L}]+)")}$`, "iu");
@@ -1297,7 +1341,7 @@ const r = bigger.run("What is a cup?")
     else f.usage = learnUsage(f.usage, l.usage);
   }
 
-  // ../h1/src/plain/concepts.ts
+  // ../r3/src/plain/concepts.ts
   var fill2 = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
   var an2 = (w) => /^[aeiou]/i.test(w) ? WORD.an : WORD.a;
   var listOf = (xs) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${REL.and} ${xs[xs.length - 1]}`;
@@ -1469,7 +1513,7 @@ const r = bigger.run("What is a cup?")
     return out;
   }
 
-  // ../h1/src/plain/kindcheck.ts
+  // ../r3/src/plain/kindcheck.ts
   var NO_KIND_FACTS = { rules: /* @__PURE__ */ new Map(), members: /* @__PURE__ */ new Map(), canBe: /* @__PURE__ */ new Map(), asks: /* @__PURE__ */ new Map() };
   var low3 = (s) => s.trim().replace(/[.!]$/, "").trim();
   var escape2 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1547,7 +1591,7 @@ const r = bigger.run("What is a cup?")
     return { answer: answer2, rules };
   }
 
-  // ../h1/src/model/model.ts
+  // ../r3/src/model/model.ts
   var Thing = class {
     constructor(has = {}) {
       __publicField(this, "name");
@@ -1591,7 +1635,7 @@ const r = bigger.run("What is a cup?")
   }
   var linksFrom = (m, from) => m.byFrom.get(from) ?? [];
   var REL_KEY = "";
-  var INDEXED_RELS = /* @__PURE__ */ new Set(["askWith", "askPart", "askShape", "then", "plural", "extends", "can", "state", "has", "partOf", "in", "sayWith", "when", "says", "always", "position", "comesIn", "comesAfter", "article", "number", "goesWith", "endsWith", "asksFor", "gives", "item", "means", "opens"]);
+  var INDEXED_RELS = /* @__PURE__ */ new Set(["askWith", "item", "is", "askPart", "askShape", "then", "plural", "extends", "can", "state", "has", "partOf", "in", "sayWith", "when", "says", "always", "position", "comesIn", "comesAfter", "article", "number", "goesWith", "endsWith", "asksFor", "gives", "item", "means", "opens"]);
   var linksOfRel = (m, rel) => {
     if (!INDEXED_RELS.has(rel)) throw new Error(`not indexed: ${rel}`);
     return m.byFrom.get(REL_KEY + rel) ?? [];
@@ -1688,7 +1732,7 @@ const r = bigger.run("What is a cup?")
       store(m, asking);
       return { learned: [SAY.learned.replace("{s}", line.trim())], asks: null, says: [], couldNot: [], steps: 0 };
     }
-    const nested = readNestedRule(m, typed) ?? readStateLine(m, typed);
+    const nested = readNestedRule(m, typed) ?? readStateLine(m, typed) ?? readThingList(m, typed);
     if (nested !== null) return nested;
     if (opens(m, ws[0] ?? "") !== void 0 || ws[0] === ASK.what || linksOfRel(m, "askWith").some((l) => l.to === ws[0]))
       return { learned: [], asks: null, says: [], couldNot: [ERROR_SAY.looksLikeQuestion.replace("{l}", line.trim())], steps: 0, error: { _tag: "LooksLikeQuestion", kind: "input", line: typed } };
@@ -1959,7 +2003,7 @@ const r = bigger.run("What is a cup?")
     return SAY.dontKnow.replace("{w}", line.trim());
   }
 
-  // ../h1/src/model/find.ts
+  // ../r3/src/model/find.ts
   var fill4 = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
   var an4 = (w) => /^[aeiou]/i.test(w) ? WORD.an : WORD.a;
   function findInLine(line, kind, rules, ctx) {
@@ -1992,7 +2036,7 @@ const r = bigger.run("What is a cup?")
     const afterPart = (start, reason2) => {
       const ends = namingEnds(start);
       if (ends.length === 0) return;
-      const pick = (end) => {
+      const pick2 = (end) => {
         if (end >= n) return null;
         if (ctx.helping.has(w[end])) {
           const next = end + 1;
@@ -2003,8 +2047,8 @@ const r = bigger.run("What is a cup?")
         return can2(end) ? end : null;
       };
       const say2 = (end) => raw.slice(start, end).join(" ");
-      const first = pick(ends[0]);
-      const second = ends[1] !== void 0 ? pick(ends[1]) : null;
+      const first = pick2(ends[0]);
+      const second = ends[1] !== void 0 ? pick2(ends[1]) : null;
       const firstEnds = first !== null && ending(w[first]) !== null, secondEnds = second !== null && ending(w[second]) !== null;
       if (second !== null && first !== null && second !== first && secondEnds && !firstEnds) {
         add(first, reason2(say2(ends[0])));
@@ -2066,7 +2110,7 @@ const r = bigger.run("What is a cup?")
     return { found, tie: tieFound, notOnes, said: said3 };
   }
 
-  // ../h1/src/model/learnword.ts
+  // ../r3/src/model/learnword.ts
   var an5 = (w) => /^[aeiou]/i.test(w) ? "an" : "a";
   var said = (learned4, couldNot = [], says = []) => ({ learned: learned4, asks: null, says, couldNot, steps: 0 });
   var thingKey = (kind, text2) => `${kind} ${text2}`;
@@ -2186,7 +2230,7 @@ const r = bigger.run("What is a cup?")
     return out;
   }
 
-  // ../h1/src/model/findin.ts
+  // ../r3/src/model/findin.ts
   function findContext(m, kind) {
     const endings = m.places.get(kind)?.endings ?? [];
     const isOne = (w) => m.objects.has(thingKey(kind, w));
@@ -2220,7 +2264,7 @@ const r = bigger.run("What is a cup?")
   }
   var findIn = (m, kind, line) => findInLine(line, kind, m.places.get(kind), findContext(m, kind));
 
-  // ../h1/src/model/shapes.ts
+  // ../r3/src/model/shapes.ts
   var said2 = (x) => ({ learned: [], asks: null, says: [], couldNot: [], steps: 0, ...x });
   var cap6 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var sentence = (ws) => cap6(ws.join(" ")) + ".";
@@ -2291,14 +2335,14 @@ const r = bigger.run("What is a cup?")
   }
   function exampleOf(m, sh, avoid) {
     const skip = new Set(avoid.map((w) => w.toLowerCase()));
-    const pick = {
+    const pick2 = {
       whose: [PEOPLE.your, PEOPLE.my].find((w) => !skip.has(w)) ?? PEOPLE.your,
       property: [...m.properties].sort().find((p) => !skip.has(p) && p !== "property"),
       value: (m.ofKind.get("word") ?? []).find((w) => w.length > 3 && !skip.has(w) && !m.properties.has(w) && !m.kinds.has(w) && linksFrom(m, w).every((l) => ["isA", "letter", "phonic", "vowel sound", "together", "cameFrom"].includes(l.rel)))
     };
     const fillIn = (ts) => ts.map((t) => {
       const s = SLOTS.find(([, x]) => x === t)?.[0];
-      return s === void 0 ? t : pick[s];
+      return s === void 0 ? t : pick2[s];
     });
     const a = fillIn(sh.from), b = fillIn(sh.to);
     return a.some((x) => x === void 0) ? null : { ex: sentence(a), exTo: sentence(b) };
@@ -2338,7 +2382,7 @@ const r = bigger.run("What is a cup?")
     return w !== null && w.stage === "later" && m.waiting.length === 0 ? askExample(m, w) : null;
   }
 
-  // ../h1/src/model/bigger.ts
+  // ../r3/src/model/bigger.ts
   plugIdentify(identify);
   function findByName(m, q2) {
     const asked = findAsked(m, q2.text);
@@ -2461,7 +2505,7 @@ const r = bigger.run("What is a cup?")
     }
   };
 
-  // ../h1/data/starter-words.json
+  // ../r3/data/starter-words.json
   var starter_words_default = {
     source: "Dolch word list (220 non-nouns + 97 nouns), as listed on English Wikipedia 'Dolch word list'",
     taught: [
@@ -4344,7 +4388,7 @@ const r = bigger.run("What is a cup?")
     }
   };
 
-  // ../h1/src/plain/lessons.ts
+  // ../r3/src/plain/lessons.ts
   var WORD_RULES = [
     "A phonic has a sound.",
     "A word can be split into phonics.",
@@ -4494,7 +4538,7 @@ const r = bigger.run("What is a cup?")
   ];
   var STARTER_WORDS = starter_words_default.taught;
 
-  // ../h1/src/model/lessons.ts
+  // ../r3/src/model/lessons.ts
   var APOSTROPHE_LINES = ["An means one.", "An apostrophe is a thing.", "' is an apostrophe.", "An apostrophe can be in a word."];
   var WORD_LESSON_LINES = [
     "The means one.",
@@ -4573,6 +4617,8 @@ const r = bigger.run("What is a cup?")
     // needed by the line above: how to ask what a word means
   ];
   var QA_POSITIONS = [
+    "A list is things one after another.",
+    // R3: what a list is, so "A cup, a jug, a plate." is kept in order
     "First means nothing comes before it.",
     "Last means nothing comes after it.",
     "In a question, what comes first.",
@@ -4598,6 +4644,20 @@ const r = bigger.run("What is a cup?")
   ];
   var ABILITY_LINES = ["You can ask.", "You can identify."];
   var PAGE_LESSONS = [...QA_SEED, ...QA_POSITIONS, ...QA_NESTED, ...THINGS_PART_ONE, ...ABILITY_LINES, ...HOME_THINGS];
+
+  // ../r3/src/model/chat.ts
+  var Chat = class {
+    constructor(brain) {
+      __publicField(this, "brain", brain);
+      __publicField(this, "pad");
+      this.pad = new Bigger({ ...trialOf(brain.model), bus: new Bus() }, brain.offers);
+    }
+    /** One line in use mode: read and answered on the notepad; what it learns lasts for this chat only. */
+    run(line) {
+      const r = this.pad.run(line);
+      return r.learned.length > 0 ? { ...r, learned: [CHAT_SAY.ok] } : r;
+    }
+  };
 
   // brain.ts
   var NOT = 1;
@@ -4643,7 +4703,7 @@ const r = bigger.run("What is a cup?")
   function teachPageLessons(b) {
     return PAGE_LESSONS.map((line) => ({ line, reply: text(b.run(line)) }));
   }
-  var newChat = (pageBrain) => new Bigger(trialOf(pageBrain.model));
+  var newChat = (pageBrain) => new Chat(pageBrain);
   var abilitiesOf = (b) => abilities(b.model);
   var LESSON_GROUPS = [
     { name: "Questions and answers", lines: QA_SEED, frozen: false },
@@ -4706,7 +4766,7 @@ const r = bigger.run("What is a cup?")
     body.append(think);
     scroll();
     await wait(60);
-    const t0 = performance.now(), before = chat.model.links.length;
+    const t0 = performance.now(), before = chat.pad.model.links.length;
     let r = null, reply;
     try {
       r = chat.run(q2);
@@ -4714,7 +4774,7 @@ const r = bigger.run("What is a cup?")
     } catch (e) {
       reply = "Error: " + e.message;
     }
-    const ms = Math.round(performance.now() - t0), kept = chat.model.links.length - before;
+    const ms = Math.round(performance.now() - t0), kept = chat.pad.model.links.length - before;
     const st = r ? steps(r) : [];
     for (const s of st) {
       ol.append(el("li", "", s));
@@ -4725,7 +4785,7 @@ const r = bigger.run("What is a cup?")
     sum.textContent = `Thought in ${st.length} step${st.length === 1 ? "" : "s"} \xB7 ${ms} ms`;
     think.open = false;
     body.append(el("div", "ans", reply || "(Bigger said nothing)"));
-    body.append(el("div", "meta", kept ? `Held for this chat only (${kept} link${kept > 1 ? "s" : ""}). Gone when the chat closes.` : "Kept: nothing"));
+    body.append(el("div", "meta", kept ? "Kept in this chat's notepad only. Gone when the chat closes." : "Kept: nothing"));
     scroll();
     busy = false;
     syncGo();
@@ -4861,9 +4921,9 @@ const r = bigger.run("What is a cup?")
       ask2(v);
     }
   });
-  $("sugg").addEventListener("click", (e) => {
+  $("sugg").addEventListener("click", async (e) => {
     const b = e.target.closest("button");
-    if (b && chat) ask2(b.dataset.q);
+    if (b && chat) for (const x of b.dataset.q.split("|")) await ask2(x);
   });
   $("new").addEventListener("click", reset);
   $("toChat").addEventListener("click", () => show("chat"));
