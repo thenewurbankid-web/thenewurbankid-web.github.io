@@ -40,6 +40,15 @@ aside .foot{margin-top:auto;font-size:12px;color:var(--muted);padding:10px}
 .u{display:flex;justify-content:flex-end}.u div{background:var(--user);padding:10px 18px;border-radius:22px;max-width:75%;white-space:pre-wrap}
 .b{display:flex;gap:14px}.b .body{padding-top:2px}.b .meta{font-size:13px;color:var(--muted);margin-top:4px}
 .think{margin:0 0 8px;font-size:14px;color:var(--muted)}.think summary{cursor:pointer;min-height:28px}.think ol{margin:6px 0 4px;padding-left:20px;border-left:2px solid var(--line)}.think li{margin:3px 0}.ans{white-space:pre-wrap}
+.vh{font-size:32px;line-height:1.1;margin:24px 0 8px}.lead{color:var(--muted)}.note{font-size:14px;color:var(--muted)}
+.abs{display:grid;gap:10px;padding-bottom:40px}
+details.ab{border:1px solid var(--line);border-radius:14px}
+details.ab summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;min-height:44px}
+details.ab summary::-webkit-details-marker{display:none}details.ab summary b{font-size:18px;font-weight:600}
+details.ab .fn{font-size:13px;color:var(--muted);font-family:ui-monospace,monospace}
+details.ab[open] summary{border-bottom:1px solid var(--line)}
+.abin{padding:4px 16px 14px}.abin h4{margin:14px 0 4px;font-size:13px;color:var(--muted);font-weight:600}.abin p{margin:0 0 4px}.abin ul{margin:4px 0;padding-left:20px}
+.tries{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.tries button{border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px}.tries button:hover{background:var(--hover)}
 .composer{padding:8px 20px 14px}
 .box{max-width:768px;margin:auto;background:var(--field);border:1px solid var(--line);border-radius:28px;display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 20px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
 textarea{flex:1;resize:none;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;line-height:1.5;padding:8px 0;max-height:200px;outline:none}
@@ -60,12 +69,12 @@ textarea{flex:1;resize:none;border:0;background:none;color:var(--ink);font:inher
 <div class="brand"><span class="av">b</span>Bigger</div>
 <button id="new" type="button">New chat <span class="soon">✎</span></button>
 <button id="toChat" class="on" type="button">Chat</button>
-<button type="button" disabled>What I can do <span class="soon">next build</span></button>
+<button id="toCan" type="button">What I can do</button>
 <button type="button" disabled>What I know <span class="soon">next build</span></button>
 <button type="button" disabled>All words A to Z <span class="soon">next build</span></button>
 <div class="sep"></div>
 <button id="toDocs" type="button">Docs</button>
-<div class="foot">Build 1a · runs in your browser · nothing you say is kept</div>
+<div class="foot">Build 1b · runs in your browser · nothing you say is kept</div>
 </aside>
 <div class="main">
 <div class="top"><button id="menu" aria-label="Menu">☰</button><div><div class="t" id="title">Bigger</div><div id="status" aria-live="polite">Starting…</div></div></div>
@@ -84,6 +93,12 @@ textarea{flex:1;resize:none;border:0;background:none;color:var(--ink);font:inher
 <div class="col" id="log"></div>
 </div>
 
+<div class="view" id="canView" hidden><div class="col">
+<h1 class="vh">What I can do</h1>
+<p class="lead">Each ability is a line Bigger was taught, like "You can describe.", tied to the code that does it. Asked "What can you do?", Bigger says: <b id="canSays"></b></p>
+<p class="note">"Learn" isn't listed here: this page is use mode, so visitors can't teach it.</p>
+<div id="canList" class="abs"></div>
+</div></div>
 <div class="view docs" id="docsView" hidden><div class="col">
 <h1>Docs</h1>
 <p><span class="draft">Draft</span> These docs grow with each small build.</p>
@@ -114,7 +129,7 @@ const r = bigger.run("What is a cup?")
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
-  // ../bl2/src/model/bus.ts
+  // ../h1/src/model/bus.ts
   var keysOf = (s) => s.type === "linked" ? [`${s.link.from}.${s.link.rel}.${s.link.to}`, `${s.link.from}.${s.link.rel}`, s.link.from] : [`${s.of}.${s.prop}`, s.of];
   var ANY = "*";
   var Bus = class {
@@ -147,7 +162,7 @@ const r = bigger.run("What is a cup?")
     }
   };
 
-  // ../bl2/src/model/words.ts
+  // ../h1/src/model/words.ts
   var PLACES = { kind: "kind", property: "property", action: "action" };
   var SLOT_OF = { kind: "extends", property: "properties", action: "functions" };
   var NAME = "name";
@@ -277,7 +292,7 @@ const r = bigger.run("What is a cup?")
     looksLikeQuestion: '"{l}" starts like a question, so I could not read it as telling yet. I stored nothing.',
     cannotPlace: `I could not place "{l}": {w} is a thing, and I know a property's value only as a word. Can you say it another way?`
   };
-  var THING_SHAPE = { every: "every", in: "in", part: "part", of: "of", and: "and" };
+  var THING_SHAPE = { every: "every", in: "in", part: "part", of: "of", and: "and", anything: "anything you can talk about" };
   var THING_SAY = {
     isA: "{A} {x} is {a} {k}",
     andIs: "{a} {x} is {b} {k}",
@@ -296,7 +311,8 @@ const r = bigger.run("What is a cup?")
     yes: "Yes. {r}.",
     no: "No. {r}.",
     dontKnowIf: "I don't know if {a} {x} is {b} {k}. I know that {r}.",
-    dontKnowThing: "I don't know what {a} {x} is."
+    dontKnowThing: "I don't know what {a} {x} is.",
+    cantDescribe: "I can't describe things yet."
   };
   var QA_SHAPES = {
     asksForMissing: "a {x} asks for something that is missing",
@@ -339,6 +355,7 @@ const r = bigger.run("What is a cup?")
     whichOne: "Which {x} do you mean?",
     myValue: "My {p} is {v}.",
     oneOrMore: "Do you mean one {x} or more?",
+    cantAnswer: `I can't answer questions yet, so I could not answer "{l}".`,
     notQuestionLeft: '"{l}" is not a question to me, because "{r}" is left after "{x}". I could not read it as telling either.',
     notOneThing: `I could not read "{x}" as one thing, so I don't know what you are asking.`,
     notQuestion: '"{l}" is not a question.',
@@ -350,7 +367,7 @@ const r = bigger.run("What is a cup?")
     dontKnow: "{D}. I know that {r}, but I don't know if {t} {x} is {c}."
   };
 
-  // ../bl2/src/model/errors.ts
+  // ../h1/src/model/errors.ts
   var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
   var askWord = (m, missing) => linksFrom(m, MISSING[missing]).find((l) => l.rel === "askWith" && l.not !== true)?.to ?? null;
@@ -391,7 +408,18 @@ const r = bigger.run("What is a cup?")
     }
   }
 
-  // ../bl2/src/model/things.ts
+  // ../h1/src/model/abilities.ts
+  var ABILITY_FUNCTIONS = {
+    learn: "model.ts learn",
+    describe: "things.ts describe",
+    answer: "questions.ts answerQuestion",
+    ask: "errors.ts questionOf",
+    identify: "learnword.ts identify"
+  };
+  var can = (m, a) => linksFrom(m, PEOPLE.you).some((l) => l.rel === "can" && l.to === a && l.not !== true);
+  var abilities = (m) => linksFrom(m, PEOPLE.you).filter((l) => l.rel === "can" && l.not !== true && l.to in ABILITY_FUNCTIONS).map((l) => ({ ability: l.to, fn: ABILITY_FUNCTIONS[l.to], sentence: l.sentence }));
+
+  // ../h1/src/model/things.ts
   var cap2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var an = (w) => /^[aeiou]/.test(w) ? "an" : "a";
   var list = (xs, and) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${and} ${xs[xs.length - 1]}`;
@@ -399,6 +427,10 @@ const r = bigger.run("What is a cup?")
   var isOpensKind = (m, w) => w !== void 0 && opens(m, w) === PLACES.kind;
   function readThingsLine(m, ws, raw, line, learnOne) {
     const s = line.trim();
+    if (ws.length === 8 && meansOne(m, ws[0]) && ws[1] === ROOT && isOpensKind(m, ws[2]) && ws.slice(3).join(" ") === THING_SHAPE.anything) {
+      store(m, { from: ROOT, rel: "isAnything", to: ws.slice(3).join(" "), sentence: s });
+      return learned(s);
+    }
     if (ws.length === 5 && ws[0] === THING_SHAPE.every && isOpensKind(m, ws[2]) && ws[3] === THING_SHAPE.in) {
       const k = singular(m, ws[1]);
       if (!m.kinds.has(k)) return null;
@@ -430,12 +462,20 @@ const r = bigger.run("What is a cup?")
     return steps2.join(", and ");
   }
   function describe(m, x, many = null) {
+    if (!can(m, "describe")) return THING_SAY.cantDescribe;
     const ks = kindsOf(m, x), up = ks[1];
+    const root = up === void 0 ? linksFrom(m, x).find((l) => l.rel === "isAnything" && l.not !== true) : void 0;
+    if (root !== void 0) return [root.sentence, ...describeRest(m, ks, many)].join(" ");
     if (up === void 0 || !m.kinds.has(x)) return THING_SAY.dontKnowThing.replace("{a}", an(x)).replace("{x}", x);
-    const pl = (k) => m.links.find((l) => l.rel === "plural" && l.to === k && l.not !== true)?.from;
+    const pl = (k) => linksOfRel(m, "plural").find((l) => l.rel === "plural" && l.to === k && l.not !== true)?.from;
     const P = many === null ? null : { ...THING_SAY, isIn: THING_SAY.areIn, partOf: THING_SAY.arePartOf, has: THING_SAY.haveMany, canHave: THING_SAY.canHaveMany, can: THING_SAY.canMany };
     const out = [many === null ? `${reason(m, x, up)}.` : pl(up) !== void 0 ? THING_SAY.areKinds.replace("{X}", cap2(many)).replace("{k}", pl(up)) : THING_SAY.areEach.replace("{X}", cap2(many)).replace("{a}", an(up)).replace("{k}", up)];
-    const T = P ?? THING_SAY;
+    void P;
+    return [...out, ...describeRest(m, ks, many)].join(" ");
+  }
+  function describeRest(m, ks, many) {
+    const out = [];
+    const T = many === null ? THING_SAY : { ...THING_SAY, isIn: THING_SAY.areIn, partOf: THING_SAY.arePartOf, has: THING_SAY.haveMany, canHave: THING_SAY.canHaveMany, can: THING_SAY.canMany };
     const from = ks.flatMap((k) => linksFrom(m, k)).filter((l) => l.not !== true);
     const ins = [...new Set(from.filter((l) => l.rel === "in").map((l) => l.to))];
     if (ins.length > 0) out.push(T.isIn.replace("{p}", list(ins, "and")));
@@ -443,12 +483,12 @@ const r = bigger.run("What is a cup?")
     if (partOf.length > 0) out.push(T.partOf.replace("{p}", list(partOf, "and")));
     const has = [...new Set(from.filter((l) => l.rel === "has" && !l.many && !l.optional).map((l) => l.to))];
     const anyProp = from.some((l) => l.rel === "has" && l.many && l.to === PLACES.property);
-    const taught = anyProp ? m.links.filter((l) => l.rel === "extends" && l.to === PLACES.property && l.not !== true).map((l) => l.from) : [];
+    const taught = anyProp ? linksOfRel(m, "extends").filter((l) => l.rel === "extends" && l.to === PLACES.property && l.not !== true).map((l) => l.from) : [];
     const canHave = [.../* @__PURE__ */ new Set([...from.filter((l) => l.rel === "has" && l.optional && !l.many).map((l) => l.to), ...taught])].filter((p) => !has.includes(p));
-    const can = [...new Set(from.filter((l) => l.rel === "can" && !l.many && !l.optional && l.to !== PLACES.action).map((l) => l.to))];
-    const parts = [has.length > 0 ? T.has.replace("{l}", list(has.map((h) => `${an(h)} ${h}`), "and")) : "", canHave.length > 0 ? T.canHave.replace("{l}", list(canHave.map((h) => `${an(h)} ${h}`), "and")) : "", can.length > 0 ? T.can.replace("{l}", list(can, "and")) : ""].filter(Boolean);
+    const can2 = [...new Set(from.filter((l) => l.rel === "can" && !l.many && !l.optional && l.to !== PLACES.action).map((l) => l.to))];
+    const parts = [has.length > 0 ? T.has.replace("{l}", list(has.map((h) => `${an(h)} ${h}`), "and")) : "", canHave.length > 0 ? T.canHave.replace("{l}", list(canHave.map((h) => `${an(h)} ${h}`), "and")) : "", can2.length > 0 ? T.can.replace("{l}", list(can2, "and")) : ""].filter(Boolean);
     if (parts.length > 0) out.push(`${cap2(parts.join(", and "))}.`);
-    return out.join(" ");
+    return out;
   }
   function truthOf(m, lw) {
     if (lw.length === 5 && meansOne(m, lw[1]) && meansOne(m, lw[3])) {
@@ -483,7 +523,7 @@ const r = bigger.run("What is a cup?")
     return THING_SAY.dontKnowIf.replace("{a}", an(x)).replace("{x}", x).replace("{b}", an(k)).replace("{k}", k).replace("{r}", ks.length > 1 ? reason(m, x, top).replace(/^A/, "a") : `${an(x)} ${x} is a word`);
   }
 
-  // ../bl2/src/model/positions.ts
+  // ../h1/src/model/positions.ts
   var nothingBefore = (_list, i) => i === 0;
   var nothingAfter = (list2, i) => i === list2.length - 1;
   var positionAtom = (m, word) => linksFrom(m, word.toLowerCase()).find((l) => l.rel === "position" && l.not !== true)?.to;
@@ -494,7 +534,7 @@ const r = bigger.run("What is a cup?")
   var placeIn = (m, word, kind) => linksFrom(m, word).find((l) => l.rel === "comesIn" && l.to === kind && l.not !== true)?.prop;
   var comesAfterWord = (m, word, other) => linksFrom(m, word).some((l) => l.rel === "comesAfter" && l.to === other && l.not !== true);
 
-  // ../bl2/src/model/rules.ts
+  // ../h1/src/model/rules.ts
   var gate = (m) => ["nested", "resolved"].every((f) => linksFrom(m, f).some((l) => l.rel === "when")) && linksFrom(m, "rest").some((l) => l.rel === "says");
   var learned2 = (s) => ({ learned: [`Learned: ${s}`], asks: null, says: [], couldNot: [], steps: 0 });
   var cap3 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -525,7 +565,7 @@ const r = bigger.run("What is a cup?")
   function ruleTruth(m, lw, yes, dont) {
     if (lw.length !== 4 || !meansOne(m, lw[1])) return null;
     const x = lw[2], w = lw[3], art = lw[1];
-    const rules = m.links.filter((l) => l.rel === "then" && l.to === w && l.not !== true);
+    const rules = linksOfRel(m, "then").filter((l) => l.rel === "then" && l.to === w && l.not !== true);
     if (rules.length === 0) return null;
     const r = (s) => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, "");
     for (const rule2 of rules) {
@@ -536,7 +576,7 @@ const r = bigger.run("What is a cup?")
     return RULE_SAY.dontKnow.replace("{D}", dont).replace("{r}", r(rule.sentence)).replace("{t}", art).replace("{x}", x).replace("{c}", rule.from);
   }
 
-  // ../bl2/src/model/questions.ts
+  // ../h1/src/model/questions.ts
   var QUESTION = "question";
   var MISSING2 = "missing";
   var TRUE = "true";
@@ -667,7 +707,7 @@ const r = bigger.run("What is a cup?")
     });
     return placed.sort((a, b) => a.at - b.at || b.toks.length - a.toks.length)[0];
   }
-  var questionParts = (m) => m.links.filter((l) => (l.rel === "askWith" || l.rel === "askPart") && l.not !== true).map((l) => ({ toks: l.to.split(" "), asks: l.from, unit: l.rel === "askPart" }));
+  var questionParts = (m) => [...linksOfRel(m, "askWith"), ...linksOfRel(m, "askPart")].filter((l) => (l.rel === "askWith" || l.rel === "askPart") && l.not !== true).map((l) => ({ toks: l.to.split(" "), asks: l.from, unit: l.rel === "askPart" }));
   var startsWithQuestionPart = (m, line) => findPart(m, words(line).map((w) => w.toLowerCase()))?.at === 0;
   function readThingPart(m, toks) {
     const w = toks.map((t) => t.toLowerCase()), said3 = (n) => toks.slice(0, n).join(" ");
@@ -704,12 +744,16 @@ const r = bigger.run("What is a cup?")
   function answerQuestion(m, line) {
     const trace = [], put = (k, v) => trace.push(QA_SAY.step[k].replace("{v}", v));
     const mark = one(m, QUESTION, "endsWith");
+    if (!can(m, "answer")) {
+      put("question", `I can't answer yet: "You can answer." is not taught`);
+      return { learned: [], asks: null, says: [], couldNot: [QA_SAY.cantAnswer.replace("{l}", line.trim())], steps: 0, trace };
+    }
     if (mark === void 0 || one(m, QUESTION, "asksFor") === void 0) {
       put("question", "I don't know what a question is");
       return { learned: [], asks: null, says: [], couldNot: [QA_SAY.noQuestion.replace("{l}", line.trim())], steps: 0, trace };
     }
     const t = line.trim(), ends = t.endsWith(mark), ws = words(t), lw = ws.map((w) => w.toLowerCase());
-    const shapes = m.links.filter((l) => l.rel === "askShape" && l.not !== true).map((l) => ({ asks: l.from, ...shapeOf(l.to) }));
+    const shapes = linksOfRel(m, "askShape").filter((l) => l.rel === "askShape" && l.not !== true).map((l) => ({ asks: l.from, ...shapeOf(l.to) }));
     const shaped = shapes.map((sh) => ({ sh, c: matchShape(sh.toks.join(" ").toLowerCase(), lw, null) })).find((x) => x.c !== null);
     const part = findPart(m, lw);
     const noMark = !/[.!?]$/.test(t);
@@ -821,7 +865,7 @@ const r = bigger.run("What is a cup?")
   }
   var cap4 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  // ../bl2/src/plain/words.ts
+  // ../h1/src/plain/words.ts
   var FACT = {
     plural: { shape: "{P} means more than one {K}", atom: "plural", does: "the word for more than one" },
     madeOf: { shape: "a {K} is a list of {L}", atom: "madeOf", does: 'what a kind is made of: "A word is a list of letters.", "A line is a list of words and marks."' },
@@ -1073,7 +1117,7 @@ const r = bigger.run("What is a cup?")
     rest: "rest"
   };
 
-  // ../bl2/src/plain/intent.ts
+  // ../h1/src/plain/intent.ts
   var NO_SIGNS = { on: false, start: /* @__PURE__ */ new Map(), end: /* @__PURE__ */ new Map(), leaveOut: /* @__PURE__ */ new Set(), same: /* @__PURE__ */ new Map(), questionWords: /* @__PURE__ */ new Set(), helpingWords: /* @__PURE__ */ new Set(), shapes: /* @__PURE__ */ new Set(), lessonFirst: false };
   var low = (s) => s.toLowerCase().replace(/[.!]$/, "").trim();
   var MEANS = "means";
@@ -1141,7 +1185,7 @@ const r = bigger.run("What is a cup?")
     }
   }
 
-  // ../bl2/src/plain/usage.ts
+  // ../h1/src/plain/usage.ts
   var NO_USAGE = { one: /* @__PURE__ */ new Set(), many: /* @__PURE__ */ new Set(), before: /* @__PURE__ */ new Map(), stands: /* @__PURE__ */ new Map(), points: /* @__PURE__ */ new Set(), owns: /* @__PURE__ */ new Map(), shortFor: /* @__PURE__ */ new Map(), ownsBy: /* @__PURE__ */ new Map(), notAsks: false, gaps: false };
   var low2 = (s) => s.toLowerCase().replace(/[.!]$/, "").trim();
   var MANY = USAGE_WORDS.many;
@@ -1216,7 +1260,7 @@ const r = bigger.run("What is a cup?")
     }
   }
 
-  // ../bl2/src/model/places.ts
+  // ../h1/src/model/places.ts
   var NO_PLACES = { lines: [], definesPart: false, inEvery: false, afterNaming: false, first: false, inQuestion: false, afterWords: [], endings: [], notAfter: [], helpingToo: false, andWords: [], endingNeedsWord: false };
   var escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   var patternOf2 = (shape) => new RegExp(`^${escape(shape).replace(/"\\\.\\\.\\\."/g, `((?:"[^"]+"(?:,\\s*|\\s+(?:and|or)\\s+)?)+)`).replace(/\\\{K\\\}/g, "([\\p{L}]+)")}$`, "iu");
@@ -1253,7 +1297,7 @@ const r = bigger.run("What is a cup?")
     else f.usage = learnUsage(f.usage, l.usage);
   }
 
-  // ../bl2/src/plain/concepts.ts
+  // ../h1/src/plain/concepts.ts
   var fill2 = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
   var an2 = (w) => /^[aeiou]/i.test(w) ? WORD.an : WORD.a;
   var listOf = (xs) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${REL.and} ${xs[xs.length - 1]}`;
@@ -1276,12 +1320,12 @@ const r = bigger.run("What is a cup?")
       case "atLeast": {
         const into = (facts.rules.get(rule.kind) ?? []).find((r) => r.k === "splitInto");
         const part = into === void 0 ? "" : singular2(into.part);
-        const can = [...facts.canBe.values()].flat().filter((c) => c.valueKind === rule.valueKind);
-        const rel = can[0]?.rel ?? (facts.rules.get(part) ?? []).find((r) => r.k === "hasProp")?.rel ?? "";
+        const can2 = [...facts.canBe.values()].flat().filter((c) => c.valueKind === rule.valueKind);
+        const rel = can2[0]?.rel ?? (facts.rules.get(part) ?? []).find((r) => r.k === "hasProp")?.rel ?? "";
         return {
           needs: [{ _tag: "SplitInto", part }, { _tag: "ValuesOfParts", part, rel }, { _tag: "Values", valueKind: rule.valueKind }],
           promise: { _tag: "AtLeastOne", valueKind: rule.valueKind, rel },
-          uses: can.map((c) => c.line)
+          uses: can2.map((c) => c.line)
         };
       }
     }
@@ -1402,11 +1446,11 @@ const r = bigger.run("What is a cup?")
             first ?? (first = fill2(KIND_SAY.partHasIt, { part, r: has[0], v: has[1], a: an2(r.valueKind), vk: r.valueKind }));
             continue;
           }
-          const can = (facts.canBe.get(part) ?? []).find((x) => x.valueKind === r.valueKind);
-          if (can !== void 0) {
-            const v = ctx.valuesOf(part).find(([x]) => x === can.rel);
+          const can2 = (facts.canBe.get(part) ?? []).find((x) => x.valueKind === r.valueKind);
+          if (can2 !== void 0) {
+            const v = ctx.valuesOf(part).find(([x]) => x === can2.rel);
             links.push({ from: low4, rel: r.valueKind, to: v?.[1] ?? part });
-            first ?? (first = fill2(KIND_SAY.partCanBe, { part, r: can.rel, a: an2(r.valueKind), vk: r.valueKind }));
+            first ?? (first = fill2(KIND_SAY.partCanBe, { part, r: can2.rel, a: an2(r.valueKind), vk: r.valueKind }));
           }
         }
         if (first !== null) return found({ _tag: "Fits", why: first }, links);
@@ -1425,7 +1469,7 @@ const r = bigger.run("What is a cup?")
     return out;
   }
 
-  // ../bl2/src/plain/kindcheck.ts
+  // ../h1/src/plain/kindcheck.ts
   var NO_KIND_FACTS = { rules: /* @__PURE__ */ new Map(), members: /* @__PURE__ */ new Map(), canBe: /* @__PURE__ */ new Map(), asks: /* @__PURE__ */ new Map() };
   var low3 = (s) => s.trim().replace(/[.!]$/, "").trim();
   var escape2 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -1503,7 +1547,7 @@ const r = bigger.run("What is a cup?")
     return { answer: answer2, rules };
   }
 
-  // ../bl2/src/model/model.ts
+  // ../h1/src/model/model.ts
   var Thing = class {
     constructor(has = {}) {
       __publicField(this, "name");
@@ -1546,6 +1590,12 @@ const r = bigger.run("What is a cup?")
     return C;
   }
   var linksFrom = (m, from) => m.byFrom.get(from) ?? [];
+  var REL_KEY = "";
+  var INDEXED_RELS = /* @__PURE__ */ new Set(["askWith", "askPart", "askShape", "then", "plural", "extends", "can", "state", "has", "partOf", "in", "sayWith", "when", "says", "always", "position", "comesIn", "comesAfter", "article", "number", "goesWith", "endsWith", "asksFor", "gives", "item", "means", "opens"]);
+  var linksOfRel = (m, rel) => {
+    if (!INDEXED_RELS.has(rel)) throw new Error(`not indexed: ${rel}`);
+    return m.byFrom.get(REL_KEY + rel) ?? [];
+  };
   var linked = (m, from, rel) => linksFrom(m, from).find((l) => l.rel === rel && l.not !== true)?.to;
   var canon = (m, w) => linked(m, w, "like") ?? w;
   var opens = (m, w) => linked(m, canon(m, w), "opens");
@@ -1589,6 +1639,11 @@ const r = bigger.run("What is a cup?")
     const at = m.byFrom.get(l.from);
     if (at === void 0) m.byFrom.set(l.from, [l]);
     else at.push(l);
+    if (INDEXED_RELS.has(l.rel)) {
+      const k = REL_KEY + l.rel, r = m.byFrom.get(k);
+      if (r === void 0) m.byFrom.set(k, [l]);
+      else r.push(l);
+    }
     if (l.kindLine !== void 0) m.rules = learnKindLine(m.rules, l.kindLine);
     if (l.rel === "plural" && l.not !== true) m.plurals.set(l.from, l.to);
     if (l.rel === "has" && l.not !== true) m.properties.add(l.to);
@@ -1635,7 +1690,7 @@ const r = bigger.run("What is a cup?")
     }
     const nested = readNestedRule(m, typed) ?? readStateLine(m, typed);
     if (nested !== null) return nested;
-    if (opens(m, ws[0] ?? "") !== void 0 || ws[0] === ASK.what || m.links.some((l) => l.rel === "askWith" && l.to === ws[0]))
+    if (opens(m, ws[0] ?? "") !== void 0 || ws[0] === ASK.what || linksOfRel(m, "askWith").some((l) => l.to === ws[0]))
       return { learned: [], asks: null, says: [], couldNot: [ERROR_SAY.looksLikeQuestion.replace("{l}", line.trim())], steps: 0, error: { _tag: "LooksLikeQuestion", kind: "input", line: typed } };
     const thing = readThingsLine(m, ws, words(line), line, (l) => learnLine(m, l, line));
     if (thing !== null) return thing;
@@ -1873,7 +1928,7 @@ const r = bigger.run("What is a cup?")
     }
     if (ws[0] === ASK.what && ws[1] === ASK.can && ws[2] === PEOPLE.you && ws[3] === ASK.do) {
       const acts = [PEOPLE.you, ...ancestors(m, PEOPLE.you)].flatMap((w) => m.links.filter((l) => l.from === w && l.rel === "can" && !l.many && l.to !== PLACES.action).map((l) => l.to));
-      return acts.length === 0 ? SAY.cantDo : SAY.canDo.replace("{l}", acts.join(` ${SAY.and} `));
+      return acts.length === 0 ? SAY.cantDo : SAY.canDo.replace("{l}", acts.length === 1 ? acts[0] : `${acts.slice(0, -1).join(", ")} ${SAY.and} ${acts[acts.length - 1]}`);
     }
     if (ws[0] === ASK.what && ws[1] === ASK.has && ws[3] !== void 0) {
       const p = ws[3];
@@ -1904,7 +1959,7 @@ const r = bigger.run("What is a cup?")
     return SAY.dontKnow.replace("{w}", line.trim());
   }
 
-  // ../bl2/src/model/find.ts
+  // ../h1/src/model/find.ts
   var fill4 = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
   var an4 = (w) => /^[aeiou]/i.test(w) ? WORD.an : WORD.a;
   function findInLine(line, kind, rules, ctx) {
@@ -1920,10 +1975,10 @@ const r = bigger.run("What is a cup?")
     const named = (i) => i > 0 && /^\p{Lu}/u.test(raw[i]) || ctx.isThingWord(w[i]);
     const notOne = /* @__PURE__ */ new Map();
     for (let i = 1; i < n; i++) if (starts.has(w[i - 1])) notOne.set(i, w[i - 1]);
-    const can = (i) => i >= 0 && i < n && !notOne.has(i) && !starts.has(w[i]) && !ctx.standsAlone.has(w[i]) && !ctx.questionWords.has(w[i]) && !rules.afterWords.includes(w[i]) && !(named(i) && ctx.learned(w[i], kind) === null);
+    const can2 = (i) => i >= 0 && i < n && !notOne.has(i) && !starts.has(w[i]) && !ctx.standsAlone.has(w[i]) && !ctx.questionWords.has(w[i]) && !rules.afterWords.includes(w[i]) && !(named(i) && ctx.learned(w[i], kind) === null);
     const why = /* @__PURE__ */ new Map();
     const add = (i, reason2) => {
-      if (!can(i) && !ctx.helping.has(w[i] ?? "")) return;
+      if (!can2(i) && !ctx.helping.has(w[i] ?? "")) return;
       why.set(i, [...why.get(i) ?? [], reason2]);
     };
     let tie = null;
@@ -1942,10 +1997,10 @@ const r = bigger.run("What is a cup?")
         if (ctx.helping.has(w[end])) {
           const next = end + 1;
           const isBe = ctx.be.includes(w[end]);
-          if (next < n && can(next) && (!isBe || ending(w[next]) !== null)) return next;
+          if (next < n && can2(next) && (!isBe || ending(w[next]) !== null)) return next;
           return end;
         }
-        return can(end) ? end : null;
+        return can2(end) ? end : null;
       };
       const say2 = (end) => raw.slice(start, end).join(" ");
       const first = pick(ends[0]);
@@ -1972,14 +2027,14 @@ const r = bigger.run("What is a cup?")
       const start = at + 1;
       const ends = namingEnds(start);
       const end = ends[0] ?? n;
-      if (end < n && can(end) && (!ctx.be.includes(w[at]) || ending(w[end]) !== null)) add(end, fill4(FIND_SAY.inQuestion, { n: raw.slice(start, end).join(" ") }));
+      if (end < n && can2(end) && (!ctx.be.includes(w[at]) || ending(w[end]) !== null)) add(end, fill4(FIND_SAY.inQuestion, { n: raw.slice(start, end).join(" ") }));
       else if (end <= n) why.set(at, [fill4(FIND_SAY.helpingIs, { x: w[at] })]);
     } else if (rules.first && n > 1 && !ctx.standsAlone.has(w[0]) && !starts.has(w[0]) && !ctx.isThingWord(w[0]) && !ctx.helping.has(w[0]) && at === 0 && (starts.has(w[1]) || ctx.standsAlone.has(w[1]) || /^\p{Lu}/u.test(raw[1]) || /^\p{N}/u.test(raw[1]) || ctx.placeWords.includes(w[1]) && n > 2 && starts.has(w[2]))) {
       add(0, FIND_SAY.first);
     } else if (rules.afterNaming) {
       afterPart(at, (np) => fill4(FIND_SAY.afterNaming, { n: np }));
     }
-    for (let i = 1; i < n; i++) if (rules.afterWords.includes(w[i - 1]) && can(i)) add(i, fill4(FIND_SAY.afterWord, { w: w[i - 1] }));
+    for (let i = 1; i < n; i++) if (rules.afterWords.includes(w[i - 1]) && can2(i)) add(i, fill4(FIND_SAY.afterWord, { w: w[i - 1] }));
     for (let i = 2; i + 1 < n; i++) {
       const next = w[i + 1];
       if (rules.andWords.includes(w[i - 1]) && [...why.keys()].some((k) => k < i - 1) && (starts.has(next) || ctx.standsAlone.has(next) || ctx.placeWords.includes(next))) add(i, fill4(FIND_SAY.afterAnd, { w: w[i - 1] }));
@@ -2011,7 +2066,7 @@ const r = bigger.run("What is a cup?")
     return { found, tie: tieFound, notOnes, said: said3 };
   }
 
-  // ../bl2/src/model/learnword.ts
+  // ../h1/src/model/learnword.ts
   var an5 = (w) => /^[aeiou]/i.test(w) ? "an" : "a";
   var said = (learned4, couldNot = [], says = []) => ({ learned: learned4, asks: null, says, couldNot, steps: 0 });
   var thingKey = (kind, text2) => `${kind} ${text2}`;
@@ -2131,7 +2186,7 @@ const r = bigger.run("What is a cup?")
     return out;
   }
 
-  // ../bl2/src/model/findin.ts
+  // ../h1/src/model/findin.ts
   function findContext(m, kind) {
     const endings = m.places.get(kind)?.endings ?? [];
     const isOne = (w) => m.objects.has(thingKey(kind, w));
@@ -2165,7 +2220,7 @@ const r = bigger.run("What is a cup?")
   }
   var findIn = (m, kind, line) => findInLine(line, kind, m.places.get(kind), findContext(m, kind));
 
-  // ../bl2/src/model/shapes.ts
+  // ../h1/src/model/shapes.ts
   var said2 = (x) => ({ learned: [], asks: null, says: [], couldNot: [], steps: 0, ...x });
   var cap6 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var sentence = (ws) => cap6(ws.join(" ")) + ".";
@@ -2283,7 +2338,7 @@ const r = bigger.run("What is a cup?")
     return w !== null && w.stage === "later" && m.waiting.length === 0 ? askExample(m, w) : null;
   }
 
-  // ../bl2/src/model/bigger.ts
+  // ../h1/src/model/bigger.ts
   plugIdentify(identify);
   function findByName(m, q2) {
     const asked = findAsked(m, q2.text);
@@ -2315,10 +2370,10 @@ const r = bigger.run("What is a cup?")
     const t = text2.trim();
     const mark = t.endsWith(MARKS.asked) ? MARKS.asked : t.endsWith(MARKS.told) ? MARKS.told : MARKS.none;
     const first = words(t)[0]?.toLowerCase().replace(/[:,]$/, "") ?? "";
-    const can = m.links.some((l) => l.from === PEOPLE.you && l.rel === "can" && l.to === first && l.not !== true);
+    const can2 = (m.byFrom.get(PEOPLE.you) ?? []).some((l) => l.rel === "can" && l.to === first && l.not !== true);
     const after = t.slice(t.indexOf(" ") + 1).trim();
-    const rest = can ? after.charAt(0).toUpperCase() + after.slice(1) : t;
-    return { text: t, mark, answer: m.waiting.length > 0 && isAnswer(t), action: can ? first : null, rest };
+    const rest = can2 ? after.charAt(0).toUpperCase() + after.slice(1) : t;
+    return { text: t, mark, answer: m.waiting.length > 0 && isAnswer(t), action: can2 ? first : null, rest };
   }
   var matches = (q2, k) => Object.keys(k).every((key) => k[key] === q2[key]);
   var outcome = (r) => [...r.learned, ...r.couldNot, ...r.says, ...r.asks !== null ? [r.asks] : []].join(" ");
@@ -2358,6 +2413,10 @@ const r = bigger.run("What is a cup?")
       if (shaped !== null) return { ...shaped, query: queryOf(m, text2), branches: [], chose: "shape", notes: m.bus.take() };
       const query = queryOf(m, text2);
       const matched = this.offers.filter((o) => o.keys.some((k) => matches(query, k)));
+      if (matched.length === 1 && matched[0].name === "learn" && matched[0].keys.some((k) => k.mark === MARKS.told)) {
+        const o = matched[0], said3 = o.go(m, query), b = { offer: o.name, said: said3, managed: o.managed(said3) };
+        if (b.managed) return { ...said3, query, branches: [b], chose: o.name, notes: m.bus.take() };
+      }
       const branches = matched.map((o) => {
         const r = o.go(trialOf(m), query);
         return { offer: o.name, said: r, managed: o.managed(r) };
@@ -2402,7 +2461,7 @@ const r = bigger.run("What is a cup?")
     }
   };
 
-  // ../bl2/data/starter-words.json
+  // ../h1/data/starter-words.json
   var starter_words_default = {
     source: "Dolch word list (220 non-nouns + 97 nouns), as listed on English Wikipedia 'Dolch word list'",
     taught: [
@@ -4285,7 +4344,7 @@ const r = bigger.run("What is a cup?")
     }
   };
 
-  // ../bl2/src/plain/lessons.ts
+  // ../h1/src/plain/lessons.ts
   var WORD_RULES = [
     "A phonic has a sound.",
     "A word can be split into phonics.",
@@ -4435,7 +4494,7 @@ const r = bigger.run("What is a cup?")
   ];
   var STARTER_WORDS = starter_words_default.taught;
 
-  // ../bl2/src/model/lessons.ts
+  // ../h1/src/model/lessons.ts
   var APOSTROPHE_LINES = ["An means one.", "An apostrophe is a thing.", "' is an apostrophe.", "An apostrophe can be in a word."];
   var WORD_LESSON_LINES = [
     "The means one.",
@@ -4475,6 +4534,10 @@ const r = bigger.run("What is a cup?")
   ];
   var VERB_LESSON_LINES = ["You can find.", ...SIGN_LINES, ...STAND_LINES, ...VERB_RULES, ...VERB_RULES_2];
   var THINGS_PART_ONE = [
+    "You can describe.",
+    // the ability, tied to describe (coordinator 14:14)
+    "A thing is anything you can talk about.",
+    // for "What is a thing?" (coordinator 14:14; wording to be approved)
     "An object is a thing.",
     "Objects means more than one object.",
     // added: the plural "objects" is not known otherwise
@@ -4485,6 +4548,8 @@ const r = bigger.run("What is a cup?")
     "Color, size and shape are properties."
   ];
   var QA_SEED = [
+    "You can answer.",
+    // the ability, tied to answerQuestion (coordinator 14:14)
     // 1 what a question is
     "A question asks for something that is missing.",
     "An answer gives what is missing.",
@@ -4531,7 +4596,8 @@ const r = bigger.run("What is a cup?")
     "Towels means more than one towel.",
     "Jugs means more than one jug."
   ];
-  var PAGE_LESSONS = [...QA_SEED, ...QA_POSITIONS, ...QA_NESTED, ...THINGS_PART_ONE, ...HOME_THINGS];
+  var ABILITY_LINES = ["You can ask.", "You can identify."];
+  var PAGE_LESSONS = [...QA_SEED, ...QA_POSITIONS, ...QA_NESTED, ...THINGS_PART_ONE, ...ABILITY_LINES, ...HOME_THINGS];
 
   // brain.ts
   var NOT = 1;
@@ -4578,6 +4644,16 @@ const r = bigger.run("What is a cup?")
     return PAGE_LESSONS.map((line) => ({ line, reply: text(b.run(line)) }));
   }
   var newChat = (pageBrain) => new Bigger(trialOf(pageBrain.model));
+  var abilitiesOf = (b) => abilities(b.model);
+  var LESSON_GROUPS = [
+    { name: "Questions and answers", lines: QA_SEED, frozen: false },
+    { name: "First and last", lines: QA_POSITIONS, frozen: false },
+    { name: "A question inside a sentence", lines: QA_NESTED, frozen: false },
+    { name: "Objects, space and properties", lines: THINGS_PART_ONE, frozen: false },
+    { name: "Abilities", lines: ABILITY_LINES, frozen: false },
+    { name: "Home things", lines: HOME_THINGS, frozen: false },
+    { name: "Letters, phonics and words", lines: WORD_LESSON_LINES, frozen: true }
+  ];
 
   // app.ts
   var $ = (i) => document.getElementById(i);
@@ -4668,15 +4744,59 @@ const r = bigger.run("What is a cup?")
     $("hero").hidden = false;
     show("chat");
   }
+  var TITLES = { chat: "Bigger", can: "What I can do", docs: "Docs" };
   function show(v) {
-    $("chatView").hidden = v !== "chat";
+    for (const k of ["chat", "can", "docs"]) {
+      $(k + "View").hidden = k !== v;
+      $("to" + k[0].toUpperCase() + k.slice(1)).classList.toggle("on", k === v);
+    }
     $("composer").hidden = v !== "chat";
-    $("docsView").hidden = v !== "docs";
-    $("toChat").classList.toggle("on", v === "chat");
-    $("toDocs").classList.toggle("on", v === "docs");
-    $("title").textContent = v === "chat" ? "Bigger" : "Docs";
+    $("title").textContent = TITLES[v];
     $("side").classList.remove("open");
-    if (location.hash !== "#" + v) history.replaceState(null, "", v === "docs" ? "#docs" : "#chat");
+    if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  }
+  var hashView = () => location.hash === "#docs" ? "docs" : location.hash === "#can" ? "can" : "chat";
+  var TRIES = { describe: ["What is a cup?", "What are plates?"], answer: ["Is a towel an object?", "What is your name?", "Is a table a place?"], ask: ["What is a spoon?", "A cup?"], identify: ["Is ship a word?", "Is hw a word?"] };
+  function renderCan() {
+    if (!page) return;
+    const list2 = abilitiesOf(page).filter((a) => a.ability !== "learn");
+    const box = $("canList");
+    box.innerHTML = "";
+    const q2 = page.run("What can you do?");
+    $("canSays").textContent = text(q2);
+    for (const a of list2) {
+      const d = el("details", "ab");
+      const s = el("summary");
+      s.append(el("b", "", "I can " + a.ability), el("span", "fn", a.fn));
+      d.append(s);
+      const inner = el("div", "abin");
+      inner.append(el("h4", "", "Taught by"), el("p", "", `"${a.sentence}"`));
+      const g = LESSON_GROUPS.find((x) => x.lines.includes(a.sentence) && x.lines.some((l) => !l.startsWith("You can ")));
+      inner.append(el("h4", "", "What I know for it"));
+      if (g) {
+        inner.append(el("p", "note", `The lesson "${g.name}" (${g.frozen ? "frozen" : "being taught"}):`));
+        const ul = el("ul");
+        g.lines.filter((l) => l !== a.sentence).forEach((l) => ul.append(el("li", "", l)));
+        inner.append(ul);
+      } else inner.append(el("p", "note", "No lesson lines are grouped with this ability yet. Concept groups come in a later build."));
+      inner.append(el("h4", "", "Done in code by"), el("p", "", a.fn));
+      const tries = TRIES[a.ability] ?? [];
+      if (tries.length) {
+        inner.append(el("h4", "", "Try it in the chat"));
+        const t = el("div", "tries");
+        for (const x of tries) {
+          const bt = el("button", "", x);
+          bt.addEventListener("click", () => {
+            show("chat");
+            ask2(x);
+          });
+          t.append(bt);
+        }
+        inner.append(t);
+      }
+      d.append(inner);
+      box.append(d);
+    }
   }
   async function boot() {
     try {
@@ -4709,7 +4829,10 @@ const r = bigger.run("What is a cup?")
       const notRead = lessons.filter((l) => !l.reply.startsWith("Learned"));
       window.__lessons = lessons;
       status(`Ready \xB7 ${((performance.now() - t0) / 1e3).toFixed(1)} s \xB7 frozen part ${lock.trim()} + ${lessons.length} lesson lines${notRead.length ? `, ${notRead.length} not read` : ""}`);
+      renderCan();
+      const v0 = hashView();
       reset();
+      if (v0 !== "chat") show(v0);
       const q2 = $("q");
       q2.disabled = false;
       q2.focus();
@@ -4745,9 +4868,10 @@ const r = bigger.run("What is a cup?")
   $("new").addEventListener("click", reset);
   $("toChat").addEventListener("click", () => show("chat"));
   $("toDocs").addEventListener("click", () => show("docs"));
+  $("toCan").addEventListener("click", () => show("can"));
   $("menu").addEventListener("click", () => $("side").classList.toggle("open"));
-  addEventListener("hashchange", () => show(location.hash === "#docs" ? "docs" : "chat"));
-  if (location.hash === "#docs") show("docs");
+  addEventListener("hashchange", () => show(hashView()));
+  if (hashView() !== "chat") show(hashView());
   boot();
 })();
 
