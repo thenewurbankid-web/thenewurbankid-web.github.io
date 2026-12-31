@@ -15,8 +15,7 @@
   <h1 class="brand">Bigger</h1>
   <nav class="menu" aria-label="Pages"><a href="index.html" aria-current="page">Bigger</a><a href="docs.html" data-test-id="menu-docs">Docs</a></nav>
   <span id="mode" class="badge">Starting</span>
-  <button id="teach" class="teach" type="button" aria-pressed="false" data-test-id="teach" hidden>Teach mode: off</button>
-  <span id="notice"></span>
+  <span id="notice" data-test-id="notice"></span>
 </header>
 <div class="panels">
   <aside id="left" class="panel" aria-label="Words, abilities and assignments"></aside>
@@ -26,12 +25,16 @@
     <div id="todo" aria-label="Bigger's to-do"></div>
     <div id="next" aria-label="Next to teach"></div>
     <div id="tries" aria-label="Recorded lines"></div>
-    <form id="say"><input id="input" autocomplete="off" placeholder="Tell Bigger a line" aria-label="Tell Bigger a line" data-test-id="chat-input"><button id="sendbtn" class="go">Send</button></form>
+    <form id="say">
+      <button id="teach" class="teach" type="button" aria-pressed="false" data-test-id="teach" hidden title="Teach: a line waits for your Yes. Off: a line is asked, and answered from the wiki.">Teach: off</button>
+      <input id="input" autocomplete="off" placeholder="Tell Bigger a line" aria-label="Tell Bigger a line" data-test-id="chat-input"><button id="sendbtn" class="go">Send</button>
+    </form>
   </aside>
 </div>
+<aside id="peek" aria-live="polite" aria-label="Bigger's answer in the chat" hidden></aside>
 <nav class="tabs" role="tablist" aria-label="Panels">
   <button role="tab" data-panel="left">Words</button>
-  <button role="tab" data-panel="world">World</button>
+  <button role="tab" data-panel="world">Page</button>
   <button role="tab" data-panel="chat">Chat <span class="count" hidden></span></button>
 </nav>
 <script type="module" src="app.js"></script>

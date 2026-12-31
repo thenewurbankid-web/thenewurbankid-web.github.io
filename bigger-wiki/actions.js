@@ -21,15 +21,17 @@ const failNote = {
   CannotKeep: (e) => "This browser would not keep the step: " + e.message,
 }
 // one step: send it to the engine and store what comes back (again: a kept step run once more, not kept twice)
+// (a step made away from the chat, on a phone, also shows Bigger's answer over the page: the same chat entry)
 const step = (name, args, youSaid, again = false) => Effect.gen(function* () {
   if (S.busy.value && !again) return yield* Effect.fail(new Busy())
   set({ busy: true }); if (youSaid) say({ who: "you", text: youSaid })
-  const out = yield* backend.value.call(name, args)
+  const out = yield* backend.value.call(name, args, again && !!backend.value.now)
   if (out.restarted) { set({ waiting: new Map(), doubts: new Map() }); say({ who: "status", text: "Replay started again from the beginning, as a new run of the engine." }) }
-  apply(out.result); set({ pages: out.pages }); if (out.queue) set({ queue: out.queue })
+  apply(out.result); if (out.pages) set({ pages: out.pages }); if (out.queue) set({ queue: out.queue })
   if (!again && keeps() && !out.result.error) set({ kept: yield* keepStep({ name, args, youSaid }) })
   if (name === "teach") set({ teach: !!out.result.teach })
   say({ who: "bigger", call: name, result: out.result })
+  if (!again && S.panel.value !== "chat") set({ peek: S.log.value.length - 1 })
 }).pipe(
   Effect.catchTag("Busy", () => Effect.void),
   Effect.catch((e) => Effect.sync(() => say({ who: "status", text: failNote[e._tag]?.(e) || String(e) }))),
@@ -42,6 +44,7 @@ export const runKept = (note) => Effect.gen(function* () {
   if (!keeps()) return 0
   const steps = yield* stepsKept
   for (const [i, k] of steps.entries()) { note(`Bringing back your wiki: step ${i + 1} of ${steps.length}`); yield* step(k.name, k.args, k.youSaid, true) }
+  if (backend.value.now) set(yield* backend.value.now)
   set({ kept: steps.length })
   return steps.length
 })
@@ -65,7 +68,9 @@ export const act = {
   // add a note to the chat
   say: (text) => say({ who: "status", text }),
   // open a word's page in the middle panel
-  openPage: (word) => set({ open: word, panel: "world" }),
+  openPage: (word) => set({ open: word, panel: "world", peek: null }),
   // show one of the three panels
-  show: (panel) => set({ panel }),
+  show: (panel) => set({ panel, peek: null }),
+  // close Bigger's answer shown over the page
+  closePeek: () => set({ peek: null }),
 }

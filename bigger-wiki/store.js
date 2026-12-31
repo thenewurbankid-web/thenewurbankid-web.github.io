@@ -11,6 +11,8 @@ export const S = {
   queue: signal([]), tries: signal([]),                                          // the lines still to teach; recorded first lines (replay)
   canTeach: signal(false), teach: signal(false), kept: signal(0), startMs: signal(0), recordedAt: signal(""),
   open: signal("Bigger"), panel: signal("world"), busy: signal(false), note: signal(""),
+  peek: signal(null),                                                            // the chat entry shown over the page on a phone, or null
+  counts: signal({ mine: 0, taught: 0 }), slot: signal("mine"),                  // steps each wiki keeps in this browser; this tab's wiki
 }
 // change several signals at once, so each panel draws once
 export const set = (changes) => batch(() => { for (const [k, v] of Object.entries(changes)) S[k].value = v })

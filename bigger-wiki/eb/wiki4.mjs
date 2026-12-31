@@ -4,7 +4,7 @@
 // The screen's link to engine4's Wiki store. It only reshapes what the engine gives; it writes no page or line itself.
 
 // one engine4 page as the screen draws it: the word, its type, its lines with their code
-export const pageOf = (p) => ({ word: p.forms[0], id: p.id, forms: p.forms, roles: [{ kind: p.type }], aceWiki: p.aceWiki,
+export const pageOf = (p) => ({ word: p.forms.find((f) => f) ?? "", id: p.id, forms: p.forms, roles: [{ kind: p.type }], aceWiki: p.aceWiki,
   lines: p.lines.map((l) => ({ line: l.text, id: l.id, kind: l.kind, js: l.code?.js })) })
 // every page of the wiki, in the screen's shape
 export const pagesOf = (dump, W) => dump(W).map(pageOf)

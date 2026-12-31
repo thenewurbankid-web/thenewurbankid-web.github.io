@@ -1,0 +1,2026 @@
+{
+ "kind": "bigger-wiki-steps",
+ "version": 1,
+ "engine": "engine4 session + AceWiki (HermiT) clash check",
+ "savedAt": "2026-12-31T21:15:24.825Z",
+ "steps": [
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every thing can have a property."
+   },
+   "youSaid": "Every thing can have a property."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 1,
+    "option": "\"thing\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"thing\" is a new noun word (its singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 2,
+    "option": "\"have\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"have\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 3,
+    "option": "\"property\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"property\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 4
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every thing can do an action."
+   },
+   "youSaid": "Every thing can do an action."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 6,
+    "option": "\"do\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"do\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 7,
+    "option": "\"action\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"action\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 8
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every property has a value."
+   },
+   "youSaid": "Every property has a value."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 10,
+    "option": "\"has\" is the third singular of \"have\""
+   },
+   "youSaid": "\"has\" is the third singular of \"have\""
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 11,
+    "option": "\"value\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"value\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 13,
+    "line": "\"properties\" is a form of \"property\"."
+   },
+   "youSaid": "\"properties\" is a form of \"property\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 14
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every person can set a property of a thing."
+   },
+   "youSaid": "Every person can set a property of a thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 17,
+    "option": "\"person\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"person\" is a new noun word (its singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 18,
+    "option": "\"set\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"set\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 19
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every person can get a property of a thing."
+   },
+   "youSaid": "Every person can get a property of a thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 20,
+    "option": "\"get\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"get\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 21
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every person can create a thing."
+   },
+   "youSaid": "Every person can create a thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 22,
+    "option": "\"create\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"create\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 23
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "The world is a thing."
+   },
+   "youSaid": "The world is a thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 24,
+    "option": "\"world\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"world\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 25
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every space is a part of the world."
+   },
+   "youSaid": "Every space is a part of the world."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 26,
+    "option": "\"space\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"space\" is a new noun word (its singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 27,
+    "option": "\"part\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"part\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 28
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every thing that takes a space in the world is physical."
+   },
+   "youSaid": "Every thing that takes a space in the world is physical."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 30,
+    "line": "\"takes\" is a form of \"take\"."
+   },
+   "youSaid": "\"takes\" is a form of \"take\"."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 31,
+    "option": "\"takes\" is a new trverb word (its third singular)"
+   },
+   "youSaid": "\"takes\" is a new trverb word (its third singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 32,
+    "option": "\"in\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"in\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 33,
+    "option": "\"physical\" is a new adjective word (its adjective)"
+   },
+   "youSaid": "\"physical\" is a new adjective word (its adjective)"
+  },
+  {
+   "name": "no",
+   "args": {
+    "id": 34
+   },
+   "youSaid": null
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 35,
+    "line": "Every thing that takes a space in the world is physical."
+   },
+   "youSaid": "Every thing that takes a space in the world is physical."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 36,
+    "line": "Every thing that takes a space is physical."
+   },
+   "youSaid": "Every thing that takes a space is physical."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 37,
+    "line": "\"takes\" is a form of \"take\"."
+   },
+   "youSaid": "\"takes\" is a form of \"take\"."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 38,
+    "option": "\"takes\" is a new trverb word (its third singular)"
+   },
+   "youSaid": "\"takes\" is a new trverb word (its third singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 39,
+    "option": "\"physical\" is a new adjective word (its adjective)"
+   },
+   "youSaid": "\"physical\" is a new adjective word (its adjective)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 40
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every thing that does not take a space is non-physical."
+   },
+   "youSaid": "Every thing that does not take a space is non-physical."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 41,
+    "option": "\"non-physical\" is a new adjective word (its adjective)"
+   },
+   "youSaid": "\"non-physical\" is a new adjective word (its adjective)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 42
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every physical thing takes a space."
+   },
+   "youSaid": "Every physical thing takes a space."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 43
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger is a thing."
+   },
+   "youSaid": "Bigger is a thing."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 45,
+    "line": "\"things\" is a form of \"thing\"."
+   },
+   "youSaid": "\"things\" is a form of \"thing\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 46
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger takes a space."
+   },
+   "youSaid": "Bigger takes a space."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 47
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can read a sentence."
+   },
+   "youSaid": "Bigger can read a sentence."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 49,
+    "option": "\"read\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"read\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 50,
+    "option": "\"sentence\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"sentence\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 51
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "\"read\" is a verb."
+   },
+   "youSaid": "\"read\" is a verb."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 53,
+    "option": "\"verb\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"verb\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 54
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can take a word."
+   },
+   "youSaid": "Bigger can take a word."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 55,
+    "option": "\"word\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"word\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 56
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can separate a mark."
+   },
+   "youSaid": "Bigger can separate a mark."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 58,
+    "option": "\"separate\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"separate\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 59,
+    "option": "\"mark\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"mark\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 60
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "\"separate\" is a verb."
+   },
+   "youSaid": "\"separate\" is a verb."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 62
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger should read the input of the user."
+   },
+   "youSaid": "Bigger should read the input of the user."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 63,
+    "option": "\"input\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"input\" is a new noun word (its singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 64,
+    "option": "\"user\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"user\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 65
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger should take every word of the input."
+   },
+   "youSaid": "Bigger should take every word of the input."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 68
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger should separate every mark from its word."
+   },
+   "youSaid": "Bigger should separate every mark from its word."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 69,
+    "option": "\"from\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"from\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 70
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every person is a living thing."
+   },
+   "youSaid": "Every person is a living thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 71,
+    "option": "\"living\" is a new adjective word (its adjective)"
+   },
+   "youSaid": "\"living\" is a new adjective word (its adjective)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 72
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every living thing is physical."
+   },
+   "youSaid": "Every living thing is physical."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 73
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "No fact is physical."
+   },
+   "youSaid": "No fact is physical."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 74,
+    "option": "\"fact\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"fact\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 75
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every name is a noun."
+   },
+   "youSaid": "Every name is a noun."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 76,
+    "option": "\"name\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"name\" is a new noun word (its singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 77,
+    "option": "\"noun\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"noun\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 79,
+    "line": "\"names\" is a form of \"name\"."
+   },
+   "youSaid": "\"names\" is a form of \"name\"."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 81,
+    "line": "\"nouns\" is a form of \"noun\"."
+   },
+   "youSaid": "\"nouns\" is a form of \"noun\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 82
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If a person tells Bigger a fact then \"your\" calls Bigger."
+   },
+   "youSaid": "If a person tells Bigger a fact then \"your\" calls Bigger."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 84,
+    "line": "\"tells\" is a form of \"tell\"."
+   },
+   "youSaid": "\"tells\" is a form of \"tell\"."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 85,
+    "option": "\"tells\" is a new dvverb word (its third singular)"
+   },
+   "youSaid": "\"tells\" is a new dvverb word (its third singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 86,
+    "line": "\"calls\" is a form of \"call\"."
+   },
+   "youSaid": "\"calls\" is a form of \"call\"."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 87,
+    "option": "\"calls\" is a new trverb word (its third singular)"
+   },
+   "youSaid": "\"calls\" is a new trverb word (its third singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 88
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can remember a fact."
+   },
+   "youSaid": "Bigger can remember a fact."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 89,
+    "option": "\"remember\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"remember\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 90
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "\"remember\" is a verb."
+   },
+   "youSaid": "\"remember\" is a verb."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 91
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger should remember every fact that is about Bigger."
+   },
+   "youSaid": "Bigger should remember every fact that is about Bigger."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 92,
+    "option": "\"about\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"about\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 93
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger tells a person a fact then \"my\" calls Bigger."
+   },
+   "youSaid": "If Bigger tells a person a fact then \"my\" calls Bigger."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 94
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can answer a question."
+   },
+   "youSaid": "Bigger can answer a question."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 95,
+    "option": "\"answer\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"answer\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 96,
+    "option": "\"question\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"question\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 97
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "\"answer\" is a verb."
+   },
+   "youSaid": "\"answer\" is a verb."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 99
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger should answer every question that is about Bigger."
+   },
+   "youSaid": "Bigger should answer every question that is about Bigger."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 100
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger should remember every fact."
+   },
+   "youSaid": "Bigger should remember every fact."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 101
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every place is a thing."
+   },
+   "youSaid": "Every place is a thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 102,
+    "option": "\"place\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"place\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 104,
+    "line": "\"places\" is a form of \"place\"."
+   },
+   "youSaid": "\"places\" is a form of \"place\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 105
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If a thing is in a place then the place contains the thing."
+   },
+   "youSaid": "If a thing is in a place then the place contains the thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 106,
+    "option": "\"in\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"in\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 107,
+    "line": "\"contains\" is a form of \"contain\"."
+   },
+   "youSaid": "\"contains\" is a form of \"contain\"."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 108,
+    "option": "\"contains\" is a new trverb word (its third singular)"
+   },
+   "youSaid": "\"contains\" is a new trverb word (its third singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 109
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If a place contains no thing then the place is empty."
+   },
+   "youSaid": "If a place contains no thing then the place is empty."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 110,
+    "option": "\"empty\" is a new adjective word (its adjective)"
+   },
+   "youSaid": "\"empty\" is a new adjective word (its adjective)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 111
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every number is a value."
+   },
+   "youSaid": "Every number is a value."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 112,
+    "option": "\"number\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"number\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 114,
+    "line": "\"numbers\" is a form of \"number\"."
+   },
+   "youSaid": "\"numbers\" is a form of \"number\"."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 116,
+    "line": "\"values\" is a form of \"value\"."
+   },
+   "youSaid": "\"values\" is a form of \"value\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 117
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can read a number."
+   },
+   "youSaid": "Bigger can read a number."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 118
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can count every thing that is in a place."
+   },
+   "youSaid": "Bigger can count every thing that is in a place."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 119,
+    "option": "\"count\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"count\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 120
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every list is a thing."
+   },
+   "youSaid": "Every list is a thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 121,
+    "option": "\"list\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"list\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 123,
+    "line": "\"lists\" is a form of \"list\"."
+   },
+   "youSaid": "\"lists\" is a form of \"list\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 124
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every list can contain a thing."
+   },
+   "youSaid": "Every list can contain a thing."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 125
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every item is a thing."
+   },
+   "youSaid": "Every item is a thing."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 126,
+    "option": "\"item\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"item\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 128,
+    "line": "\"items\" is a form of \"item\"."
+   },
+   "youSaid": "\"items\" is a form of \"item\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 129
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can put a thing in a place."
+   },
+   "youSaid": "Bigger can put a thing in a place."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 130,
+    "option": "\"put\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"put\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 131
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger puts a thing in a place then the thing is in the place."
+   },
+   "youSaid": "If Bigger puts a thing in a place then the thing is in the place."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 132,
+    "line": "\"puts\" is a form of \"put\"."
+   },
+   "youSaid": "\"puts\" is a form of \"put\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 133
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger puts a thing on a place then the thing is on the place."
+   },
+   "youSaid": "If Bigger puts a thing on a place then the thing is on the place."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 134,
+    "option": "\"on\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"on\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 135
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger puts a thing under a place then the thing is under the place."
+   },
+   "youSaid": "If Bigger puts a thing under a place then the thing is under the place."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 136,
+    "option": "\"under\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"under\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 137
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger adds a thing to a place then Bigger puts the thing to the place."
+   },
+   "youSaid": "If Bigger adds a thing to a place then Bigger puts the thing to the place."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 138,
+    "line": "\"adds\" is a form of \"add\"."
+   },
+   "youSaid": "\"adds\" is a form of \"add\"."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 139,
+    "option": "\"adds\" is a new trverb word (its third singular)"
+   },
+   "youSaid": "\"adds\" is a new trverb word (its third singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 140,
+    "option": "\"to\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"to\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 141
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can remove a thing from a place."
+   },
+   "youSaid": "Bigger can remove a thing from a place."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 142,
+    "option": "\"remove\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"remove\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 143
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger removes a thing from a place then the thing is not in the place and the thing is not on the place and the thing is not under the place."
+   },
+   "youSaid": "If Bigger removes a thing from a place then the thing is not in the place and the thing is not on the place and the thing is not under the place."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 144,
+    "line": "\"removes\" is a form of \"remove\"."
+   },
+   "youSaid": "\"removes\" is a form of \"remove\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 145
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger takes a thing from a place then Bigger removes the thing from the place."
+   },
+   "youSaid": "If Bigger takes a thing from a place then Bigger removes the thing from the place."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 146
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can move a thing from a place to a place."
+   },
+   "youSaid": "Bigger can move a thing from a place to a place."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 147,
+    "option": "\"move\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"move\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 148
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger moves a thing from a place X to a place Y then Bigger removes the thing from X and Bigger puts the thing to Y."
+   },
+   "youSaid": "If Bigger moves a thing from a place X to a place Y then Bigger removes the thing from X and Bigger puts the thing to Y."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 149,
+    "line": "\"moves\" is a form of \"move\"."
+   },
+   "youSaid": "\"moves\" is a form of \"move\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 150
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "If Bigger moves a thing to a place then Bigger puts the thing to the place."
+   },
+   "youSaid": "If Bigger moves a thing to a place then Bigger puts the thing to the place."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 151
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can say a value."
+   },
+   "youSaid": "Bigger can say a value."
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can say a value."
+   },
+   "youSaid": "Bigger can say a value."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 152,
+    "option": "\"say\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"say\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 154
+   },
+   "youSaid": null
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 153,
+    "option": "\"say\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"say\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "no",
+   "args": {
+    "id": 155
+   },
+   "youSaid": null
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 156,
+    "line": "Every score is a number."
+   },
+   "youSaid": "Every score is a number."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 157,
+    "option": "\"score\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"score\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 159,
+    "line": "\"scores\" is a form of \"score\"."
+   },
+   "youSaid": "\"scores\" is a form of \"score\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 160
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every text is a value."
+   },
+   "youSaid": "Every text is a value."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 161,
+    "option": "\"text\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"text\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 163,
+    "line": "\"texts\" is a form of \"text\"."
+   },
+   "youSaid": "\"texts\" is a form of \"text\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 164
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can round a number."
+   },
+   "youSaid": "Bigger can round a number."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 165,
+    "option": "\"round\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"round\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 166
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can join every text of a list."
+   },
+   "youSaid": "Bigger can join every text of a list."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 167,
+    "option": "\"join\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"join\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 168
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can split a text."
+   },
+   "youSaid": "Bigger can split a text."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 169,
+    "option": "\"split\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"split\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 170
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can sort a list."
+   },
+   "youSaid": "Bigger can sort a list."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 171,
+    "option": "\"sort\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"sort\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 172
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every loop is a step."
+   },
+   "youSaid": "Every loop is a step."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 173,
+    "option": "\"loop\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"loop\" is a new noun word (its singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 174,
+    "option": "\"step\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"step\" is a new noun word (its singular)"
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 176,
+    "line": "\"loops\" is a form of \"loop\"."
+   },
+   "youSaid": "\"loops\" is a form of \"loop\"."
+  },
+  {
+   "name": "correct",
+   "args": {
+    "doubtId": 178,
+    "line": "\"steps\" is a form of \"step\"."
+   },
+   "youSaid": "\"steps\" is a form of \"step\"."
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 179
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Every pass is a part of a loop."
+   },
+   "youSaid": "Every pass is a part of a loop."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 181,
+    "option": "\"pass\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"pass\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 182
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can stop a loop."
+   },
+   "youSaid": "Bigger can stop a loop."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 183,
+    "option": "\"stop\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"stop\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 184
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can skip a pass of a loop."
+   },
+   "youSaid": "Bigger can skip a pass of a loop."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 185,
+    "option": "\"skip\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"skip\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 186
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can raise a problem."
+   },
+   "youSaid": "Bigger can raise a problem."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 187,
+    "option": "\"raise\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"raise\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 188,
+    "option": "\"problem\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"problem\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 189
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can try a step."
+   },
+   "youSaid": "Bigger can try a step."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 191,
+    "option": "\"try\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"try\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 192
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can bring a thing from a file."
+   },
+   "youSaid": "Bigger can bring a thing from a file."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 193,
+    "option": "\"bring\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"bring\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 194,
+    "option": "\"file\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"file\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 195
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can share a thing with a file."
+   },
+   "youSaid": "Bigger can share a thing with a file."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 197,
+    "option": "\"share\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"share\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 198,
+    "option": "\"with\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"with\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 199
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can wait for a result."
+   },
+   "youSaid": "Bigger can wait for a result."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 200,
+    "option": "\"wait\" is a new ivverb word (its infinitive)"
+   },
+   "youSaid": "\"wait\" is a new ivverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 201,
+    "option": "\"for\" is a new preposition word (its preposition)"
+   },
+   "youSaid": "\"for\" is a new preposition word (its preposition)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 202,
+    "option": "\"result\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"result\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 203
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can listen for an event."
+   },
+   "youSaid": "Bigger can listen for an event."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 205,
+    "option": "\"listen\" is a new ivverb word (its infinitive)"
+   },
+   "youSaid": "\"listen\" is a new ivverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 206,
+    "option": "\"event\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"event\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 207
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Bigger can describe the shape of a kind."
+   },
+   "youSaid": "Bigger can describe the shape of a kind."
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 209,
+    "option": "\"describe\" is a new trverb word (its infinitive)"
+   },
+   "youSaid": "\"describe\" is a new trverb word (its infinitive)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 210,
+    "option": "\"shape\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"shape\" is a new noun word (its singular)"
+  },
+  {
+   "name": "pick",
+   "args": {
+    "doubtId": 211,
+    "option": "\"kind\" is a new noun word (its singular)"
+   },
+   "youSaid": "\"kind\" is a new noun word (its singular)"
+  },
+  {
+   "name": "yes",
+   "args": {
+    "id": 212
+   },
+   "youSaid": null
+  },
+  {
+   "name": "teach",
+   "args": {
+    "on": false
+   },
+   "youSaid": null
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is Bigger a thing?"
+   },
+   "youSaid": "Is Bigger a thing?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is Bigger physical?"
+   },
+   "youSaid": "Is Bigger physical?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is every person a thing?"
+   },
+   "youSaid": "Is every person a thing?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is every person physical?"
+   },
+   "youSaid": "Is every person physical?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is every fact physical?"
+   },
+   "youSaid": "Is every fact physical?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is every score a value?"
+   },
+   "youSaid": "Is every score a value?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can Bigger put a thing in a place?"
+   },
+   "youSaid": "Can Bigger put a thing in a place?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can Bigger count every thing that is in a place?"
+   },
+   "youSaid": "Can Bigger count every thing that is in a place?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can every list contain a thing?"
+   },
+   "youSaid": "Can every list contain a thing?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can Bigger fly?"
+   },
+   "youSaid": "Can Bigger fly?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "What can Bigger do?"
+   },
+   "youSaid": "What can Bigger do?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is every place empty?"
+   },
+   "youSaid": "Is every place empty?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can Bigger read?"
+   },
+   "youSaid": "Can Bigger read?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can Bigger put?"
+   },
+   "youSaid": "Can Bigger put?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can Bigger count?"
+   },
+   "youSaid": "Can Bigger count?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Can Bigger remember?"
+   },
+   "youSaid": "Can Bigger remember?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is Bigger living?"
+   },
+   "youSaid": "Is Bigger living?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is Bigger non-physical?"
+   },
+   "youSaid": "Is Bigger non-physical?"
+  },
+  {
+   "name": "tell",
+   "args": {
+    "input": "Is Bigger a person?"
+   },
+   "youSaid": "Is Bigger a person?"
+  }
+ ]
+}

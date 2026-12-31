@@ -174,3 +174,45 @@ ol.todo li.done .mark{color:var(--ok)}
 ol.todo li.bad .mark{color:#b3412e}
 ol.todo li.you{font-weight:600}
 ol.todo li.you .mark{color:var(--accent)}
+ol.todo li.next .mark{color:var(--off)}
+
+/* Dec 31 evening: simpler to use by thumb and by mouse */
+.edit{gap:6px}
+button.tool{min-height:36px;padding:2px 12px;font-size:13.5px;border-radius:99px;color:var(--soft)}
+button.tool:hover{color:var(--ink);border-color:#c9ccd3}
+button.tool[aria-expanded=true]{color:var(--ink);background:var(--faint)}
+.facts li .edit{flex-basis:100%}
+.facts .js{background:var(--faint);border:1px solid var(--line);border-radius:8px;padding:6px 8px;overflow:auto}
+ol.facts{padding-left:22px}
+ol.defs{margin:0;padding-left:22px;font-size:17px}
+section.part.needs{border-left:3px solid var(--accent);padding-left:12px}
+section.part.add{position:sticky;bottom:0;background:var(--page);padding:10px 0 4px;margin-bottom:0;border-top:1px solid var(--line)}
+article.blank{max-width:520px}
+.switch{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;margin:4px 0 6px}
+.switch a{flex:1;text-align:center;text-decoration:none;color:var(--soft);font-size:13.5px;padding:8px 6px;border-radius:8px;min-height:36px}
+.switch a[aria-current=page]{background:var(--ink);color:#fff;font-weight:600}
+details.queue summary{cursor:pointer;list-style:none}
+details.queue summary h3{display:inline-block}
+details.queue summary::-webkit-details-marker{display:none}
+details.queue summary h3::before{content:"\25B8  ";color:var(--off)}
+details.queue[open] summary h3::before{content:"\25BE  "}
+#left input[type=search]{margin:0 0 6px}
+#say .teach{flex:none;min-height:44px;border-radius:9px}
+#peek{display:none}
+@media(max-width:860px){
+  #notice{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  #notice.full{white-space:normal}
+  #peek:not([hidden]){display:block;position:fixed;left:8px;right:8px;bottom:calc(var(--tabs) + 8px);max-height:58vh;overflow:auto;z-index:6;
+    background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(20,20,30,.18);padding:10px 12px}
+  #peek .msg{max-width:100%;border:0;padding:4px 2px;background:none}
+  .peekbar{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:4px}
+  .peekbar .small{flex:1}
+  #say{flex-wrap:wrap}
+  #say .teach{padding:6px 10px}
+  section.part.add{bottom:0}
+  .wtitle{font-size:34px}
+}
+@media(max-width:860px){
+  #peek .code,#peek details{display:none}
+  #peek .card .acts{position:sticky;bottom:-10px;background:inherit;padding:8px 0}
+}
