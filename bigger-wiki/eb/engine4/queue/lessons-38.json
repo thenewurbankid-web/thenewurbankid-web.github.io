@@ -1,0 +1,682 @@
+{
+ "from": "english-to-js/queue.json (copied into engine4; english-to-js is never changed)",
+ "note": "a line marked reworded is engine4's rewording, not yet approved by the owner; was is the line it replaces",
+ "words": [
+  {
+   "type": "noun",
+   "forms": [
+    "place",
+    "places"
+   ],
+   "page": "place",
+   "need": "first"
+  },
+  {
+   "type": "preposition",
+   "forms": [
+    "on"
+   ],
+   "page": "on",
+   "need": "first"
+  },
+  {
+   "type": "preposition",
+   "forms": [
+    "under"
+   ],
+   "page": "under",
+   "need": "first"
+  },
+  {
+   "type": "preposition",
+   "forms": [
+    "to"
+   ],
+   "page": "to",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "contains",
+    "contain",
+    "contained"
+   ],
+   "page": "contain",
+   "need": "first"
+  },
+  {
+   "type": "adjective",
+   "forms": [
+    "empty"
+   ],
+   "page": "empty",
+   "need": "first"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "number",
+    "numbers"
+   ],
+   "page": "number",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "counts",
+    "count",
+    "counted"
+   ],
+   "page": "count",
+   "need": "first"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "list",
+    "lists"
+   ],
+   "page": "list",
+   "need": "first"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "item",
+    "items"
+   ],
+   "page": "item",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "puts",
+    "put",
+    "put"
+   ],
+   "page": "put",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "adds",
+    "add",
+    "added"
+   ],
+   "page": "add",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "removes",
+    "remove",
+    "removed"
+   ],
+   "page": "remove",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "takes",
+    "take",
+    "taken"
+   ],
+   "page": "take (from a place)",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "moves",
+    "move",
+    "moved"
+   ],
+   "page": "move",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "says",
+    "say",
+    "said"
+   ],
+   "page": "say",
+   "need": "first"
+  },
+  {
+   "type": "ivverb",
+   "forms": [
+    "waits",
+    "wait"
+   ],
+   "page": "wait",
+   "need": "first"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "score",
+    "scores"
+   ],
+   "page": "score",
+   "need": "first"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "multiplies",
+    "multiply",
+    "multiplied"
+   ],
+   "page": "multiply",
+   "need": "later"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "divides",
+    "divide",
+    "divided"
+   ],
+   "page": "divide",
+   "need": "later"
+  },
+  {
+   "type": "preposition",
+   "forms": [
+    "off"
+   ],
+   "page": "off",
+   "need": "later"
+  },
+  {
+   "type": "preposition",
+   "forms": [
+    "by"
+   ],
+   "page": "by",
+   "need": "later"
+  },
+  {
+   "type": "adjective",
+   "forms": [
+    "greater"
+   ],
+   "page": "greater",
+   "need": "later"
+  },
+  {
+   "type": "adjective",
+   "forms": [
+    "smaller"
+   ],
+   "page": "smaller",
+   "need": "later"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "text",
+    "texts"
+   ],
+   "page": "text",
+   "need": "later"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "rounds",
+    "round",
+    "rounded"
+   ],
+   "page": "round",
+   "need": "later"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "joins",
+    "join",
+    "joined"
+   ],
+   "page": "join",
+   "need": "later"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "splits",
+    "split",
+    "split"
+   ],
+   "page": "split",
+   "need": "later"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "sorts",
+    "sort",
+    "sorted"
+   ],
+   "page": "sort",
+   "need": "later"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "step",
+    "steps"
+   ],
+   "page": "step",
+   "need": "code"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "loop",
+    "loops"
+   ],
+   "page": "loop",
+   "need": "code"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "pass",
+    "passes"
+   ],
+   "page": "pass",
+   "need": "code"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "stops",
+    "stop",
+    "stopped"
+   ],
+   "page": "stop",
+   "need": "code"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "skips",
+    "skip",
+    "skipped"
+   ],
+   "page": "skip",
+   "need": "code"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "problem",
+    "problems"
+   ],
+   "page": "problem",
+   "need": "code"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "raises",
+    "raise",
+    "raised"
+   ],
+   "page": "raise",
+   "need": "code"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "tries",
+    "try",
+    "tried"
+   ],
+   "page": "try",
+   "need": "code"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "file",
+    "files"
+   ],
+   "page": "file",
+   "need": "last"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "brings",
+    "bring",
+    "brought"
+   ],
+   "page": "bring",
+   "need": "last"
+  },
+  {
+   "type": "preposition",
+   "forms": [
+    "with"
+   ],
+   "page": "with",
+   "need": "last"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "shares",
+    "share",
+    "shared"
+   ],
+   "page": "share",
+   "need": "last"
+  },
+  {
+   "type": "preposition",
+   "forms": [
+    "for"
+   ],
+   "page": "for",
+   "need": "last"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "result",
+    "results"
+   ],
+   "page": "result",
+   "need": "last"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "event",
+    "events"
+   ],
+   "page": "event",
+   "need": "last"
+  },
+  {
+   "type": "ivverb",
+   "forms": [
+    "listens",
+    "listen"
+   ],
+   "page": "listen",
+   "need": "last"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "kind",
+    "kinds"
+   ],
+   "page": "kind",
+   "need": "last"
+  },
+  {
+   "type": "noun",
+   "forms": [
+    "shape",
+    "shapes"
+   ],
+   "page": "shape",
+   "need": "last"
+  },
+  {
+   "type": "trverb",
+   "forms": [
+    "describes",
+    "describe",
+    "described"
+   ],
+   "page": "describe",
+   "need": "last"
+  }
+ ],
+ "items": [
+  {
+   "id": "e001",
+   "page": "place",
+   "line": "Every place is a thing.",
+   "why": "defines \"place\""
+  },
+  {
+   "id": "e002",
+   "page": "contain",
+   "line": "If a thing is in a place then the place contains the thing.",
+   "why": "for api.method.includes"
+  },
+  {
+   "id": "e003",
+   "page": "empty",
+   "line": "If a place contains no thing then the place is empty.",
+   "why": "for expr.array.empty, robot.empty",
+   "was": "If no thing is in a place then the place is empty.",
+   "reworded": true
+  },
+  {
+   "id": "e004",
+   "page": "number",
+   "line": "Every number is a value.",
+   "why": "for api.member.length"
+  },
+  {
+   "id": "e005",
+   "page": "number",
+   "line": "Bigger can read a number.",
+   "why": "for api.parseInt"
+  },
+  {
+   "id": "e006",
+   "page": "count",
+   "line": "Bigger can count every thing that is in a place.",
+   "why": "for api.member.length"
+  },
+  {
+   "id": "e007",
+   "page": "list",
+   "line": "Every list is a thing.",
+   "why": "for expr.array"
+  },
+  {
+   "id": "e008",
+   "page": "list",
+   "line": "Every list can contain a thing.",
+   "why": "for expr.array"
+  },
+  {
+   "id": "e009",
+   "page": "item",
+   "line": "Every item is a thing.",
+   "why": "for expr.array"
+  },
+  {
+   "id": "e010",
+   "page": "put",
+   "line": "Bigger can put a thing in a place.",
+   "why": "for api.method.push"
+  },
+  {
+   "id": "e011",
+   "page": "put",
+   "line": "If Bigger puts a thing in a place then the thing is in the place.",
+   "why": "for api.method.push"
+  },
+  {
+   "id": "e012",
+   "page": "put",
+   "line": "If Bigger puts a thing on a place then the thing is on the place.",
+   "why": "for api.method.push"
+  },
+  {
+   "id": "e013",
+   "page": "put",
+   "line": "If Bigger puts a thing under a place then the thing is under the place.",
+   "why": "for api.method.push"
+  },
+  {
+   "id": "e014",
+   "page": "add",
+   "line": "If Bigger adds a thing to a place then Bigger puts the thing to the place.",
+   "why": "for api.method.push"
+  },
+  {
+   "id": "e015",
+   "page": "remove",
+   "line": "Bigger can remove a thing from a place.",
+   "why": "for robot.remove"
+  },
+  {
+   "id": "e016",
+   "page": "remove",
+   "line": "If Bigger removes a thing from a place then the thing is not in the place and the thing is not on the place and the thing is not under the place.",
+   "why": "for robot.remove"
+  },
+  {
+   "id": "e017",
+   "page": "take",
+   "line": "If Bigger takes a thing from a place then Bigger removes the thing from the place.",
+   "why": "for robot.remove",
+   "sense": "from a place"
+  },
+  {
+   "id": "e018",
+   "page": "move",
+   "line": "Bigger can move a thing from a place to a place.",
+   "why": "for robot.move"
+  },
+  {
+   "id": "e019",
+   "page": "move",
+   "line": "If Bigger moves a thing from a place X to a place Y then Bigger removes the thing from X and Bigger puts the thing to Y.",
+   "why": "for robot.move"
+  },
+  {
+   "id": "e020",
+   "page": "move",
+   "line": "If Bigger moves a thing to a place then Bigger puts the thing to the place.",
+   "why": "for robot.move"
+  },
+  {
+   "id": "e021",
+   "page": "say",
+   "line": "Bigger can say a value.",
+   "why": "for api.console.log"
+  },
+  {
+   "id": "e022",
+   "page": "score",
+   "line": "Every score is a number.",
+   "why": "defines \"score\""
+  },
+  {
+   "id": "e023",
+   "page": "text",
+   "line": "Every text is a value.",
+   "why": "defines \"text\""
+  },
+  {
+   "id": "e024",
+   "page": "round",
+   "line": "Bigger can round a number.",
+   "why": "for api.math.floor"
+  },
+  {
+   "id": "e025",
+   "page": "join",
+   "line": "Bigger can join every text of a list.",
+   "why": "for api.method.join"
+  },
+  {
+   "id": "e026",
+   "page": "split",
+   "line": "Bigger can split a text.",
+   "why": "for api.method.split"
+  },
+  {
+   "id": "e027",
+   "page": "sort",
+   "line": "Bigger can sort a list.",
+   "why": "for api.method.sortBy"
+  },
+  {
+   "id": "e028",
+   "page": "loop",
+   "line": "Every loop is a step.",
+   "why": "defines \"loop\""
+  },
+  {
+   "id": "e029",
+   "page": "pass",
+   "line": "Every pass is a part of a loop.",
+   "why": "defines \"pass\""
+  },
+  {
+   "id": "e030",
+   "page": "stop",
+   "line": "Bigger can stop a loop.",
+   "why": "for break"
+  },
+  {
+   "id": "e031",
+   "page": "skip",
+   "line": "Bigger can skip a pass of a loop.",
+   "why": "for for"
+  },
+  {
+   "id": "e032",
+   "page": "raise",
+   "line": "Bigger can raise a problem.",
+   "why": "for throw"
+  },
+  {
+   "id": "e033",
+   "page": "try",
+   "line": "Bigger can try a step.",
+   "why": "for try"
+  },
+  {
+   "id": "e034",
+   "page": "bring",
+   "line": "Bigger can bring a thing from a file.",
+   "why": "for import.default"
+  },
+  {
+   "id": "e035",
+   "page": "share",
+   "line": "Bigger can share a thing with a file.",
+   "why": "for export.default"
+  },
+  {
+   "id": "e036",
+   "page": "result",
+   "line": "Bigger can wait for a result.",
+   "why": "for expr.await"
+  },
+  {
+   "id": "e037",
+   "page": "listen",
+   "line": "Bigger can listen for an event.",
+   "why": "for api.method.addEventListener"
+  },
+  {
+   "id": "e038",
+   "page": "describe",
+   "line": "Bigger can describe the shape of a kind.",
+   "why": "for ts.interface"
+  }
+ ]
+}

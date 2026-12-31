@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- block: Screen
+     The Bigger page: the three panels (words, World wiki, chat) and the menu to Docs. Built into index.html by copying. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bigger wiki</title>
+<meta name="claude:search" content="A three-panel wiki for Bigger, a helper robot that learns English facts. Word pages sit in the middle, a list of words, abilities and assignments on the left, and a chat on the right. Every fact Bigger wants to keep shows with Yes and No buttons, in the chat and on its word page. Clean white look, tabs on a phone.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"effect":"./vendor/effect.js","@preact/signals-core":"./vendor/signals.js","node:fs":"./eb/shims/fs.js","node:url":"./eb/shims/url.js","node:child_process":"./eb/shims/child_process.js","node:crypto":"./eb/shims/crypto.js"}}</script>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">Bigger</h1>
+  <nav class="menu" aria-label="Pages"><a href="index.html" aria-current="page">Bigger</a><a href="docs.html" data-test-id="menu-docs">Docs</a></nav>
+  <span id="mode" class="badge">Starting</span>
+  <button id="teach" class="teach" type="button" aria-pressed="false" data-test-id="teach" hidden>Teach mode: off</button>
+  <span id="notice"></span>
+</header>
+<div class="panels">
+  <aside id="left" class="panel" aria-label="Words, abilities and assignments"></aside>
+  <main id="world" class="panel shown" aria-label="World"></main>
+  <aside id="chat" class="panel" aria-label="Chat">
+    <div id="log" aria-live="polite"></div>
+    <div id="todo" aria-label="Bigger's to-do"></div>
+    <div id="next" aria-label="Next to teach"></div>
+    <div id="tries" aria-label="Recorded lines"></div>
+    <form id="say"><input id="input" autocomplete="off" placeholder="Tell Bigger a line" aria-label="Tell Bigger a line" data-test-id="chat-input"><button id="sendbtn" class="go">Send</button></form>
+  </aside>
+</div>
+<nav class="tabs" role="tablist" aria-label="Panels">
+  <button role="tab" data-panel="left">Words</button>
+  <button role="tab" data-panel="world">World</button>
+  <button role="tab" data-panel="chat">Chat <span class="count" hidden></span></button>
+</nav>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# The read lesson. Each line belongs to the page above it.
+page: read (verb: reads)
+"read" is a verb.
+page: verb (noun)
+page: input (noun)
+page: user (noun)
+page: Bigger
+Bigger can read a sentence.
+If Bigger reads a sentence then Bigger takes every word of the sentence.

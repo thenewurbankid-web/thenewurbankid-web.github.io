@@ -1,0 +1,20 @@
+# The read lesson, version 3: facts only. What Bigger can do, and how, is in assignments/read.txt.
+# Version 1 is kept in read.v1.txt.
+page: read (verb: reads)
+"read" is a verb.
+page: separate (verb: separates)
+"separate" is a verb.
+page: mark (noun)
+page: from (preposition)
+page: verb (noun)
+page: input (noun)
+page: user (noun)
+# An assignment page: named Bigger_assignment_<name>. It is never read as facts or counted as a word.
+# It runs only when the user gives it by name.
+page: Bigger_assignment_read (verb: Bigger_assignment_reads)
+Bigger can read a sentence.
+Bigger can take a word.
+Bigger can separate a mark.
+Bigger should read the input of the user.
+Bigger should take every word of the input.
+Bigger should separate every mark from its word.

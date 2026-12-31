@@ -1,0 +1,23 @@
+# The read lesson, version 5: facts, one ability page and one assignment page.
+# Earlier versions are kept in read.v1.txt, read.v3.txt and read.v4.txt.
+page: read (verb: reads)
+"read" is a verb.
+page: separate (verb: separates)
+"separate" is a verb.
+page: mark (noun)
+page: from (preposition)
+page: verb (noun)
+page: input (noun)
+page: user (noun)
+# An ability page: named Bigger_ability_<name>. Its "can" lines say what Bigger can do.
+# It is never read as facts or counted as a word, and does nothing until an assignment uses it.
+page: Bigger_ability_read (verb: Bigger_ability_reads)
+Bigger can read a sentence.
+Bigger can take a word.
+Bigger can separate a mark.
+# An assignment page: named Bigger_assignment_<name>. Its "should" lines use abilities.
+# It runs only when the user gives it by name.
+page: Bigger_assignment_read (verb: Bigger_assignment_reads)
+Bigger should read the input of the user.
+Bigger should take every word of the input.
+Bigger should separate every mark from its word.

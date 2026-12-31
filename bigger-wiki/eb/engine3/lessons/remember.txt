@@ -1,0 +1,20 @@
+# Facts the remember assignment needs, and the remember assignment page.
+# Wordings proposed by Claude; NOT approved by the owner yet (marked on the page).
+page: remember (verb: remembers)
+"remember" is a verb.
+page: person (noun)
+Every person is a physical thing.
+page: fact (noun)
+Every fact is a non-physical thing.
+page: name (noun)
+Every name is a noun.
+page: noun (noun)
+page: about (preposition)
+page: tell (verb with two objects: tells)
+page: call (verb: calls)
+page: your
+If a person tells Bigger a fact then "your" calls Bigger.
+page: Bigger_ability_remember (verb: Bigger_ability_remembers)
+Bigger can remember a fact.
+page: Bigger_assignment_remember (verb: Bigger_assignment_remembers)
+Bigger should remember every fact that is about Bigger.

@@ -1,0 +1,9 @@
+org.apache.xerces.impl.msg.DOMMessages
+org.apache.xerces.impl.msg.DatatypeMessages
+org.apache.xerces.impl.msg.JAXPValidationMessages
+org.apache.xerces.impl.msg.SAXMessages
+org.apache.xerces.impl.msg.XIncludeMessages
+org.apache.xerces.impl.msg.XMLMessages
+org.apache.xerces.impl.msg.XMLSchemaMessages
+org.apache.xerces.impl.msg.XMLSerializerMessages
+org.apache.xerces.impl.msg.XPointerMessages

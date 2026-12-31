@@ -1,0 +1,119 @@
+// block: Parser (APE)
+// in: a line, and a wiki (its Words, through its lexicon)
+// out: an Effect: the reading (tokens, the DRS, what kind of line it is), or a typed BiggerError: refused (the word APE stopped at)
+// or unknownWord (the tokens with no Word, and for the first of them only, one question at a time: the Words it could be so that
+// APE reads past it, new Words to propose, or questions such as whether it is a form a Word page does not have yet);
+// readAnswer: a line read as an answer to Bigger's question about a word, with the answer nouns (ANSWERS) as well: its DRS or null
+// The line is split by the atoms read and separate (Intl.Segmenter). APE reads it through engine2's gate.mjs, unchanged, with a
+// lexicon made from the wiki's Words by the table row APE_PAGES. Nothing is saved here: a proposal waits for the person's Yes.
+import { A } from "./atoms.mjs"
+import { attempt, fail, say } from "./errors.mjs"
+import { ERRORS, READING, APE, APE_PAGES, PROPOSE, LINE_KINDS, QUESTIONS, WORD_TYPES, ANSWERS } from "./table.mjs"
+import { gate } from "../../engine2/gate.mjs"
+
+// the line's tokens: its words, and each mark as a token of its own
+export function split(line) {
+  return A.separate(null, A.read(null, line))
+}
+// the tokens that are words, not marks (Intl.Segmenter finds a word in them)
+function wordsOf(line) {
+  return split(line).filter((t) => [...segmenter.segment(t)].some((s) => s.isWordLike))
+}
+// the segmenter, by the language in the table
+const segmenter = new Intl.Segmenter(READING.locale, { granularity: READING.granularity })
+
+// how a form not known yet is spelled for APE: the unseen mark, the Word, the form's place (no line can hold it)
+function unseen(id, i) {
+  return [APE.unseen, id, i].join("")
+}
+// gate.mjs pages for these Words: each type's page kind, the form that names the page, and its other forms (table APE_PAGES)
+function pagesOf(words) {
+  const pages = {}
+  for (const w of words) {
+    const row = APE_PAGES[w.type]
+    if (row.gate === null) continue
+    // the form in this place, or how it is spelled while it is not known
+    const form = (i) => w.forms[i] ?? unseen(w.id, i)
+    pages[form(row.key)] = { kind: row.gate, forms: row.forms.map(form) }
+  }
+  return pages
+}
+// read the line with APE, with these Words; where it stopped is counted in words (all of them when it read the line), and
+// the word it stopped at is the one after its stop mark (or, when it stopped at the end, the last word before it)
+function ape(line, words) {
+  const g = gate(line, pagesOf(words))
+  if (g.ok) return { ok: true, drs: g.drs }
+  const at = g.why.indexOf(APE.stop), before = wordsOf(g.why.slice(0, at))
+  return { ok: false, stop: before.length, word: split(g.why.slice(at + APE.stop.length))[0] ?? before.at(-1), unknown: g.words }
+}
+// what kind of line this DRS is: the first LINE_KINDS row whose condition stands at its top, else the row with none
+function kindOf(drs) {
+  const top = drs.args[1].map((c) => c.f)
+  const rows = Object.entries(LINE_KINDS)
+  const [name, row] = rows.find(([, r]) => r.drs !== null && top.includes(r.drs)) ?? rows.find(([, r]) => r.drs === null)
+  return { kind: name, statement: row.statement }
+}
+// the ways a token with no Word could be read: first as a form a Word does not have yet (a question for the person),
+// then as each form of each type in PROPOSE, as a new Word
+function candidates(token, W) {
+  const out = []
+  for (const w of W.words.value) w.forms.forEach((f, i) => {
+    if (f !== null || APE_PAGES[w.type].gate === null) return
+    const known = w.forms.find((x) => x !== null)
+    out.push({ token, word: w.id, type: w.type, form: WORD_TYPES[w.type].forms[i], asks: say(QUESTIONS.form, { token, word: known }), as: { ...w, forms: w.forms.map((x, j) => (j === i ? token : x)) } })
+  })
+  for (const type of PROPOSE.kinds) WORD_TYPES[type].forms.forEach((form, i) => {
+    out.push({ token, word: null, type, form, asks: null, as: { id: unseen(token, form), type, forms: WORD_TYPES[type].forms.map((x, j) => (j === i ? token : null)) } })
+  })
+  return out
+}
+// the token to ask about: the first in the line that no Word has and that APE named as undefined or stopped at
+function firstToken(lineWords, W, result) {
+  return lineWords.find((t, i) => !W.lexicon.value.has(t) && (result.unknown.includes(t) || i === result.stop))
+}
+// the proposals for one token: each candidate with which APE reads the line, or reads past the token (at most PROPOSE.forms
+// forms of Words, and PROPOSE.most new Words), with how far APE then reads (reach: the words it read, or one more than the
+// line has when it read it all)
+function proposals(line, W, token, index) {
+  const out = []
+  for (const c of candidates(token, W)) {
+    const isNew = c.word === null
+    if (out.filter((o) => (o.word === null) === isNew).length === (isNew ? PROPOSE.most : PROPOSE.forms)) continue
+    const p = tried(line, W, c, index)
+    if (p !== null) out.push(p)
+  }
+  return out
+}
+// one candidate tried with APE: the proposal with how far APE then reads, or null when it stops before the token
+function tried(line, W, c, index) {
+  const words = W.words.value.map((w) => (w.id === c.word ? c.as : w))
+  if (c.word === null) words.push(c.as)
+  const r = ape(line, words), { as, ...p } = c
+  return r.ok || r.stop > index ? { ...p, reads: r.ok, reach: r.ok ? wordsOf(line).length + 1 : r.stop } : null
+}
+// the proposals for a token as a form of the one Word the person named ('"puts" is a form of "put".'): each form that
+// Word does not have yet, with which APE reads the line or reads past the token. No cap: the person said which Word it is
+export function formsOf(line, W, token, word) {
+  return candidates(token, W).filter((c) => c.word === word).map((c) => tried(line, W, c, wordsOf(line).indexOf(token))).filter((p) => p !== null)
+}
+// read a line on this wiki: its tokens, its DRS and its kind, or why it can't be read yet
+export function readLine(W, line) {
+  return attempt(() => {
+    const tokens = split(line)
+    const first = ape(line, W.words.value)
+    if (first.ok) return { line, tokens, drs: first.drs, ...kindOf(first.drs) }
+    const lineWords = wordsOf(line), token = firstToken(lineWords, W, first)
+    if (token === undefined) fail(ERRORS.refused, { word: first.word })
+    const unknown = lineWords.filter((t) => first.unknown.includes(t) || t === token)
+    const offered = proposals(line, W, token, lineWords.indexOf(token))
+    fail(ERRORS.unknownWord, { list: unknown.join(READING.listJoiner), token, tokens: unknown, stoppedAt: first.word, proposals: offered })
+  })
+}
+// the answer nouns as Words for APE only (never saved): the form noun, and the noun of each kind a new word may be
+const answerWords = [ANSWERS.form, ANSWERS.objects, ...Object.values(ANSWERS.kinds)].map((row) => ({ id: unseen(row.forms[0], ANSWERS.type), type: ANSWERS.type, forms: row.forms }))
+  .concat([{ id: unseen(ANSWERS.objects.preposition.forms[0], ANSWERS.objects.preposition.type), ...ANSWERS.objects.preposition }])
+// read a line as an answer to Bigger's question about a word: with the wiki's Words and the answer nouns, its DRS, or null
+export function readAnswer(W, line) {
+  const r = ape(line, [...W.words.value, ...answerWords])
+  return r.ok ? r.drs : null
+}

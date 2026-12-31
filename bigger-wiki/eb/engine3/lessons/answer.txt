@@ -1,0 +1,10 @@
+# The answer lesson: one fact page and the answer ability and assignment. All wordings are Claude's, not owner-approved yet.
+page: answer (verb: answers)
+"answer" is a verb.
+page: question (noun)
+page: my
+If Bigger tells a person a fact then "my" calls Bigger.
+page: Bigger_ability_answer (verb: Bigger_ability_answers)
+Bigger can answer a question.
+page: Bigger_assignment_answer (verb: Bigger_assignment_answers)
+Bigger should answer every question that is about Bigger.

@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- block: Screen
+     The Docs page: how Bigger is built, read from its code at build time (page/docs/data.json, made by docs/build.mjs). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bigger docs</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="docs">
+<header class="top">
+  <h1 class="brand">Bigger</h1>
+  <nav class="menu" aria-label="Pages"><a href="index.html" data-test-id="menu-bigger">Bigger</a><a href="docs.html" aria-current="page">Docs</a></nav>
+  <span id="made" class="small"></span>
+</header>
+<main id="docs" aria-live="polite"><p class="note">Reading the docs…</p></main>
+<script type="importmap">{"imports":{"effect":"./vendor/effect.js","@preact/signals-core":"./vendor/signals.js"}}</script>
+<script type="module" src="docs.js"></script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+/* block: Screen
+   The Bigger wiki: the Dec 28 white look (white, near-black text, thin grey lines, one terracotta accent).
+   Three panels: words on the left, the World wiki in the middle, the chat on the right. Tabs on a phone. */
+:root{color-scheme:light;--page:#f6f5f2;--bg:#fff;--ink:#1b1d22;--soft:#585d69;--line:#e7e5e0;--faint:#f7f6f3;--accent:#a8481f;--accent-soft:#fbf1ec;--ok:#1d6b46;--ok-soft:#eaf4ee;--off:#737884;--radius:12px;
+  --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--title:"Newsreader",Georgia,"Times New Roman",serif;--tabs:0px}
+@font-face{font-family:"Figtree";src:url(fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Newsreader";src:url(fonts/newsreader-latin-wght-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+a{color:var(--accent)}
+button{font:inherit;font-size:15px;min-height:44px;padding:6px 16px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.yes{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600;min-width:84px}
+button.no{border-color:#c9ccd3;font-weight:600;min-width:84px}
+button.link{border:0;background:none;padding:2px 4px;min-height:0;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--bg);color:var(--ink);width:100%}
+.muted{color:var(--soft);font-size:14px}
+.small{font-size:13px;color:var(--off)}
+header.top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--bg)}
+.brand{font-family:var(--title);font-size:24px;font-weight:600;margin:0}
+.badge{font-size:12.5px;padding:2px 10px;border-radius:99px;border:1px solid currentColor;color:var(--soft);white-space:nowrap}
+.badge.live{color:var(--ok)}
+.badge.replay{color:var(--accent)}
+#notice{flex:1;font-size:13px;color:var(--soft)}
+.panels{flex:1;display:grid;grid-template-columns:260px minmax(0,1fr) 380px;min-height:0}
+.panel{overflow:auto;min-height:0;padding:18px}
+#left{border-right:1px solid var(--line);background:var(--faint)}
+#chat{border-left:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;padding:0}
+#world{padding:28px 36px}
+.tabs{display:none}
+@media(max-width:1100px){.panels{grid-template-columns:220px minmax(0,1fr) 320px}#world{padding:22px}}
+@media(max-width:860px){
+  :root{--tabs:62px}
+  .panels{display:block;padding-bottom:var(--tabs)}
+  .panel{display:none;height:100%}
+  .panel.shown{display:block}
+  #chat.shown{display:flex}
+  #left,#chat{border:0}
+  #world{padding:18px 16px}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;height:var(--tabs);background:var(--bg);border-top:1px solid var(--line);z-index:5}
+  .tabs button{border:0;border-radius:0;background:none;color:var(--soft);font-weight:600;position:relative}
+  .tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 3px 0 var(--accent)}
+  .tabs .count{position:absolute;top:8px;margin-left:4px;font-size:11px;background:var(--accent);color:#fff;border-radius:99px;padding:0 6px}
+  header.top{padding:8px 12px;flex-wrap:wrap}
+  #notice{flex-basis:100%;order:3}
+}
+/* left: needs you, words, abilities, assignments */
+#left h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--off);margin:18px 0 6px}
+#left h3:first-of-type{margin-top:6px}
+#left ul{list-style:none;margin:0;padding:0}
+#left li button{width:100%;text-align:left;border:0;background:none;min-height:36px;padding:4px 10px;border-radius:8px;display:flex;gap:8px;align-items:center}
+#left li button:hover{background:var(--bg)}
+#left li button[aria-current=page]{background:var(--bg);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+#left .kind{margin-left:auto;font-size:12px;color:var(--off)}
+#left .need{color:var(--accent);font-weight:600}
+.dot{width:8px;height:8px;border-radius:99px;background:var(--accent);flex:none}
+.note{font-size:12.5px;color:var(--off);margin:2px 10px 6px}
+/* middle: a word page */
+.wtitle{font-family:var(--title);font-size:40px;font-weight:600;margin:0;line-height:1.1}
+.roles{margin:6px 0 20px;color:var(--soft)}
+section.part{margin:0 0 26px}
+section.part h2{font-family:var(--title);font-size:21px;font-weight:600;margin:0 0 8px;display:flex;gap:10px;align-items:baseline}
+section.part h2 .small{font-family:var(--font)}
+.facts{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.facts li{padding:10px 2px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.facts .line{flex:1 1 260px;font-size:17px}
+.by{font-size:12px;color:var(--off);border:1px solid var(--line);border-radius:99px;padding:0 8px;white-space:nowrap}
+.by.confirmed{color:var(--ok);border-color:#b7d8c4}
+.js{flex-basis:100%;font:12.5px/1.4 ui-monospace,Menlo,monospace;color:var(--soft);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:34px;padding:2px 12px;border-radius:99px;font-size:14px}
+.wl{color:var(--ink);text-decoration:underline;text-decoration-color:#c9ccd3;text-underline-offset:3px;cursor:pointer;background:none;border:0;padding:0;min-height:0;font:inherit}
+.wl:hover{text-decoration-color:var(--accent)}
+.addline{display:flex;gap:8px;margin-top:10px}
+.addline input{flex:1}
+/* the two cards every fact and doubt use, in the chat and on the page */
+.card{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;background:var(--bg);margin:8px 0}
+.card.waiting{border-color:var(--accent);background:var(--accent-soft)}
+.card.kept{border-color:#b7d8c4;background:var(--ok-soft)}
+.card.dropped{opacity:.75}
+.card.dropped .say{text-decoration:line-through}
+.card .q{font-size:12.5px;color:var(--soft);margin:0 0 2px}
+.card .say{font-size:17px;font-weight:600;margin:0 0 8px}
+.card .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card .state{font-size:14px;font-weight:600}
+.card.kept .state{color:var(--ok)}
+.card.dropped .state{color:var(--off)}
+.card.doubt{border-color:var(--accent)}
+.card.doubt.settled{border-color:var(--line);background:var(--faint)}
+.card .where{font-size:12.5px;color:var(--off);margin-top:6px}
+.card form{display:flex;gap:8px;margin-top:6px}
+.card form input{flex:1}
+.card details{margin-top:6px}
+.card summary{cursor:pointer;font-size:13px;color:var(--soft)}
+/* right: the chat */
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:94%;padding:9px 14px;border-radius:14px;background:var(--faint);border:1px solid var(--line)}
+.msg.you{align-self:flex-end;background:var(--ink);color:#fff;border-color:var(--ink)}
+.msg.bigger{align-self:stretch;max-width:100%;background:var(--bg)}
+.msg .who{display:block;font-size:12px;color:var(--off);font-weight:600}
+.msg.you .who{color:#c9ccd3}
+.status{font-size:14px;color:var(--soft)}
+.steps{margin-top:6px}
+.steps summary{cursor:pointer;font-size:13px;color:var(--soft)}
+.steps pre{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--soft);margin:6px 0 0;max-height:260px;overflow:auto}
+#say{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:var(--bg)}
+#say input{flex:1}
+#tries{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 10px}
+#tries button{min-height:34px;padding:2px 12px;border-radius:99px;font-size:13.5px;color:var(--soft)}
+.empty{color:var(--soft);font-size:14px;padding:6px 0}
+.edit{display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:14px}
+.edit form{flex-basis:100%;margin-top:4px}
+.facts li:has(.edit form:not([hidden])) .edit{flex-basis:100%}
+[hidden]{display:none!important}
+.check{font-size:13.5px;margin:-2px 0 8px}
+.check.ok{color:var(--ok)}
+.check.unchecked{color:var(--accent)}
+.teach{font:inherit;font-size:12.5px;padding:4px 12px;min-height:32px;border-radius:99px;border:1px solid var(--soft);background:#fff;color:var(--soft);cursor:pointer}
+.teach[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.newword{color:var(--accent)}
+.wikibox .acts{display:flex;flex-wrap:wrap;gap:6px}.wikibox button{font-size:14px}
+#next{padding:8px 12px;border-top:1px solid var(--line);background:var(--faint);display:grid;gap:4px}
+#next .say{margin:0;font-weight:600}
+#next button{justify-self:start}
+ol.queue{margin:0 0 12px;padding-left:22px;font-size:13.5px;color:var(--soft)}
+ol.queue li{margin:3px 0}
+ol.queue li.first{color:var(--ink);font-weight:600}
+.code{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--faint)}
+.code.none,.ran.none{color:var(--off);font-size:13px}
+.code ol.steps{margin:4px 0;padding-left:20px;font-size:13.5px}
+.code.fresh ol.steps li{opacity:0;animation:stepin .25s ease forwards;animation-delay:calc(var(--i) * 180ms)}
+@keyframes stepin{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.code.fresh ol.steps li{animation:none;opacity:1}}
+.code .part{font-weight:600}
+.code .missing{color:var(--accent);font-weight:600}
+.code .run li.ok{color:var(--ok)} .code .run li.bad{color:var(--accent)}
+.code .run ul{margin:2px 0;padding-left:4px;list-style:none;font-size:13.5px}
+.ran{font-size:13px;color:var(--soft);margin:4px 0}
+.ran code,.code code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-wrap:anywhere}
+.menu{display:flex;gap:4px}
+.menu a{color:var(--soft);text-decoration:none;padding:8px 12px;border-radius:8px;min-height:36px;display:inline-flex;align-items:center}
+.menu a[aria-current="page"]{color:var(--ink);background:var(--faint);font-weight:600}
+body.docs{overflow:auto;height:auto}
+#docs{max-width:920px;margin:0 auto;padding:12px 16px 60px}
+#docs .part{margin:18px 0}
+svg.arch{width:100%;max-width:640px;display:block;margin:8px auto}
+svg.arch .blk rect{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}
+svg.arch .blk{cursor:pointer}
+svg.arch .blk:hover rect,svg.arch .blk:focus rect{fill:var(--accent-soft);stroke:var(--accent)}
+svg.arch .bn{font-size:12.5px;font-weight:600;fill:var(--ink)}
+svg.arch .bs{font-size:9.5px;fill:var(--soft)}
+svg.arch .edge{stroke:var(--off);stroke-width:1}
+svg.arch .ahead{fill:var(--off)}
+ul.cov{padding-left:18px} ul.problems{color:var(--accent)}
+pre.src,pre.rule{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--faint);border:1px solid var(--line);border-radius:8px;padding:8px;overflow:auto;max-height:420px}
+article.file{border-top:1px solid var(--line);padding:10px 0}
+article.file h3{font-size:15px;margin:4px 0;overflow-wrap:anywhere}
+ul.fns{list-style:none;padding:0;margin:6px 0}
+ul.fns li{margin:2px 0} ul.fns summary{cursor:pointer}
+ol.path li{margin:10px 0}
+svg.arch .bn.long{font-size:10.5px}
+svg.arch .edge{fill:none}
+
+/* Bigger's to-do in the chat */
+#todo{border-top:1px solid var(--line);padding:8px 14px 4px;max-height:34vh;overflow:auto}
+#todo .small{margin:0 0 4px}
+ol.todo{list-style:none;margin:0;padding:0;font-size:13px}
+ol.todo li{display:flex;gap:6px;align-items:baseline;padding:2px 0;flex-wrap:wrap}
+ol.todo li code{font-size:12px;color:var(--soft)}
+ol.todo .mark{width:14px;flex:none}
+ol.todo li.done .mark{color:var(--ok)}
+ol.todo li.bad .mark{color:#b3412e}
+ol.todo li.you{font-weight:600}
+ol.todo li.you .mark{color:var(--accent)}

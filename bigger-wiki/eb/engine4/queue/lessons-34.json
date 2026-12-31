@@ -1,0 +1,281 @@
+[
+ {
+  "page": "thing",
+  "old": "A thing can have a property.",
+  "new": "Every thing can have a property.",
+  "why": "'A thing' reads as one thing; 'every' says all of them",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "thing",
+  "old": "A thing can do an action.",
+  "new": "Every thing can do an action.",
+  "why": "same",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "property",
+  "old": "A property has a value.",
+  "new": "Every property has a value.",
+  "why": "same",
+  "ape": "read, about all of them",
+  "acewiki": "accepted"
+ },
+ {
+  "page": "set",
+  "old": "Somebody can set a property of a thing.",
+  "new": "Every person can set a property of a thing.",
+  "why": "'somebody' reads as one person",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "get",
+  "old": "Somebody can get a property of a thing.",
+  "new": "Every person can get a property of a thing.",
+  "why": "same",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "create",
+  "old": "Somebody can create a thing.",
+  "new": "Every person can create a thing.",
+  "why": "same",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "kind",
+  "old": "The world is a kind of a thing.",
+  "new": null,
+  "why": "dropped: the world is one thing, not a kind; the next line says it",
+  "ape": null
+ },
+ {
+  "page": "world",
+  "old": "The world is a thing.",
+  "new": "The world is a thing.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "accepted"
+ },
+ {
+  "page": "space",
+  "old": "A space is a part of the world.",
+  "new": "Every space is a part of the world.",
+  "why": "'every'",
+  "ape": "read, about all of them",
+  "acewiki": "accepted"
+ },
+ {
+  "page": "take",
+  "old": "A thing can take a space in the world.",
+  "new": "Every physical thing takes a space in the world.",
+  "why": "not every thing can: only physical things take a space",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"physical\""
+ },
+ {
+  "page": "physical",
+  "old": "If a thing takes a space in the world then the thing is physical.",
+  "new": "Every thing that takes a space in the world is physical.",
+  "why": "same meaning, plainer",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"in\""
+ },
+ {
+  "page": "non-physical",
+  "old": "If a thing does not take a space in the world then the thing is non-physical.",
+  "new": "Every thing that does not take a space in the world is non-physical.",
+  "why": "same meaning, plainer",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"in\""
+ },
+ {
+  "page": "Bigger",
+  "old": "Bigger is a thing.",
+  "new": "Bigger is a thing.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "accepted"
+ },
+ {
+  "page": "Bigger",
+  "old": "Bigger takes a space in the world.",
+  "new": "Bigger takes a space in the world.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"in\""
+ },
+ {
+  "page": "read",
+  "old": "\"read\" is a verb.",
+  "new": "\"read\" is a verb.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"\"read\"\""
+ },
+ {
+  "page": "separate",
+  "old": "\"separate\" is a verb.",
+  "new": "\"separate\" is a verb.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"\"separate\"\""
+ },
+ {
+  "page": "Bigger_ability_read",
+  "old": "Bigger can read a sentence.",
+  "new": "Bigger can read a sentence.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "Bigger_ability_read",
+  "old": "Bigger can take a word.",
+  "new": "Bigger can take a word.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "Bigger_ability_read",
+  "old": "Bigger can separate a mark.",
+  "new": "Bigger can separate a mark.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "Bigger_assignment_read",
+  "old": "Bigger should read the input of the user.",
+  "new": "Bigger should read the input of the user.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"should\""
+ },
+ {
+  "page": "Bigger_assignment_read",
+  "old": "Bigger should take every word of the input.",
+  "new": "Bigger should take every word of the input.",
+  "why": "kept",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"should\""
+ },
+ {
+  "page": "Bigger_assignment_read",
+  "old": "Bigger should separate every mark from its word.",
+  "new": "Bigger should separate every mark from its word.",
+  "why": "kept",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"should\""
+ },
+ {
+  "page": "remember",
+  "old": "\"remember\" is a verb.",
+  "new": "\"remember\" is a verb.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"\"remember\"\""
+ },
+ {
+  "page": "person",
+  "old": "Every person is a physical thing.",
+  "new": "Every person is a living thing.",
+  "why": "owner: people are living things",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"living\""
+ },
+ {
+  "page": "living",
+  "old": null,
+  "new": "Every living thing is physical.",
+  "why": "owner: living things are physical (new line)",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"living\""
+ },
+ {
+  "page": "fact",
+  "old": "Every fact is a non-physical thing.",
+  "new": "No fact is physical.",
+  "why": "plainer; same meaning",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"physical\""
+ },
+ {
+  "page": "name",
+  "old": "Every name is a noun.",
+  "new": "Every name is a noun.",
+  "why": "kept; noun has no line yet, so Bigger will ask",
+  "ape": "read, about all of them",
+  "acewiki": "accepted"
+ },
+ {
+  "page": "your",
+  "old": "If a person tells Bigger a fact then \"your\" calls Bigger.",
+  "new": "If a person tells Bigger a fact then \"your\" calls Bigger.",
+  "why": "kept",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"a\""
+ },
+ {
+  "page": "Bigger_ability_remember",
+  "old": "Bigger can remember a fact.",
+  "new": "Bigger can remember a fact.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "Bigger_assignment_remember",
+  "old": "Bigger should remember every fact that is about Bigger.",
+  "new": "Bigger should remember every fact that is about Bigger.",
+  "why": "kept",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"should\""
+ },
+ {
+  "page": "answer",
+  "old": "\"answer\" is a verb.",
+  "new": "\"answer\" is a verb.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"\"answer\"\""
+ },
+ {
+  "page": "my",
+  "old": "If Bigger tells a person a fact then \"my\" calls Bigger.",
+  "new": "If Bigger tells a person a fact then \"my\" calls Bigger.",
+  "why": "kept",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"a\""
+ },
+ {
+  "page": "Bigger_ability_answer",
+  "old": "Bigger can answer a question.",
+  "new": "Bigger can answer a question.",
+  "why": "kept",
+  "ape": "read",
+  "acewiki": "refused at \"can\""
+ },
+ {
+  "page": "Bigger_assignment_answer",
+  "old": "Bigger should answer every question that is about Bigger.",
+  "new": "Bigger should answer every question that is about Bigger.",
+  "why": "kept",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"should\""
+ },
+ {
+  "page": "Bigger_assignment_learn",
+  "old": "Bigger should remember every fact.",
+  "new": "Bigger should remember every fact.",
+  "why": "kept",
+  "ape": "read, about all of them",
+  "acewiki": "refused at \"should\""
+ }
+]

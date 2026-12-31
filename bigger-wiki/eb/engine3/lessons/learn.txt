@@ -1,0 +1,4 @@
+# The learn assignment, for teach mode: it keeps facts about anything, each on the page of its subject.
+# Uses the remember ability. Wording is Claude's, not owner-approved yet.
+page: Bigger_assignment_learn (verb: Bigger_assignment_learns)
+Bigger should remember every fact.
