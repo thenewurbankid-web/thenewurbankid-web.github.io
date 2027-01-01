@@ -8,7 +8,9 @@
 //   { W,                         the wiki: signals words, version, change, lexicon; dump(W) is its plain data (Dump)
 //     teach,                     a teach-mode Session on W
 //     chat() }                   a new chat-mode Session on W, given W's assignment pages in teaching order
-//   openEngine({ fresh: false }) fails with notFresh (nothing is saved between runs). emptyWiki() is an empty wiki alone.
+//   openEngine({ saved }) opens the engine from a saved session (save's text): W is its wiki, teach the loaded session,
+//   and the lesson queue leaves out the lines it kept; openEngine({ fresh: false }) with no saved fails with notFresh.
+//   emptyWiki() is an empty wiki alone.
 //   With base: true (openEngine({ base: true }), emptyWiki({ base: true })) the wiki is made on the base layer
 //   (base/base-words.json, a draft): its base Words are pages that need no definition and can't be changed (baseWord), its
 //   marks are grammar words a line may use with no page, and it is closed: addWord fails (closedWiki), and a line, question
@@ -30,6 +32,23 @@
 //   changed one keeps the mark of the definition it replaces.
 // Session: { W, ace, self, assignments, items, doubts, replies, runs, version, change }; items, doubts, replies and runs are
 //   signals of lists; each press that changes something fires each changed list once, in one batch.
+// Saved (save(S), JSON text; SAVE.version): { version,
+//     wiki: { words,                  the Words in the order they came, each with its article: every Statement with its
+//                                     id, text, kind, code, integrated, meaning and order, in teaching order on its page
+//             next: { word, statement }, deeds, version,
+//             base },                 null, or { words: [base Word ids], marks: [marks], code: [[id, { entry, code, js }]] }
+//     world: { things: [{ name, kinds, notKinds, properties, adjectives, actions, spaces }], kinds, rules: [{ id, neg,
+//              closed }], relations, wordKinds, kindCan, made, plans, lessons: [{ id, doer, verb, gaps }], canBy },
+//                                     each Map as its [key, value] pairs and each Set as its list, in the order they came
+//     session: { assignments, next: { id }, items, doubts, replies, runs, version },
+//     ace }                           null, or { passed: [the lines AceWiki took] }
+//   Every key is in the order the session made it, so the same session always saves to the same text. load(saved, { ace,
+//   self }) gives a session that goes on as the saved one: any press after a load gives what the same press gives after
+//   the presses that made it. A rule's or lesson's code (when, then) is not data: load runs the kept lines' code again
+//   (as a rebuild does) and takes each by its id (one no kept line makes: savedWithoutCode). A version load does not know
+//   is unknownSave. Given an AceWiki client (a fresh gate), load gives it the lines AceWiki took and tells it the wiki in
+//   one call, aceTellWiki(W, ace): each Word it can hold, then each kept line it took, in teaching order, one request
+//   each (Gate2 has no request for many), so a load costs a request per Word and line, not a press. Nothing fires on a load.
 // WaitingItem (a line waiting for the Yes):
 //   { id, said, line, heard, page, onPage, definition, newWords, newForms, kind, statement,  (definition: the Word id it defines, or null)
 //     compose: { steps: [{ part, atom, js }], js, run: { cases: [{ what, got, ok }], ok }, aceWiki: { checked, by | note }, missing },
@@ -82,7 +101,8 @@
 //
 // Calls (each press gives an Effect; a press that can't be made fails with a typed BiggerError { row, args, message } and
 // changes nothing):
-//   openEngine({ fresh, ace })   Engine                       emptyWiki()          a wiki          lessonQueue()   [QueueItem]
+//   openEngine({ fresh, ace, base, saved })   Engine          emptyWiki()          a wiki          lessonQueue()   [QueueItem]
+//   save(S)                      Saved (JSON text)            load(saved, { ace, self })   an Effect of a Session
 //   propose(S, line, { page, replaces })   WaitingItem | Doubt | Run   (replaces: { page, line }, the kept line it changes,
 //                                its page by Word id or by name; a line that is not kept fails with noLine)
 //   keep(S, id)                  WaitingItem (kept; an action: done) | on a LearnItem: Reply | WaitingItem | Doubt
@@ -94,12 +114,12 @@
 //   clear(S)                     the change event (cleared), on a wiki with a base
 //   aceClient(ask)               an AceWiki client on any gate that answers ask(body) with a result (Gate2, or a gate in
 //                                the page): give it to openEngine({ ace }) or newSession(W, { ace })
-import { openEngine, emptyWiki, lessonQueue, propose, keep, drop, correct, pick, remove, ask, clear } from "./session.mjs"
+import { openEngine, emptyWiki, lessonQueue, propose, keep, drop, correct, pick, remove, ask, clear, save, load } from "./session.mjs"
 import { aceClient } from "./acewiki.mjs"
 import { SESSION, DOUBTS } from "./table.mjs"
 
 // the calls a screen may make
-export const CALLS = Object.freeze({ openEngine, emptyWiki, lessonQueue, propose, keep, drop, correct, pick, remove, ask, clear, aceClient })
+export const CALLS = Object.freeze({ openEngine, emptyWiki, lessonQueue, propose, keep, drop, correct, pick, remove, ask, clear, save, load, aceClient })
 // the kinds and states of what the calls give back
 export const KINDS = Object.freeze({
   items: [SESSION.waiting, SESSION.kept, SESSION.dropped, SESSION.done],

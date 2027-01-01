@@ -20,7 +20,16 @@ export async function openEngine4() {
   const W = wiki.emptyWiki()
   // engine4's own AceWiki client, around the plain ask (the TeaVM gate in the page, or a Gate2 on this computer)
   const S = sess.newSession(W, { ace: aw ? acewiki.aceClient(aw.ace) : null, self: SELF })
-  return session4(sess, wiki, W, S, aw)
+  return session4(sess, wiki, W, S, aw, await openShapes())
+}
+
+// the word shapes (the word shapes thread's module, copied unchanged into shapes/): when a line has a word Bigger can't
+// place, they ask one question with the dictionary's chain for it. None where their files can't be read (in Node).
+async function openShapes() {
+  // the module, its word file and its dictionary, next to this file
+  const load = async () => { const m = await import("./shapes/shapes.js"); return m.makeBigger(await m.loadWords(), await m.loadDictionary(), new Map()) }
+  // no word shapes here: the engine alone reads the line
+  return load().catch(() => null)
 }
 
 // a Word's name: its first form that is known (a verb taught by its infinitive has no third singular yet)
@@ -45,8 +54,9 @@ const replacedOut = (W, r) => (r ? { page: pageName(W, r.page), line: r.line } :
 const doubtOut = (W, d) => ({ ...d, options: (d.options || []).map((o) => o.text), page: d.onPage == null ? null : pageName(W, d.onPage) })
 
 // engine4's session behind the screen's calls
-function session4(sess, wiki, W, S, aw) {
-  let teach = true
+function session4(sess, wiki, W, S, aw, shapes) {
+  let teach = true, n = 0
+  const asked = new Map()   // the word shapes' questions: id -> the question, as the chat draws it, and the line it is about
   // the id of the Word whose page has this name
   const pageId = (name) => W.words.value.find((w) => nameOf(w.forms) === name)?.id
   // run one press: give back only the items and questions it made or changed, and its reply; a refusal changes nothing
@@ -62,6 +72,33 @@ function session4(sess, wiki, W, S, aw) {
       trace: out?.compose?.steps ? out.compose.steps.map((s) => `${s.part} \u2192 ${s.js}`) : [],
     }
   }
+  // a word shapes' question as the chat draws it: a question with Yes and No (the chain is in its words)
+  const shapesAsk = (r, line) => {
+    const d = { id: "shapes" + ++n, kind: "dictionary", status: "open", text: r.question, options: ["Yes", "No"], line, page: null, missing: r.missing }
+    asked.set(d.id, d)
+    return { reply: null, waiting: [], doubts: [{ ...d }], trace: ["word shapes: " + (r.missing ?? "") + " (from the dictionary)"] }
+  }
+  // the question is settled with this answer; what the answer made comes with it
+  const settle = (id, answer, out) => {
+    const d = { ...asked.get(id), status: "settled", answer }
+    asked.set(id, d)
+    return { ...out, doubts: [d, ...out.doubts] }
+  }
+  // the Yes or No on a word shapes' question. On a Yes every line of the chain goes through the engine like a taught
+  // line: one the engine takes without a question is kept (the Yes was for the whole chain); one it asks about waits
+  // for the person. Then the line itself is proposed and waits for its own Yes. A No may bring the next question.
+  const shapesAnswer = (id, option) => {
+    const a = shapes.answer(option === "Yes"), line = asked.get(id).line
+    if (a?.waiting) return settle(id, option, shapesAsk(a, line))
+    if (!a?.ok) return settle(id, option, { reply: a?.question ?? null, waiting: [], doubts: [], trace: ["word shapes: nothing kept"] })
+    const outs = (a.kept || []).map((k) => {
+      const o = press(sess.propose(S, k)), w = o.waiting.find((x) => x.status === "waiting")
+      return w && !o.doubts.some((d) => d.status === "open") ? press(sess.keep(S, w.id)) : o
+    })
+    const last = press(sess.propose(S, line)), all = [...outs, last]
+    return settle(id, option, { reply: null, waiting: all.flatMap((o) => o.waiting), doubts: all.flatMap((o) => o.doubts),
+      trace: ["word shapes kept: " + (a.kept || []).join(" "), ...all.flatMap((o) => o.trace)] })
+  }
   return {
     engine: "engine4 session" + (aw ? " + AceWiki (HermiT) clash check" : ", no AceWiki here: lines are not checked for clashes"),
     wiki: "new wiki", canTeach: true,
@@ -76,17 +113,28 @@ function session4(sess, wiki, W, S, aw) {
     queue: () => (sess.lessonQueue ? sess.lessonQueue() : []),
     // the wiki's pages with their lines and code
     dump: () => pagesOf(wiki.dump, W),
-    // send what the person typed: taught in teach mode, asked otherwise
-    tell: (input) => press(teach ? sess.propose(S, input) : sess.ask(S, input)),
+    // send what the person typed: taught in teach mode, asked otherwise. In teach mode the word shapes read it first:
+    // when they ask about a word (with the dictionary's chain), that question is Bigger's answer, with Yes and No
+    tell(input) {
+      if (!teach) return press(sess.ask(S, input))
+      const r = shapes?.reply(input)
+      return r?.waiting ? shapesAsk(r, input) : press(sess.propose(S, input))
+    },
     // the Yes button: the engine keeps a waiting line, makes a change (the new line in, the old one out in one step) or
     // takes out a line the person asked to remove
-    yes: (id) => press(sess.keep(S, id)),
+    // (each line it keeps is also read by the word shapes, so they know the words the wiki knows)
+    yes(id) {
+      const out = press(sess.keep(S, id))
+      const it = S.items.value.find((x) => x.id === id)
+      if (it?.status === "kept" && it.kind !== "remove") shapes?.reply(it.said ?? it.line)
+      return out
+    },
     // the No button: Bigger asks what is wrong
     no: (id) => press(sess.drop(S, id)),
-    // answer a question with the person's own line
-    correct: (doubtId, line) => press(sess.correct(S, doubtId, line)),
-    // press one option of a question, by its text
-    pick: (doubtId, option) => press(sess.pick(S, doubtId, S.doubts.value.find((d) => d.id === doubtId)?.options.findIndex((o) => o.text === option) ?? -1)),
+    // answer a question with the person's own line (for a word shapes' question: the line is taught like any other)
+    correct: (doubtId, line) => asked.has(doubtId) ? settle(doubtId, line, press(sess.propose(S, line))) : press(sess.correct(S, doubtId, line)),
+    // press one option of a question, by its text (a word shapes' question: its Yes or No)
+    pick: (doubtId, option) => asked.has(doubtId) ? shapesAnswer(doubtId, option) : press(sess.pick(S, doubtId, S.doubts.value.find((d) => d.id === doubtId)?.options.findIndex((o) => o.text === option) ?? -1)),
     // ask to take a kept line off a page: the engine's removal item, which waits for the Yes
     remove: (page, line) => press(sess.remove(S, pageId(page), line)),
     // ask to change a kept line: the engine checks the new line as if the old one were gone (questions, code, clash check)
