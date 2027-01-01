@@ -1,6 +1,6 @@
 // block: Parser (APE)
 // in: a line, and a wiki (its Words, through its lexicon)
-// out: an Effect: the reading (tokens, the DRS, what kind of line it is), or a typed BiggerError: refused (the word APE stopped at)
+// out: an Effect: the reading (tokens, the DRS, what kind of line it is, and on a wiki with no base its statement kind), or a typed BiggerError: refused (the word APE stopped at)
 // or unknownWord (the tokens with no Word, and for the first of them only, one question at a time: the Words it could be so that
 // APE reads past it, new Words to propose, or questions such as whether it is a form a Word page does not have yet), or
 // noPageForm (a Word the line uses lacks the form that names its page, such as a verb's infinitive: asked before composing);
@@ -126,7 +126,7 @@ export function readLine(W, line) {
     const tokens = split(line)
     const first = ape(line, W.words.value)
     if (first.ok) pageFormsOf(W, first.drs)
-    if (first.ok) return { line, tokens, drs: first.drs, ...kindOf(first.drs) }
+    if (first.ok) return { line, tokens, drs: first.drs, ...(W.base === null ? kindOf(first.drs) : { kind: kindOf(first.drs).kind }) }
     const lineWords = wordsOf(line), token = firstToken(lineWords, W, first)
     if (token === undefined) fail(ERRORS.refused, { word: first.word })
     const unknown = lineWords.filter((t) => first.unknown.includes(t) || t === token)

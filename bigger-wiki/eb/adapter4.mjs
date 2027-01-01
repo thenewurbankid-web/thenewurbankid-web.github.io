@@ -89,6 +89,10 @@ function session4(sess, wiki, W, S, aw, shapes, { ace = null, reopen = async () 
     asked.set(id, d)
     return { ...out, doubts: [d, ...out.doubts] }
   }
+  // the engine's hints from the word shapes: each word they hold as a thing is a noun (a name of many words gives its last
+  // word), so the Yes on the chain also answers "what is this word?" for those words
+  const thingHints = () => Object.fromEntries((shapes?.known() ?? []).filter((k) => k.senses.some((x) => x.kind === "thing"))
+    .map((k) => [k.word.split(" ").at(-1), "noun"]))
   // the Yes or No on a word shapes' question. On a Yes every line of the chain goes through the engine like a taught
   // line: one the engine takes without a question is kept (the Yes was for the whole chain); one it asks about waits
   // for the person. Then the line itself is proposed and waits for its own Yes. A No may bring the next question.
@@ -96,11 +100,11 @@ function session4(sess, wiki, W, S, aw, shapes, { ace = null, reopen = async () 
     const a = shapesTake(option === "Yes"), line = asked.get(id).line
     if (a?.waiting) return settle(id, option, shapesAsk(a, line))
     if (!a?.ok) return settle(id, option, { reply: a?.question ?? null, waiting: [], doubts: [], trace: ["word shapes: nothing kept"] })
-    const outs = (a.kept || []).map((k) => {
-      const o = press(sess.propose(S, k)), w = o.waiting.find((x) => x.status === "waiting")
+    const hints = thingHints(), outs = (a.kept || []).map((k) => {
+      const o = press(sess.propose(S, k, { newWords: hints, yes: id })), w = o.waiting.find((x) => x.status === "waiting")
       return w && !o.doubts.some((d) => d.status === "open") ? press(sess.keep(S, w.id)) : o
     })
-    const last = press(sess.propose(S, line)), all = [...outs, last]
+    const last = press(sess.propose(S, line, { newWords: hints, yes: id })), all = [...outs, last]
     return settle(id, option, { reply: null, waiting: all.flatMap((o) => o.waiting), doubts: all.flatMap((o) => o.doubts),
       trace: ["word shapes kept: " + (a.kept || []).join(" "), ...all.flatMap((o) => o.trace)] })
   }

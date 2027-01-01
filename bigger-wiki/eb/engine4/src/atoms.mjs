@@ -13,12 +13,12 @@ import { fail } from "./errors.mjs"
 export function world() {
   return { things: new Map(), kinds: new Map(), rules: [], relations: [], wordKinds: new Map(), kindCan: [], made: new Map(), plans: [], lessons: [], canBy: [] }
 }
-// a copy of a world that shares nothing that can change with it (a rule's tests are shared: they never change, and they are
+// a copy of a world that shares nothing that can change with it (a list a thing has as a part is copied too; a rule's tests are shared: they never change, and they are
 // given the world they run on; so are a lesson's). An action is kept by its atom's name, never as a function, so nothing in a copy points back
 // at the world it was copied from.
 export function copyWorld(S) {
   const things = new Map([...S.things].map(([n, t]) => [n, {
-    ...t, kinds: new Set(t.kinds), notKinds: new Set(t.notKinds), properties: new Map(t.properties), adjectives: new Map(t.adjectives), actions: new Map(t.actions), spaces: new Map(t.spaces),
+    ...t, kinds: new Set(t.kinds), notKinds: new Set(t.notKinds), properties: new Map([...t.properties].map(([k, v]) => [k, Array.isArray(v) ? [...v] : v])), adjectives: new Map(t.adjectives), actions: new Map(t.actions), spaces: new Map(t.spaces),
   }]))
   return {
     things, kinds: new Map(S.kinds), rules: S.rules.map((r) => ({ ...r })), relations: S.relations.map((r) => [...r]),

@@ -14,7 +14,9 @@ import { Effect } from "effect"
 import { A, copyWorld } from "./atoms.mjs"
 import { attempt, fail, say } from "./errors.mjs"
 import { aceCheck } from "./acewiki.mjs"
-import { ERRORS, APE_PAGES, JS, RUN, CASES, ACEWIKI, ATOMS, ACTION, DRS, ONE, LESSON } from "./table.mjs"
+import { ERRORS, APE_PAGES, JS, RUN, CASES, ACEWIKI, ATOMS, ACTION, DRS, ONE, LESSON, LISTS } from "./table.mjs"
+import { listSenses } from "./compose.mjs"
+import { phrase } from "./reply.mjs"
 import { readLine } from "./read.mjs"
 
 // the errors that are questions for the person ("Which cup do you mean?"): a try stops with them, so Bigger asks
@@ -88,8 +90,10 @@ export function answerOn(S, composed) {
       c.got = A[k](...v)
       return c.got
     }]))
-    const values = composed.steps.map((s) => compile(s.js)(noting, S, undefined))
-    return { js: composed.js, value: values.at(-1), calls }
+    const values = composed.steps.map((s) => compile(s.js)(noting, S, undefined)), reply = composed.steps.at(-1).reply
+    // what a reply of base code says, each of its values by its code, on the world the question ran on
+    const said = reply === undefined ? null : { says: reply.says, value: values.at(-1), args: Object.fromEntries(Object.entries(reply.args).map(([k, js]) => [k, compile(js)(A, S, undefined)])) }
+    return { js: composed.js, value: values.at(-1), calls, said }
   })
 }
 // run one step of an assignment page's should-line on a chat run R (its world R.S, its value, its wiki side): what it gives
@@ -100,21 +104,33 @@ export function runStep(R, step) {
 // values of its parts, and each change it makes itself (a call of an atom with CASES rows, its lessons' calls too, through
 // the atoms in use). Each lesson run that makes changes is a step, in order: n; sentence, the doing said from the lesson's
 // own line with the values filled in (sentenceOf); result, each change said by its atom's ATOMS says row; js, the changes'
-// code, which the Yes runs; done (false). What can't be said that way is cannotSay: Bigger does not do what it can't say
+// code, which the Yes runs; done (false). What can't be said that way is cannotSay: Bigger does not do what it can't say.
+// A lesson made of base code (the list model) changes a place's lists: each list it changed is a change too, made by a set
+// call with the list's new items and said by each thing it put in or took out (listChanges)
 export function planOf(W, composed) {
   return attempt(() => {
     const runs = [], open = [], S = copyWorld(W.world)
     pagesOn(S, W.words.value)
+    // the lists as they were when the last lesson run began or ended
+    let lists = listsOn(S)
+    // note each change to a list since then as the open run's, and look again
+    const noted = () => {
+      const now = listsOn(S)
+      if (open.length > 0) open.at(-1).changes.push(...listChanges(W, lists, now))
+      lists = now
+    }
     // each lesson on the copy, noting its run while it runs
     S.lessons = S.lessons.map((l) => ({ ...l, then: (T, v, w) => {
       const run = { lesson: l, values: v, changes: [] }
+      noted()
       runs.push(run)
       open.push(run)
       l.then(T, v, w)
+      noted()
       open.pop()
     } }))
     inUse.atoms = Object.fromEntries(Object.keys(A).map((k) => [k, (...v) => {
-      if (CASES[k]?.length > 0) open.at(-1).changes.push([k, v.slice(1)])
+      if (CASES[k]?.length > 0 && !(k === AT.set && Array.isArray(v[3]))) open.at(-1).changes.push([k, v.slice(1)])
       return A[k](...v)
     }]))
     try {
@@ -123,9 +139,27 @@ export function planOf(W, composed) {
       inUse.atoms = A
     }
     return runs.filter((r) => r.changes.length > 0).map((r, i) => ({
-      n: i + 1, sentence: sentenceOf(W, r), result: r.changes.map(([atom, values]) => resultOf(atom, values)).join(ACTION.joiner),
+      n: i + 1, sentence: sentenceOf(W, r), result: r.changes.map(([atom, values, said]) => said ?? resultOf(atom, values)).join(ACTION.joiner),
       js: r.changes.map(([atom, values]) => call(atom, values.map((v) => JSON.stringify(v)))).join(JS.then), done: false,
     }))
+  })
+}
+// every list a thing has on a world (a part whose value is a list): [the thing, the part, its items], the items copied
+function listsOn(S) {
+  return [...S.things.values()].flatMap((t) => [...t.properties].filter(([, v]) => Array.isArray(v)).map(([part, v]) => [t.name, part, [...v]]))
+}
+// the changes to the lists between two looks (listsOn): for each list whose items changed, the set call that makes it so
+// (what the Yes runs), said by each thing now in it or no longer in it (LISTS into and outOf, with the preposition of the
+// list's sense: a lesson changes a list only through one, saysInList)
+function listChanges(W, before, now) {
+  const senses = listSenses(W)
+  return now.flatMap(([place, part, items]) => {
+    const was = before.find((b) => b[0] === place && b[1] === part)?.[2] ?? []
+    const into = items.filter((x) => !was.includes(x)), out = was.filter((x) => !items.includes(x))
+    if (into.length + out.length === 0) return []
+    const way = senses.find((x) => x.list === part && x.way !== null).way
+    const said = [...into.map((x) => say(LISTS.into, { thing: phrase(W.world, x), way, place: phrase(W.world, place) })), ...out.map((x) => say(LISTS.outOf, { thing: phrase(W.world, x), way, place: phrase(W.world, place) }))]
+    return [[AT.set, [place, part, items], said.join(ACTION.joiner)]]
   })
 }
 // a change said in words: by its atom's ATOMS says row, with the change's values by place
@@ -192,7 +226,7 @@ function holds(S, thenJs, x) {
 }
 // a step's cases, each on a world of its own, from its atom's CASES rows (an atom with no row is a question's: the answer row)
 function casesOf(W, s, worlds) {
-  const rows = CASES[atomOf(s)] ?? RUN.answer
+  const rows = CASES[atomOf(s)] ?? (s.base === undefined ? RUN.answer : RUN.base)
   const fresh = JSON.stringify(RUN.fresh), other = JSON.stringify(RUN.other)
   // where each kind of case runs: a fresh copy, set up as the row says (the real world is only read by a probe)
   const places = {

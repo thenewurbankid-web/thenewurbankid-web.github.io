@@ -148,6 +148,7 @@ export const ERRORS = Object.freeze({
   baseWord: { says: ["\"", { arg: "word" }, "\" is a base word: its meaning is its code, so no line or form can change it."] },
   notInWiki: { says: ["\"", { arg: "word" }, "\" has no page in the wiki and is not a base word, so Bigger can't use it yet. What is \"", { arg: "word" }, "\"?"] },
   circle: { says: ["This definition goes round in a circle: ", { arg: "list" }, "."] },
+  noEnd: { says: ["What is \"", { arg: "word" }, "\"? No line leads it to what Bigger does yet: ", { arg: "list" }, "."] },
   noQuantifier: { says: ["\"", { arg: "quantifier" }, "\" is not a way to compare numbers."] },
 })
 
@@ -210,12 +211,23 @@ export const APE = Object.freeze({ stop: "<>", unseen: "#" })
 export const PROPOSE = Object.freeze({ kinds: ["noun", "adjective", "trverb", "ivverb", "dvverb", "preposition", "propername"], most: 12, forms: 6 })
 
 // What a read line is, by the DRS APE gives: the first row whose condition stands at the top of the DRS (null: any other line),
-// and the kind of AceWiki statement it is (null: not a statement for the wiki).
+// and, on a wiki with no base, the kind of AceWiki statement it is (null: not a statement for the wiki). On a base wiki the
+// kind only names the page the reading loop starts at (the base file's lines), and ENDS says the statement.
 export const LINE_KINDS = Object.freeze({
   question: { drs: "question", statement: "question" },
   command: { drs: "command", statement: null },
   rule: { drs: "=>", statement: "declaration" },
   fact: { drs: null, statement: "declaration" },
+})
+
+// What a line on a base wiki ends in (the reading loop, lineEnd in src/wiki.mjs): the action of the base Word its chain of
+// definitions reaches (the base file's action), and the kind of AceWiki statement a line with that action is (null: not a
+// statement for the wiki). answer: Bigger answers it (a question); save: it is kept after the Yes (a fact or a rule); do:
+// Bigger does it after the Yes (a command). On a wiki with no base, LINE_KINDS says it instead.
+export const ENDS = Object.freeze({
+  answer: { statement: "question" },
+  save: { statement: "declaration" },
+  do: { statement: null },
 })
 
 // Questions Bigger asks the person while reading.
@@ -229,7 +241,7 @@ export const QUESTIONS = Object.freeze({
 export const DRS = Object.freeze({
   drs: "drs", object: "object", property: "property", predicate: "predicate", relation: "relation", modifier: "modifier_pp",
   query: "query", named: "named", string: "string", rule: "=>", not: "-", can: "can", should: "should", question: "question",
-  command: "command", be: "be", exactly: "eq", howMany: "howm", something: "something",
+  command: "command", be: "be", exactly: "eq", howMany: "howm", what: "what", where: "where", something: "something", at: "/",
 })
 
 // What each part of a DRS is called in a step's part, which of its values is its word (null: none), and the Word types its word
@@ -316,6 +328,12 @@ export const JS = Object.freeze({
   comma: ", ",
   block: { says: ["{ ", { arg: "body" }, " }"] },
   isTrue: { says: [{ arg: "value" }, " === true"] },
+  choose: { says: ["(", { arg: "test" }, " ? ", { arg: "yes" }, " : ", { arg: "no" }, ")"] },
+  filter: { says: [{ arg: "list" }, ".filter((", { arg: "thing" }, ") => ", { arg: "body" }, ")"] },
+  pairs: { says: [{ arg: "list" }, ".map((", { arg: "thing" }, ") => [", { arg: "way" }, ", ", { arg: "thing" }, "])"] },
+  spread: { says: ["[", { arg: "lists" }, "]"] },
+  spreadOne: { says: ["...", { arg: "list" }] },
+  or: " || ",
   world: "S", run: "R", thing: "x", other: "y", quote: "\"",
   and: " && ", then: "; ", line: ";\n", plus: " + ", space: " ", yes: "true",
 })
@@ -334,6 +352,7 @@ export const RUN = Object.freeze({
   instead: { step: "plan" },
   ranInto: { says: ["the line ran into: ", { arg: "error" }] },
   answer: [{ on: "after", what: ["the question is answered on the copy"], answer: true }],
+  base: [{ on: "after", what: ["its base code runs on the copy"], answer: true }],
 })
 
 // The cases of each atom a line's step calls: where the probe runs (on: before or after the line, on the real world, on a
@@ -489,6 +508,7 @@ export const DOUBTS = Object.freeze({
   missingForm: { kind: "missing form", answers: true },
   noLesson: { kind: "no lesson" },
   circle: { kind: "circle" },
+  noEnd: { kind: "gap" },
   notInWiki: { kind: "not in wiki" },
   whichWay: { kind: "which way", says: ["Should ", { arg: "doer" }, " ", { arg: "verb" }, " it ", { arg: "options" }, "?"] },
   wrongKind: { kind: "wrong kind" },
@@ -599,6 +619,36 @@ export const LEARN = Object.freeze({
 
 // The base layer a new wiki can be made on (baseWiki in src/wiki.mjs): its file, the owner's draft until approved.
 export const BASE = Object.freeze({ path: "../base/base-words.json" })
+
+// ---- The list model on a base wiki (src/compose.mjs, src/run.mjs, src/reply.mjs) ----
+
+// A place holds its things in named lists (its inside, its top, its underside: nouns taught as kinds of list), and a
+// taught line says which list a preposition or a verb reaches: a list sense ("If a thing is in a place then the inside of
+// the place has the thing.", "If X contains a thing then the inside of X has the thing."). Lines and questions that use
+// that preposition or verb are then composed from the base Words' code rows, never from a place atom. code: the base
+// Words the model is made of, each by its jstranslator entry (the row's entry in base/base-words.json): includes (a list
+// has an item), push (an item is added), filter (an item is taken out), member (a part of a thing), assign (a part is
+// set), own (a thing has a part), empty (a new list), length (how many), instance (a thing is of a kind), things (the
+// world's things: the thing Word's code, the one base row not in the library, which lists a Map's keys). Nothing here
+// is a word: the words and the lists come from the taught lines.
+// into and outOf: how a plan says a change a base-code step makes to a list (an item is now in it, or no longer), with
+// the thing, the way (the sense's preposition, or its verb) and the place; replies: how a question answered from a
+// list is worded (isIn: is the thing there; holds: does the place do the sense's verb to it; whatIn: what the list
+// holds; countIn: how many of a kind it holds; whereIs: every place whose list holds the thing, each said by at, its way
+// and the place; a thing in no list has no reply, so Bigger says it does not know).
+export const LISTS = Object.freeze({
+  code: { includes: "api.method.includes", push: "api.method.push", filter: "api.method.filter", member: "expr.member", assign: "expr.assign", own: "op.in", empty: "expr.array.empty", length: "api.member.length", instance: "op.instanceof", things: "map.keys" },
+  into: { says: [{ arg: "thing" }, " is ", { arg: "way" }, " ", { arg: "place" }, "."] },
+  outOf: { says: [{ arg: "thing" }, " is not ", { arg: "way" }, " ", { arg: "place" }, "."] },
+  replies: {
+    isIn: { yes: [{ arg: "thing" }, " is ", { arg: "way" }, " ", { arg: "place" }, "."], no: [{ arg: "thing" }, " is not ", { arg: "way" }, " ", { arg: "place" }, "."] },
+    whatIn: { one: [{ arg: "value" }, " is ", { arg: "way" }, " ", { arg: "place" }, "."], known: [{ arg: "value" }, " are ", { arg: "way" }, " ", { arg: "place" }, "."], none: ["Nothing is ", { arg: "way" }, " ", { arg: "place" }, "."] },
+    holds: { yes: [{ arg: "place" }, " ", { arg: "verb" }, " ", { arg: "thing" }, "."], no: [{ arg: "place" }, " does not ", { arg: "way" }, " ", { arg: "thing" }, "."] },
+    countIn: { one: [{ arg: "value" }, " ", { arg: "kind" }, " is ", { arg: "way" }, " ", { arg: "place" }, "."], known: [{ arg: "value" }, " ", { arg: "kinds" }, " are ", { arg: "way" }, " ", { arg: "place" }, "."] },
+    whereIs: { one: [{ arg: "thing" }, " is ", { arg: "value" }, "."], known: [{ arg: "thing" }, " is ", { arg: "value" }, "."] },
+  },
+  at: { says: [{ arg: "way" }, " ", { arg: "place" }] },
+})
 
 // A saved session (save and load in src/session.mjs): the version of its plain data. A loaded session opens only this version.
 export const SAVE = Object.freeze({ version: 1 })

@@ -4,7 +4,7 @@
 // preview(): the wiki as it would be with a waiting line's new Words and forms (read only); keepLine and removeLine: a Yes, or a
 // line taken out, each as one change with the world the step runner made for it; learnWords: new Words and forms alone (the
 // Yes on what a question or a request taught); baseWiki: a new wiki on the base layer (closed, with protected base Words);
-// gateLine: the store's gate for a line on such a wiki (closed wiki, base Words, the circle of definitions); clearWiki;
+// lineEnd: what a line on such a wiki ends in (the reading loop: answer, save or do, and the chain of Words to it); gateLine: the store's gate for a line on such a wiki (closed wiki, base Words, the circle of definitions); clearWiki;
 // wikiData and wikiOf: a wiki as plain data and back (a saved session)
 // The empty wiki and its store of Words, in the step-1 model (model.mjs). Every change is an Effect: it checks first, and
 // only when every check holds it changes the store, all in one batch, so each signal fires once per real change and never
@@ -35,19 +35,28 @@ function withStatements(w, change) {
 // is a word of APE's own grammar that a line may use with no page. Such a wiki is closed (see gateLine and addWord). Every
 // row says its code: entry, the jstranslator entry it stands for, and code, the text row its JavaScript is composed from
 // (both null for a word the library has no entry for); a row without them, or with one and not the other, is noBaseCode.
-// The wiki keeps each base Word's code by its id (base.code), with its JavaScript as it reads (js)
-export function baseWiki(rows) {
+// The wiki keeps each base Word's code by its id (base.code), with its JavaScript as it reads (js). A row with no word
+// (word: null) is a code row only: no page and no mark. A Word's code may be such a row's, with some of its args filled in
+// ({ row, args }: the thing row's code is the Map-keys row's, with its map the world's things). A row with action is a base
+// Word a chain of definitions ends at (lineEnd), and lines names the page each kind of line starts at
+export function baseWiki({ words: rows, lines }) {
   const bad = rows.find((r) => r.entry === undefined || (r.entry === null) !== (r.code === null))
   if (bad !== undefined) fail(ERRORS.noBaseCode, { word: bad.word })
-  const W = emptyWiki(), pages = rows.filter((r) => r.mark === undefined)
+  const W = emptyWiki(), pages = rows.filter((r) => r.mark === undefined && r.word !== null).map((r) => ({ ...r, code: codeRow(rows, r.code) }))
   W.words.value = pages.map((r, i) => word({ id: i + 1, type: r.type, forms: r.forms }))
   W.next.word = pages.length + 1
   W.base = {
     words: new Set(W.words.value.map((w) => w.id)),
     marks: new Set(rows.filter((r) => r.mark !== undefined).flatMap((r) => r.mark).map((m) => m.toLocaleLowerCase(READING.locale))),
-    code: new Map(pages.map((r, i) => [i + 1, { entry: r.entry, code: r.code, js: r.code === null ? null : codeText(r.code) }])),
+    code: new Map(pages.map((r, i) => [i + 1, { entry: r.entry, code: r.code, js: r.code === null ? null : codeText(r.code), ...(r.action === undefined ? {} : { action: r.action }) }])),
+    lines,
   }
   return W
+}
+// a base row's code row: its own, or the code row it names with those args filled in (each by its parts)
+function codeRow(rows, code) {
+  if (code?.row === undefined) return code
+  return rows.find((r) => r.n === code.row).code.flatMap((part) => code.args[part.arg] ?? [part])
 }
 // a base code row's JavaScript as it reads, composed by the text-row composer with each value named by its own name
 // ("list.includes(item)")
@@ -88,6 +97,42 @@ function gated(W, { text, page = null, definition = null, newWords = [], newForm
 function usesOf(W, lexicon, own, text) {
   return [...new Set(wordsOutsideQuotes(text).filter((t) => lexicon.has(t)).map((t) => lexicon.get(t).word))].filter((id) => id !== own && !W.base.words.has(id))
 }
+// The reading loop on a base wiki: what a read line of this kind ends in. The page its kind starts at (base lines) is
+// opened, and its definitions are followed (each by its leads: the Words of its then-part, in the order the line says
+// them), word by word, each Word once, down to a base Word with an action (answer, save or do). own: the line itself when
+// it defines a Word ({ word, leads }), which counts as a definition of that Word (so the line that teaches "fact" is read
+// by its own chain). It gives the action and the chain (the Words on the way, by name). A line
+// whose chain reaches no action is a gap (noEnd): it names the first Word on the way that has no definition (the start
+// page, when every way ends at a base Word with no action, or when no Word has that page yet), with the chain to it
+export function lineEnd(W, kind, own = null) {
+  return attempt(() => {
+    const start = W.base.lines[kind], found = W.lexicon.value.get(start)
+    if (found === undefined) fail(ERRORS.noEnd, { word: start, list: start })
+    const seen = new Set(), gaps = []
+    // these Words by name
+    const named = (ids) => ids.map((id) => nameOf(W.words.value.find((w) => w.id === id)))
+    // the way from this Word to a base Word with an action, after these Words: the Words on it, or null
+    const walk = (id, way) => {
+      const here = [...way, id]
+      if (W.base.code.get(id)?.action !== undefined) return here
+      if (seen.has(id)) return null
+      seen.add(id)
+      const leads = [...definitionsOf(W, id), ...(own?.word === id ? [own.leads] : [])]
+      if (leads.length === 0 && !W.base.words.has(id)) gaps.push(here)
+      return [...new Set(leads.flat())].filter((next) => next !== id).reduce((got, next) => got ?? walk(next, here), null)
+    }
+    const end = walk(found.word, [])
+    if (end === null) {
+      const at = gaps[0] ?? [found.word]
+      fail(ERRORS.noEnd, { word: named(at).at(-1), list: named(at).join(READING.listJoiner) })
+    }
+    return { action: W.base.code.get(end.at(-1)).action, chain: named(end) }
+  })
+}
+// the leads of the definitions kept on a Word's page, in the order of their meanings
+function definitionsOf(W, id) {
+  return W.words.value.find((w) => w.id === id).article.statements.filter((s) => s.meaning !== null).sort((a, b) => a.meaning - b.meaning).map((s) => s.leads)
+}
 // a definition of the Word own may not lead back to it through the definitions kept (only definitions are followed): the
 // circle error says the Words on the way ("doubt, truth, doubt"). The kept definitions never make a circle, as each passed this
 function circle(W, words, lexicon, own, text) {
@@ -114,10 +159,10 @@ export function emptyWiki() {
   }
 }
 // a wiki as plain data (a saved session): its Words with their articles (each Statement with its id, code and order), the
-// next ids, the deeds, its version, and its base (the base Word ids, the marks, and each base Word's code by its id; null
+// next ids, the deeds, its version, and its base (the base Word ids, the marks, each base Word's code by its id, and the start pages; null
 // for a wiki with no base). The world is saved on its own (worldData)
 export function wikiData(W) {
-  const base = W.base === null ? null : { words: [...W.base.words], marks: [...W.base.marks], code: [...W.base.code] }
+  const base = W.base === null ? null : { words: [...W.base.words], marks: [...W.base.marks], code: [...W.base.code], lines: W.base.lines }
   return { words: W.words.value, next: W.next, deeds: W.deeds, version: W.version.value, base }
 }
 // a wiki from its plain data (wikiData), with an empty world until the world is loaded; its change event is none yet
@@ -127,7 +172,7 @@ export function wikiOf(data) {
   W.version.value = data.version
   W.next = { ...data.next }
   W.deeds = data.deeds
-  W.base = data.base === null ? null : { words: new Set(data.base.words), marks: new Set(data.base.marks), code: new Map(data.base.code) }
+  W.base = data.base === null ? null : { words: new Set(data.base.words), marks: new Set(data.base.marks), code: new Map(data.base.code), lines: data.base.lines }
   return W
 }
 // make one real change: the new Words, one more version, and the change event, all at once
@@ -210,10 +255,10 @@ function wordsWith(W, { newWords, newForms }) {
   })
   return [...filled, ...newWords.map((n, i) => word({ id: W.next.word + i, type: n.type, forms: n.forms }))]
 }
-// the wiki as it would be with these new Words and forms: the same world and atoms, read only (nothing is saved)
+// the wiki as it would be with these new Words and forms: the same world, atoms and base, read only (nothing is saved)
 export function preview(W, pending) {
   const words = signal(wordsWith(W, pending))
-  return { atoms: W.atoms, world: W.world, next: W.next, words, version: W.version, change: W.change, lexicon: computed(() => lexiconOf(words.value)) }
+  return { atoms: W.atoms, world: W.world, next: W.next, base: W.base, words, version: W.version, change: W.change, lexicon: computed(() => lexiconOf(words.value)) }
 }
 // the Words with these new forms and new Words, once every check holds: a new form goes in a place its Word has empty, and
 // no spelling may belong to two Words (else noSuchWord, formTaken or duplicateWord)
@@ -250,14 +295,14 @@ export function learnWords(W, { newWords, newForms }) {
 // A spelling may stand in more than one place of one Word ("set" is its infinitive and its past participle), never in two Words.
 // replacing (a changed line): the kept line it takes the place of (its Statement id), which of the other kept lines hold in
 // the world rebuilt without it (holding), all in the same one change: the old line goes out and the new one comes in.
-export function keepLine(W, { newWords, newForms, page, text, kind, code, definition = null }, world, replacing = null) {
+export function keepLine(W, { newWords, newForms, page, text, kind, code, definition = null, leads = [] }, world, replacing = null) {
   return attempt(() => {
     if (W.base !== null) gated(W, { text, page, definition, newWords, newForms, replaces: replacing }, [])
     const words = without(W, claimed(W, newWords, newForms), replacing)
     if (!words.some((w) => w.id === page)) fail(ERRORS.noSuchWord, { id: page })
     const meaning = definition === null ? null : meaningOf(W, words, page, replacing)
     const order = replacing === null ? W.next.statement : keptStatement(W, replacing.id).order
-    const s = { ...statement({ id: W.next.statement, text, kind, code, meaning, order }), integrated: world !== null }
+    const s = { ...statement({ id: W.next.statement, text, kind, code, meaning, order }), integrated: world !== null, ...(definition === null ? {} : { leads }) }
     W.next.word = W.next.word + newWords.length
     W.next.statement = W.next.statement + 1
     W.world = world ?? (replacing === null ? W.world : replacing.world)

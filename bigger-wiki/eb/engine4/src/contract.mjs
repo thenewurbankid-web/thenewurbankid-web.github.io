@@ -20,10 +20,38 @@
 //   rule has meaning null); one whose words lead back to its Word opens a "circle" doubt ("doubt, truth, doubt").
 //   clear(S) keeps only the base Words (taught Words, lines, world and deeds go; waiting items are dropped, open questions
 //   settled). A wiki with no base has none of these gates, so old wikis and saved presses work as before.
+//   The list model (a base wiki whose base has every code row LISTS names): a place's things are in its named lists (its
+//   inside, top and underside, taught as kinds of list: "Every inside is a list."), and a list sense says which list a
+//   preposition or a verb reaches ("If a thing is in a place then the inside of the place has the thing.", on the page
+//   the teacher names; "If X contains a thing then the inside of X has the thing."). After it, "N is in M" in a lesson's
+//   then-part or a fact puts N in M's list (or takes it out: "is not in"), in a test or a question it asks whether the list
+//   has N, "What is in M?" gives the list, "How many Ks are in M?" counts its Ks and "Where is N?" gives every place
+//   whose list has N, each with its way ("Cuppy is in Boxy and on Table."; in no list: no answer): all composed from the
+//   base Words' code rows, with no place atom. The world's things (an "every" in a test, a rule of two things, "Where")
+//   are the thing Word's code: the base file's one code row with no word and no jstranslator entry, which lists a Map's
+//   keys ([...S.things.keys()]), never thingsAt. Such a step has atom null and base (the jstranslator entries it is made of); a sense
+//   step also has sense { way, verb, list }, and a question's last step reply { says, args } (the LISTS replies row, and
+//   each value's code). An action's plan says each list change as its own result ("Cuppy is in Boxy.", LISTS into and
+//   outOf), and its js sets the list to its new items, so Bigger still says every step and waits for the Yes. A
+//   preposition with no sense is composed as before, and a wiki with no base never has the list model.
+//   The reading loop (a base wiki): what a line ends in is read from the wiki, not picked by code. Its kind (APE's
+//   reading: a question, a command, a rule or a fact) names the page it starts at (the base file's lines: "question",
+//   "command", and "fact" for a fact and a rule). That page's definitions are followed, each by its leads (the Words of
+//   its then-part, in the order the line says them; a definition keeps them as leads), word by word, each Word once
+//   (the owner's "Every question is a thing that checks a doubt." goes question, check, confirm, find, get), down to a
+//   base Word with an action (the base file: get ends in answer, set in save, do in do). answer:
+//   Bigger answers it (ask); save: it waits for the Yes and is kept; do: a command, planned and done after the Yes. The
+//   line that defines a Word counts as that Word's definition, so the first line of "fact" ("Every fact is a thing that
+//   sets a value.") is read by its own chain. An item or a reply has ends: { action, chain } (chain: the Words on the way,
+//   "fact, set"). A line whose chain reaches no action opens a "gap" doubt (token: the first Word on the way with no
+//   definition, or the start page when there is none or every way ends at a base Word with no action: 'What is "fact"?
+//   No line leads it to what Bigger does yet: fact.'); its answer is a line, proposed in its place (a definition for that
+//   page). So a new base wiki first needs the three pages; clear takes them out with the other taught lines. A wiki with
+//   no base keeps LINE_KINDS, and its items and replies have no ends.
 // Dump (dump(W), plain data, one entry per page in the order the Words came): on a wiki with no base,
 //   [{ id, type, forms, aceWiki, lines: [{ id, text, kind, code, integrated }] }] (unchanged); on a wiki with a base,
 //   [{ id, type, forms, aceWiki, base,                (base: true for a base Word)
-//      code,                                          (a base Word's { entry, code, js }: its jstranslator entry, code row and JavaScript; null on a taught page)
+//      code,                                          (a base Word's { entry, code, js, action }: its jstranslator entry, code row, JavaScript and the action a chain ends in there; null on a taught page)
 //      definitions: [{ meaning, line, id }],          (the page's definitions, by their meaning marks 1, 2 ...)
 //      instructions: { needs: [{ line }],             (the lines of an ability page: what a run needs)
 //                      steps: [{ line }] },           (the lines of an assignment page: the steps it runs)
@@ -34,9 +62,11 @@
 //   signals of lists; each press that changes something fires each changed list once, in one batch.
 // Saved (save(S), JSON text; SAVE.version): { version,
 //     wiki: { words,                  the Words in the order they came, each with its article: every Statement with its
-//                                     id, text, kind, code, integrated, meaning and order, in teaching order on its page
+//                                     id, text, kind, code, integrated, meaning and order (and leads on a definition),
+//                                     in teaching order on its page
 //             next: { word, statement }, deeds, version,
-//             base },                 null, or { words: [base Word ids], marks: [marks], code: [[id, { entry, code, js }]] }
+//             base },                 null, or { words: [base Word ids], marks: [marks], code: [[id, { entry, code, js,
+//                                     action }]] (action only on a base Word a chain ends at), lines: { kind: page } }
 //     world: { things: [{ name, kinds, notKinds, properties, adjectives, actions, spaces }], kinds, rules: [{ id, neg,
 //              closed }], relations, wordKinds, kindCan, made, plans, lessons: [{ id, doer, verb, gaps }], canBy },
 //                                     each Map as its [key, value] pairs and each Set as its list, in the order they came
@@ -50,7 +80,7 @@
 //   one call, aceTellWiki(W, ace): each Word it can hold, then each kept line it took, in teaching order, one request
 //   each (Gate2 has no request for many), so a load costs a request per Word and line, not a press. Nothing fires on a load.
 // WaitingItem (a line waiting for the Yes):
-//   { id, said, line, heard, page, onPage, definition, newWords, newForms, kind, statement,  (definition: the Word id it defines, or null)
+//   { id, said, line, heard, page, onPage, definition, newWords, newForms, kind, statement, ends,  (definition: the Word id it defines, or null; ends: on a base wiki only)
 //     compose: { steps: [{ part, atom, js }], js, run: { cases: [{ what, got, ok }], ok }, aceWiki: { checked, by | note }, missing },
 //     plan, asks, action, replaces, status: waiting | kept | dropped, kept }  (kept: the Statement id, after the Yes; action: { doer, verb } on an action, else null)
 //   replaces: for a changed line ("take out the line … and keep this one"), the kept line it takes the place of,
@@ -80,7 +110,8 @@
 //   change, nothing else) and carries on with the line: a question (carry ask) gives its Reply or a Doubt, a request its
 //   action (WaitingItem) or a Doubt; then is that one's id. Its No is the usual one ("What is wrong?").
 // Doubt (a question Bigger asks): { id, kind, answers, text, status: open | settled, by, about, token, options, missing, ran: { js, value },
-//   pending, onPage, line, said, carry }. kind is one of KINDS.doubts. carry: ask when the line was asked (an answer to a
+//   pending, onPage, line, said, carry, hint, hints }. kind is one of KINDS.doubts. hint: on a question the screen's hint
+//   answered, { type, yes }; hints: the screen's hints a question carries on (both only when the screen sent hints). carry: ask when the line was asked (an answer to a
 //   question about its words carries on to answer it), else null. An option is { text, take } for a word, { text, wrong } for a
 //   clash. missing: for a "not composed" doubt, the parts of the line no row uses ([] for the rest). answers: an answer line ('"has" is a form of "have".') may settle it. A "no line" doubt is Bigger's own open
 //   question about a Word whose page has no line: it is never filled in; a line given for it is proposed on that page.
@@ -89,7 +120,7 @@
 //   has) offers the line again with it. With about null, it asks a form Bigger needs before it goes on: the infinitive of a
 //   verb a line uses (never composed without it), or the form a reply says a Word by (a verb's third singular).
 //   A "no lesson" doubt: a request whose verb no kept lesson does ('How does Bigger drop? No lesson says it yet.').
-// Reply: { id, kind: reply, said, line, heard, worded, reply, replyJs: { js, value }, compose: { steps, js } }
+// Reply: { id, kind: reply, said, line, heard, worded, reply, replyJs: { js, value }, compose: { steps, js }, ends }  (ends: on a base wiki only)
 // Run (chat mode): { id, kind: run, said, steps: [{ page, line, js, ability, value }], made: [ids of items, doubts, replies] }
 // QueueItem: { id, page, line, why } and, on a line engine4 reworded, was (the line it replaces) and approved (the owner's yes);
 //   on a sense of a page, sense. lessonQueue(): the 34, then the 38, in teaching order, the opened engine's kept lines left out
@@ -103,8 +134,17 @@
 // changes nothing):
 //   openEngine({ fresh, ace, base, saved })   Engine          emptyWiki()          a wiki          lessonQueue()   [QueueItem]
 //   save(S)                      Saved (JSON text)            load(saved, { ace, self })   an Effect of a Session
-//   propose(S, line, { page, replaces })   WaitingItem | Doubt | Run   (replaces: { page, line }, the kept line it changes,
-//                                its page by Word id or by name; a line that is not kept fails with noLine)
+//   propose(S, line, { page, replaces, newWords, yes })   WaitingItem | Doubt | Run   (replaces: { page, line }, the kept
+//                                line it changes, its page by Word id or by name; a line that is not kept fails with noLine)
+//                                newWords: the screen's hints, a map { word: word type } ({ dog: "noun" }, the WORD_TYPES
+//                                names), sent after the owner said Yes to a whole dictionary chain; yes: that Yes (any value
+//                                the screen names it by). For each new word of the line, when exactly one option of Bigger's
+//                                question about it is of the hinted type (a new Word of it, or a form of a Word of it), that
+//                                option is taken and Bigger does not ask: the Doubt is kept, settled, with hint: { type,
+//                                yes }. A hint that fits no option or several is asked as ever. Options are matched by word
+//                                type, never by their text. The hints go on with the line's questions (an answer to one
+//                                carries them to the next word); a verb's other forms (its infinitive) are still asked, as
+//                                a word type does not name them. The line still waits for the Yes.
 //   keep(S, id)                  WaitingItem (kept; an action: done) | on a LearnItem: Reply | WaitingItem | Doubt
 //                                | on a RemoveItem: the item, kept, with removed
 //   drop(S, id)                  Doubt ("What is wrong?") | on an action: the item, dropped, with reply
