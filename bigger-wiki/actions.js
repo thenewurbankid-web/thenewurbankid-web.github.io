@@ -3,8 +3,8 @@
 // comes back into the signals. Failures are typed (errors.js) and shown as notes, never as a reply from Bigger.
 import { Effect } from "effect"
 import { signal } from "@preact/signals-core"
-import { S, set, say, apply } from "./store.js"
-import { keepStep, stepsKept } from "./keep.js"
+import { S, set, say, apply, openItems } from "./store.js"
+import { keepStep, stepsKept, keepPages } from "./keep.js"
 import { Busy } from "./errors.js"
 const backend = signal(null)
 // choose where the engine's answers come from
@@ -20,34 +20,51 @@ const failNote = {
   // this browser would not keep the step
   CannotKeep: (e) => "This browser would not keep the step: " + e.message,
 }
-// one step: send it to the engine and store what comes back (again: a kept step run once more, not kept twice)
+// one step: send it to the engine and store what comes back (again: a kept step run once more, not kept twice, and
+// quiet: a step brought back is not said again in the chat, and its items go into the bring-back's list, not the screen)
 // (a step made away from the chat, on a phone, also shows Bigger's answer over the page: the same chat entry)
-const step = (name, args, youSaid, again = false) => Effect.gen(function* () {
+const step = (name, args, youSaid, again = false, back = null) => Effect.gen(function* () {
   if (S.busy.value && !again) return yield* Effect.fail(new Busy())
-  set({ busy: true }); if (youSaid) say({ who: "you", text: youSaid })
+  if (!back) set({ busy: true }); if (youSaid && !again) say({ who: "you", text: youSaid })
   const out = yield* backend.value.call(name, args, again && !!backend.value.now)
   if (out.restarted) { set({ waiting: new Map(), doubts: new Map() }); say({ who: "status", text: "Replay started again from the beginning, as a new run of the engine." }) }
+  if (back) { back.push(out.result); if (name === "teach") set({ teach: !!out.result.teach }); return }
   apply(out.result); if (out.pages) set({ pages: out.pages }); if (out.queue) set({ queue: out.queue })
-  if (!again && keeps() && !out.result.error) set({ kept: yield* keepStep({ name, args, youSaid }) })
+  if (!again && keeps() && !out.result.error) { set({ kept: yield* keepStep({ name, args, youSaid }) }); yield* keepPages(S.pages.value, S.kept.value) }
   if (name === "teach") set({ teach: !!out.result.teach })
-  say({ who: "bigger", call: name, result: out.result })
+  if (!again) say({ who: "bigger", call: name, result: out.result })
   if (!again && S.panel.value !== "chat") set({ peek: S.log.value.length - 1 })
 }).pipe(
   Effect.catchTag("Busy", () => Effect.void),
   Effect.catch((e) => Effect.sync(() => say({ who: "status", text: failNote[e._tag]?.(e) || String(e) }))),
   Effect.catchDefect((d) => Effect.sync(() => say({ who: "status", text: "The screen stopped with an error: " + (d?.message || String(d)) }))),
-  Effect.ensuring(Effect.sync(() => set({ busy: false }))))
+  Effect.ensuring(Effect.sync(() => { if (!back) set({ busy: false }) })))
 // run one step from a press or the chat box
 const run = (name, args, youSaid) => Effect.runPromise(step(name, args, youSaid))
 // run the kept steps again, one by one, on the fresh engine
 export const runKept = (note) => Effect.gen(function* () {
   if (!keeps()) return 0
-  const steps = yield* stepsKept
-  for (const [i, k] of steps.entries()) { note(`Bringing back your wiki: step ${i + 1} of ${steps.length}`); yield* step(k.name, k.args, k.youSaid, true) }
+  const steps = yield* stepsKept, back = []
+  set({ busy: true })
+  for (const [i, k] of steps.entries()) { if (i % 25 === 0) { note(`Bringing back your wiki: step ${i + 1} of ${steps.length}`); yield* Effect.yieldNow } yield* step(k.name, k.args, k.youSaid, true, back) }
+  // (the screen is given a turn, and the count moves, only every 25 steps: a turn for the screen after each step made a
+  // full page wait on the browser every time)
+  // every item the steps made or changed, in order (a later copy of an item wins), then the pages: the screen is drawn
+  // once, at the end
+  apply({ waiting: back.flatMap((r) => r.waiting || []), doubts: back.flatMap((r) => r.doubts || []) })
   if (backend.value.now) set(yield* backend.value.now)
+  set({ busy: false })
   set({ kept: steps.length })
+  if (steps.length) { yield* keepPages(S.pages.value, steps.length); broughtBack(steps.length) }
   return steps.length
 })
+// after a quiet bring-back: one note in the chat, and what still waits for the person (lines and questions left open),
+// as the engine gave them
+function broughtBack(n) {
+  say({ who: "status", text: `Your wiki is back: ${S.pages.value.length} pages, from ${n} kept steps.` })
+  const { waiting, doubts } = openItems.value
+  if (waiting.length || doubts.length) say({ who: "bigger", call: "tell", result: { reply: null, waiting, doubts, trace: [] } })
+}
 export const act = {
   // tell Bigger a line
   tell: (text) => run("tell", { input: text }, text),

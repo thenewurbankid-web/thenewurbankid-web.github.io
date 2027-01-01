@@ -21,6 +21,7 @@
 // Dump (dump(W), plain data, one entry per page in the order the Words came): on a wiki with no base,
 //   [{ id, type, forms, aceWiki, lines: [{ id, text, kind, code, integrated }] }] (unchanged); on a wiki with a base,
 //   [{ id, type, forms, aceWiki, base,                (base: true for a base Word)
+//      code,                                          (a base Word's { entry, code, js }: its jstranslator entry, code row and JavaScript; null on a taught page)
 //      definitions: [{ meaning, line, id }],          (the page's definitions, by their meaning marks 1, 2 ...)
 //      instructions: { needs: [{ line }],             (the lines of an ability page: what a run needs)
 //                      steps: [{ line }] },           (the lines of an assignment page: the steps it runs)

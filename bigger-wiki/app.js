@@ -12,7 +12,7 @@ import { world } from "./views/world.js"
 import { chatLog } from "./views/chat.js"
 import { todo } from "./views/todo.js"
 import { peekSheet } from "./views/peek.js"
-import { countsKept, seedTaught, SLOT } from "./keep.js"
+import { countsKept, seedTaught, pagesKept, SLOT } from "./keep.js"
 // find an element on the page by its id
 const $ = (id) => document.getElementById(id)
 const seenLog = signal(0)   // how many chat entries were on screen at the last draw, to scroll only when one is added
@@ -89,9 +89,11 @@ const start = Effect.gen(function* () {
   if (seeded) set({ counts: yield* countsKept })
   const B = yield* openBackend((t) => set({ note: t + "\u2026" }))
   useBackend(B)
-  set({ pages: B.pages, engine: B.engine, mode: B.mode, tries: B.tries, canTeach: !!B.canTeach, teach: !!B.teach, wiki: B.wiki || "", note: noteFor(B) })
+  // the wiki as it last was shows at once; the engine brings it back behind it
+  const saved = yield* pagesKept
+  set({ pages: saved || B.pages, engine: B.engine, mode: B.mode, tries: B.tries, canTeach: !!B.canTeach, teach: !!B.teach, wiki: B.wiki || "", note: noteFor(B) })
   set({ queue: yield* B.queue })
-  yield* runKept((t) => set({ note: t }))
+  yield* runKept((t) => set({ note: saved ? "Your wiki is shown as it was kept. Bigger is getting it ready for changes: " + t.slice(t.indexOf("step")) : t }))
   set({ note: noteFor(B) })
 }).pipe(Effect.catch((e) => Effect.sync(() => set({ note: "The engine could not start: " + (e.message || e._tag) }))),
   Effect.catchDefect((d) => Effect.sync(() => set({ note: "The screen stopped with an error: " + (d?.message || String(d)) }))))

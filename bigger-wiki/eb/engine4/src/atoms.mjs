@@ -1,12 +1,12 @@
 // block: Atoms
 // in: a world (from world()) and the values a composed line passes
-// out: the world changed or read, or a BiggerError from a table row
+// out: the world changed or read, or a BiggerError from a table row; worldData and worldOf: a world as plain data and back
 // The core atoms. Each is a small plain function that matches one ACE sentence pattern or part of one (table ATOMS rows).
 // No atom knows a word: words reach an atom only as values. There is no root kind and no place made in advance: kinds come
 // from noun pages, places are things that lines name. Where things are is kept in one store: the spaces each place holds,
 // each with the thing in it and how (in, on or under, a value a line gives). A thing has one direct place (putAt takes it
 // from where it was); it is also at every place that holds that place, all the way up (isAt).
-import { ERRORS, READING, MADE, CHECKS, EVENTS, DRS, COMPARE } from "./table.mjs"
+import { ERRORS, READING, MADE, CHECKS, EVENTS, DRS, COMPARE, LESSON } from "./table.mjs"
 import { fail } from "./errors.mjs"
 
 // the world before any line: no kinds, no things, no rules, no plans
@@ -24,6 +24,33 @@ export function copyWorld(S) {
     things, kinds: new Map(S.kinds), rules: S.rules.map((r) => ({ ...r })), relations: S.relations.map((r) => [...r]),
     wordKinds: new Map([...S.wordKinds].map(([w, ks]) => [w, new Set(ks)])), kindCan: S.kindCan.map((c) => ({ ...c })), made: new Map(S.made), plans: S.plans.map((p) => ({ ...p })),
     lessons: [...S.lessons], canBy: S.canBy.map((c) => ({ ...c })),
+  }
+}
+// a world as plain data (a saved session): each Map as its [key, value] pairs and each Set as its list, in the order they
+// came; a rule or a lesson without its code (when, then), which is not data: loading takes it from the kept lines' code
+export function worldData(S) {
+  return {
+    things: [...S.things.values()].map((t) => ({ ...t, kinds: [...t.kinds], notKinds: [...t.notKinds], properties: [...t.properties], adjectives: [...t.adjectives], actions: [...t.actions], spaces: [...t.spaces] })),
+    kinds: [...S.kinds], rules: S.rules.map((r) => ({ id: r.id, neg: r.neg, closed: r.closed })), relations: S.relations, wordKinds: [...S.wordKinds].map(([w, ks]) => [w, [...ks]]),
+    kindCan: S.kindCan, made: [...S.made], plans: S.plans, lessons: S.lessons.map((l) => ({ id: l.id, doer: l.doer, verb: l.verb, gaps: l.gaps })), canBy: S.canBy,
+  }
+}
+// a world from its plain data (worldData), each rule and lesson given its code (when, then) by its id from a world the
+// kept lines' code made (code); a rule or lesson that world does not have is the savedWithoutCode error
+export function worldOf(data, code) {
+  // the rule or lesson with this id in the made world
+  const made = (list, id) => {
+    const found = list.find((x) => x.id === id)
+    if (found === undefined) fail(ERRORS.savedWithoutCode, { line: id })
+    return found
+  }
+  const things = new Map(data.things.map((t) => [t.name, {
+    ...t, kinds: new Set(t.kinds), notKinds: new Set(t.notKinds), properties: new Map(t.properties), adjectives: new Map(t.adjectives), actions: new Map(t.actions), spaces: new Map(t.spaces),
+  }]))
+  return {
+    things, kinds: new Map(data.kinds), rules: data.rules.map((r) => ({ id: r.id, when: made(code.rules, r.id).when, then: made(code.rules, r.id).then, neg: r.neg, closed: r.closed })),
+    relations: data.relations, wordKinds: new Map(data.wordKinds.map(([w, ks]) => [w, new Set(ks)])), kindCan: data.kindCan, made: new Map(data.made), plans: data.plans,
+    lessons: data.lessons.map((l) => ({ ...l, then: made(code.lessons, l.id).then })), canBy: data.canBy,
   }
 }
 // a new thing: its kinds, the kinds it is not, properties, adjectives, actions, and the spaces it holds for other things
@@ -211,20 +238,21 @@ export const A = Object.freeze({
     if (!S.canBy.some((c) => c.name === name && c.verb === verb && JSON.stringify(c.what) === JSON.stringify(what))) S.canBy.push({ name, verb, what })
     return true
   },
-  // "If N Vs a K (in a K ...) then ... .": a lesson of the verb, kept once by its line. gaps: what each part is (the object,
+  // "If N Vs a K (in a K ...) then ... .": a lesson of the verb, kept once by its line (doer null: a lesson for any doer,
+  // which is given the doer as a value, LESSON.doer). gaps: what each part is (the object,
   // and a kind for each preposition); then: what doing it does, given the values of the parts and the ways chosen
   lesson: (S, id, doer, verb, gaps, then) => {
     if (!S.lessons.some((l) => l.id === id)) S.lessons.push({ id, doer, verb, gaps, then })
     return S.lessons.length
   },
-  // does N have a lesson for V?
-  hasLesson: (S, doer, verb) => S.lessons.some((l) => l.doer === doer && l.verb === verb),
-  // "N Vs X (in M ...).": every lesson of V whose parts are the line's, each part of the kind its gap names; when none fits,
+  // does N have a lesson for V (its own, or one for any doer)?
+  hasLesson: (S, doer, verb) => S.lessons.some((l) => (l.doer === doer || l.doer === null) && l.verb === verb),
+  // "N Vs X (in M ...).": every lesson of V (N's own and those for any doer) whose parts are the line's, each part of the kind its gap names; when none fits,
   // a preposition the person chose a way for is read as that way. With none still: when lessons take another preposition in
   // place of one the line has, the whichWay question with those ways (never a pick); when lessons take more parts than the
   // line has ("put the cup" with no place), the whereTo question; else noLesson
   does: (S, doer, verb, parts, ways = {}) => {
-    const mine = S.lessons.filter((l) => l.doer === doer && l.verb === verb)
+    const mine = S.lessons.filter((l) => (l.doer === doer || l.doer === null) && l.verb === verb)
     // the lessons whose gaps are just these parts
     const fitting = (ps) => mine.filter((l) => JSON.stringify(Object.keys(l.gaps).sort()) === JSON.stringify(Object.keys(ps).sort()))
     const chosen = Object.fromEntries(Object.entries(parts).map(([k, v]) => [ways[k] ?? k, v]))
@@ -239,7 +267,7 @@ export const A = Object.freeze({
     }
     for (const l of fit) {
       for (const [k, kind] of Object.entries(l.gaps)) A.mustBe(S, named[k], kind)
-      l.then(S, named, ways)
+      l.then(S, { ...named, [LESSON.doer]: doer }, ways)
     }
     return fit.length
   },

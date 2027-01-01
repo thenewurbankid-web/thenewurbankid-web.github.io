@@ -126,7 +126,9 @@ export const ERRORS = Object.freeze({
   noPage: { says: ["No word of this line has a page it can go on: ", { arg: "line" }] },
   notAQuestion: { says: ["This line is not a question: ", { arg: "line" }] },
   unknownPage: { says: ["There is no page \"", { arg: "page" }, "\" yet."] },
-  notFresh: { says: ["Only a fresh engine can be opened yet: nothing is saved between runs."] },
+  notFresh: { says: ["An engine that is not fresh opens only from a saved session: give openEngine the saved text (saved)."] },
+  unknownSave: { says: ["This saved session has version ", { arg: "version" }, ", and Bigger opens only version ", { arg: "known" }, "."] },
+  savedWithoutCode: { says: ["The saved world holds \"", { arg: "line" }, "\", and no kept line's code makes it, so the saved session can't be opened."] },
   notThere: { says: ["\"", { arg: "thing" }, "\" is not at \"", { arg: "place" }, "\"."] },
   placeLoop: { says: ["\"", { arg: "thing" }, "\" can't be put at \"", { arg: "place" }, "\": \"", { arg: "place" }, "\" is already at it."] },
   elsewhere: { says: ["\"", { arg: "thing" }, "\" is at \"", { arg: "at" }, "\", which is not at \"", { arg: "place" }, "\"."], clash: true },
@@ -141,6 +143,7 @@ export const ERRORS = Object.freeze({
   noPageForm: { says: ["\"", { arg: "token" }, "\" has no ", { arg: "form" }, " yet, so Bigger can't use it in a line."] },
   noDoing: { says: ["How does ", { arg: "doer" }, " ", { arg: "verb" }, "? No lesson says it yet."] },
   closedWiki: { says: ["This wiki is closed: a new word gets in only when Bigger asks about it and learns it."] },
+  noBaseCode: { says: ["The base word \"", { arg: "word" }, "\" does not say its code: each base row needs its jstranslator entry and its code row (or null for both)."] },
   noBase: { says: ["This wiki has no base layer, so there is nothing it keeps when it is cleared."] },
   baseWord: { says: ["\"", { arg: "word" }, "\" is a base word: its meaning is its code, so no line or form can change it."] },
   notInWiki: { says: ["\"", { arg: "word" }, "\" has no page in the wiki and is not a base word, so Bigger can't use it yet. What is \"", { arg: "word" }, "\"?"] },
@@ -272,8 +275,9 @@ export const SENSES = Object.freeze({
 
 // A lesson ("If N Vs a K in a K then ... ."): the name of the part a verb's object fills (each preposition's part is named
 // by the preposition, an of-part by its own word), the name of that part when it is every K ("Bigger can count every thing
-// that is in a place."), and the names its then-part's code gives the values of the parts and the ways the person chose.
-export const LESSON = Object.freeze({ object: "object", every: "every", values: "v", ways: "w" })
+// that is in a place."), and the names its then-part's code gives the values of the parts and the ways the person chose;
+// doer: the name of the doer's value, in a lesson for any doer ("If X puts ...").
+export const LESSON = Object.freeze({ object: "object", every: "every", values: "v", ways: "w", doer: "doer" })
 
 // Abilities an atom does (from engine3's base word list): "N can <verb> a <object>." gives N the atom as its action.
 export const ACTIONS = Object.freeze({
@@ -595,6 +599,9 @@ export const LEARN = Object.freeze({
 
 // The base layer a new wiki can be made on (baseWiki in src/wiki.mjs): its file, the owner's draft until approved.
 export const BASE = Object.freeze({ path: "../base/base-words.json" })
+
+// A saved session (save and load in src/session.mjs): the version of its plain data. A loaded session opens only this version.
+export const SAVE = Object.freeze({ version: 1 })
 
 // ---- The lesson queue (lessonQueue in src/session.mjs) ----
 

@@ -2,7 +2,8 @@
 // in: a wiki (its Words that AceWiki can check, and its declarations in teaching order), a line, and an AceWiki client
 // out: an Effect: { checked: true, by } when AceWiki takes the line, or aceClash (the lines it clashes with, and the options:
 // "What I know is right" and one per clashing line, from escape.mjs) or aceRefused; aceForget: a removed line taken back out;
-// aceRestore: a line taken out for a check put back; aceCannotHold: why AceWiki can't hold a line (then it is not checked there), with the form Bigger can ask for, or null;
+// aceRestore: a line taken out for a check put back; aceTellWiki: the wiki told to AceWiki in one call (before a check, and
+// when a saved session is loaded); aceCannotHold: why AceWiki can't hold a line (then it is not checked there), with the form Bigger can ask for, or null;
 // aceClient(ask): a client on any gate; aceClientOn(port): a client for Gate2 on a port
 // AceWiki (unchanged) is reached through engine3's Gate2 and escape.mjs (unchanged): aceWiki(port) is its client, after() its
 // check. The client is told each Word with all its forms and each kept line AceWiki took, once (op word, op tell); the check
@@ -27,13 +28,18 @@ function tellOnce(ace, key, body) {
   if (!ace.told.has(key)) ace.ask(body)
   ace.told.add(key)
 }
-// check a line with AceWiki, after telling it the wiki's Words (AceWiki's own types, with all their forms) and the kept
-// declarations it took
+// tell AceWiki the wiki, in one call: each Word of AceWiki's own types with all its forms, then each kept declaration it
+// took, in teaching order; each only once (what the client told it already is not sent again). The kept lines it told
+export function aceTellWiki(W, ace) {
+  for (const w of W.words.value) if (w.aceWiki && !w.forms.includes(null)) tellOnce(ace, JSON.stringify(w.forms), { op: ACEWIKI.word, type: w.type, forms: [...w.forms, ...(ACEWIKI.forms[w.type]?.after ?? [])] })
+  const kept = W.words.value.flatMap((w) => w.article.statements).filter((s) => s.kind === ACEWIKI.keeps && ace.passed.has(s.text)).sort((a, b) => a.order - b.order).map((s) => s.text)
+  for (const s of kept) tellOnce(ace, s, { op: ACEWIKI.tell, line: s })
+  return kept
+}
+// check a line with AceWiki, after telling it the wiki (aceTellWiki)
 export function aceCheck(W, line, ace) {
   return attempt(() => {
-    for (const w of W.words.value) if (w.aceWiki && !w.forms.includes(null)) tellOnce(ace, JSON.stringify(w.forms), { op: ACEWIKI.word, type: w.type, forms: [...w.forms, ...(ACEWIKI.forms[w.type]?.after ?? [])] })
-    const kept = W.words.value.flatMap((w) => w.article.statements).filter((s) => s.kind === ACEWIKI.keeps && ace.passed.has(s.text)).sort((a, b) => a.order - b.order).map((s) => s.text)
-    for (const s of kept) tellOnce(ace, s, { op: ACEWIKI.tell, line: s })
+    const kept = aceTellWiki(W, ace)
     const r = after(line, [], ace.ask, kept)
     if (r.ok) {
       ace.passed.add(line)

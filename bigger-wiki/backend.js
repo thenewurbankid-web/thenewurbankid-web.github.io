@@ -83,8 +83,9 @@ function inPage(E, ms) {
   return {
     mode: "in-page", engine: E.engine, wiki: E.wiki, pages: E.dump(), tries: [], startMs: ms, canTeach: !!E.canTeach, teach: !!E.teaching?.(), queue,
     // run one step on the engine in this page (after the screen has drawn) and give back its answer and pages; a quiet
-    // step (bringing a kept wiki back) leaves out the pages and the queue, which are read once at the end
-    call: (name, args, quiet = false) => Effect.yieldNow.pipe(
+    // step (bringing a kept wiki back) does not wait for the screen and leaves out the pages and the queue, which are
+    // read once at the end
+    call: (name, args, quiet = false) => (quiet ? Effect.void : Effect.yieldNow).pipe(
       Effect.andThen(Effect.try({
         // the step itself, on a copy so the screen never holds the engine's own objects
         try: () => structuredClone(calls[name](args)), catch: stopped })),

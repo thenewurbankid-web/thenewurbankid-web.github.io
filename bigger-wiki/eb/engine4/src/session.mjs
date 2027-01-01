@@ -4,7 +4,8 @@
 // question (correct), an option (pick), a kept line taken out (remove), and a question (ask)
 // out: Effects. A press that can be made gives the waiting line, question, reply or chat run it made (or the line kept or
 // taken out); a press that can't be made fails with a typed BiggerError and changes nothing. Signals items, doubts, replies,
-// runs, version and change: each press that changes something fires each once, in one batch.
+// runs, version and change: each press that changes something fires each once, in one batch. save and load: a session as
+// JSON text, and a session again from it that goes on as the saved one would (openEngine opens one with saved).
 // Teach mode. A line is read, composed and tried on a scratch copy, and then waits for the person's Yes: nothing is saved
 // before it, not a Word, a form, or a line. The Yes saves the line with its code on its page's article, makes its new
 // Words, and runs its code on the real world through the step runner. Each question (doubt) carries what ran (ran: js and
@@ -30,19 +31,19 @@
 // with a form not taught) is not sent there, and says why in compose.aceWiki.note.
 import { Effect } from "effect"
 import { signal, batch } from "@preact/signals-core"
-import { world, copyWorld } from "./atoms.mjs"
+import { world, copyWorld, worldData, worldOf } from "./atoms.mjs"
 import { say, fail, attempt } from "./errors.mjs"
 import { readFileSync } from "node:fs"
-import { preview, keepLine, removeLine, actOn, learnWords, gateLine, baseWiki, clearWiki, wordsWithout, emptyWiki as freshWiki } from "./wiki.mjs"
+import { preview, keepLine, removeLine, actOn, learnWords, gateLine, baseWiki, clearWiki, wordsWithout, wikiData, wikiOf, emptyWiki as freshWiki } from "./wiki.mjs"
 import { split, readLine, readAnswer, formsOf, wordsOutsideQuotes } from "./read.mjs"
 import { composeLine, isAction, doingOf, definitionOf } from "./compose.mjs"
 import { tryLine, runCode, answerOn, runStep, planOf, planText } from "./run.mjs"
-import { aceForget, aceRestore, aceCannotHold } from "./acewiki.mjs"
+import { aceForget, aceRestore, aceCannotHold, aceTellWiki } from "./acewiki.mjs"
 import { pointing, speaking } from "./pointing.mjs"
 import { replyOf, phrase } from "./reply.mjs"
 import { A } from "./atoms.mjs"
 import { nameOf } from "./model.mjs"
-import { ERRORS, READING, WORD_TYPES, APE_PAGES, DRS, JS, SESSION, DOUBTS, OPTIONS, ANSWERS, PRESSES, LESSONS, ACEWIKI, PHRASES, ACTION, LEARN, BASE, CHANGE } from "./table.mjs"
+import { ERRORS, READING, WORD_TYPES, APE_PAGES, DRS, JS, SESSION, DOUBTS, OPTIONS, ANSWERS, PRESSES, LESSONS, ACEWIKI, PHRASES, ACTION, LEARN, BASE, CHANGE, SAVE } from "./table.mjs"
 
 // which question each error opens (an unknown word opens a question of its own, by what Bigger can offer)
 const OPENS = new Map([
@@ -690,18 +691,50 @@ export function clear(S) {
 export function emptyWiki({ base = false } = {}) {
   return base ? baseWiki(JSON.parse(readFileSync(new URL(BASE.path, import.meta.url))).words) : freshWiki()
 }
+// save: a session as JSON text (SAVE version): its wiki (wikiData), its world (worldData), its own lists, ids and version,
+// and the lines AceWiki took (null with no AceWiki). Nothing in it is made up for the save: the same session always saves
+// to the same text, each key in the order the session made it
+export function save(S) {
+  const session = { assignments: S.assignments, next: S.next, items: S.items.value, doubts: S.doubts.value, replies: S.replies.value, runs: S.runs.value, version: S.version.value }
+  return JSON.stringify({ version: SAVE.version, wiki: wikiData(S.W), world: worldData(S.W.world), session, ace: S.ace === null ? null : { passed: [...S.ace.passed] } })
+}
+// load: a saved session (save's text) as a session that goes on as the saved one would: the same press gives the same
+// result. A version it does not know is the unknownSave error. The world's rules and lessons get their code from the kept
+// lines' code, run again as a rebuild does (a rule or lesson no kept line makes is savedWithoutCode). Given an AceWiki
+// client (a fresh gate), it learns the lines AceWiki took and is told the wiki in one call (aceTellWiki). No change event
+// fires: the session and its wiki start where they were saved
+export function load(saved, { ace = null, self }) {
+  return attempt(() => {
+    const data = JSON.parse(saved)
+    if (data?.version !== SAVE.version) fail(ERRORS.unknownSave, { version: data?.version, known: SAVE.version })
+    const W = wikiOf(data.wiki), D = data.session
+    W.world = worldOf(data.world, rebuild(W, null).world)
+    const S = newSession(W, { ace, self, assignments: D.assignments })
+    S.next.id = D.next.id
+    batch(() => {
+      S.items.value = D.items
+      S.doubts.value = D.doubts
+      S.replies.value = D.replies
+      S.runs.value = D.runs
+      S.version.value = D.version
+    })
+    if (ace !== null) for (const line of data.ace?.passed ?? []) ace.passed.add(line)
+    if (ace !== null) aceTellWiki(W, ace)
+    return S
+  })
+}
 // the opened engine (openEngine), whose kept lines the lesson queue leaves out
 let opened = null
 
-// open the engine for a screen: a fresh empty wiki, a teach session on it, and chat sessions given its assignment pages
-// (nothing is saved between runs, so only a fresh engine can be opened)
-export function openEngine({ fresh = true, ace = null, base = false } = {}) {
+// open the engine for a screen: a fresh empty wiki (or, given saved, the wiki of a saved session), a teach session on it
+// (the loaded session), and chat sessions given its assignment pages; one that is neither fresh nor saved is notFresh
+export function openEngine({ fresh = true, ace = null, base = false, saved = null } = {}) {
   return attempt(() => {
-    if (!fresh) fail(ERRORS.notFresh, {})
-    const W = emptyWiki({ base })
+    if (!fresh && saved === null) fail(ERRORS.notFresh, {})
+    const teach = saved === null ? newSession(emptyWiki({ base }), { ace, self: SESSION.self }) : must(load(saved, { ace, self: SESSION.self })), W = teach.W
     // a chat session on the wiki, given its assignment pages in teaching order
     const chat = () => newSession(W, { ace, self: SESSION.self, assignments: W.words.value.filter((w) => w.type === SESSION.assignments).map((w) => w.id) })
-    opened = { W, teach: newSession(W, { ace, self: SESSION.self }), chat }
+    opened = { W, teach, chat }
     return opened
   })
 }

@@ -4,7 +4,8 @@
 // preview(): the wiki as it would be with a waiting line's new Words and forms (read only); keepLine and removeLine: a Yes, or a
 // line taken out, each as one change with the world the step runner made for it; learnWords: new Words and forms alone (the
 // Yes on what a question or a request taught); baseWiki: a new wiki on the base layer (closed, with protected base Words);
-// gateLine: the store's gate for a line on such a wiki (closed wiki, base Words, the circle of definitions); clearWiki
+// gateLine: the store's gate for a line on such a wiki (closed wiki, base Words, the circle of definitions); clearWiki;
+// wikiData and wikiOf: a wiki as plain data and back (a saved session)
 // The empty wiki and its store of Words, in the step-1 model (model.mjs). Every change is an Effect: it checks first, and
 // only when every check holds it changes the store, all in one batch, so each signal fires once per real change and never
 // on a failed one. Ids are given in order (1, 2, 3 ...) and never reused, so the same presses give the same ids.
@@ -16,7 +17,7 @@ import { A, world } from "./atoms.mjs"
 import { word, statement, nameOf } from "./model.mjs"
 import { wordsOutsideQuotes } from "./read.mjs"
 import { ERRORS, CHANGES, WORD_TYPES, READING, SESSION } from "./table.mjs"
-import { fail, attempt } from "./errors.mjs"
+import { fail, attempt, say } from "./errors.mjs"
 
 // the lexicon the parser reads: every known form of every Word (a form not known yet is null), with its Word, its type and the form's name in the type
 function lexiconOf(words) {
@@ -31,13 +32,27 @@ function withStatements(w, change) {
 
 // a new wiki on a base layer (the rows of base/base-words.json, in their order): each row with a type and forms is a base
 // Word, a page whose meaning is its code (it needs no definition, and no line or form can change it); each row with mark
-// is a word of APE's own grammar that a line may use with no page. Such a wiki is closed (see gateLine and addWord)
+// is a word of APE's own grammar that a line may use with no page. Such a wiki is closed (see gateLine and addWord). Every
+// row says its code: entry, the jstranslator entry it stands for, and code, the text row its JavaScript is composed from
+// (both null for a word the library has no entry for); a row without them, or with one and not the other, is noBaseCode.
+// The wiki keeps each base Word's code by its id (base.code), with its JavaScript as it reads (js)
 export function baseWiki(rows) {
+  const bad = rows.find((r) => r.entry === undefined || (r.entry === null) !== (r.code === null))
+  if (bad !== undefined) fail(ERRORS.noBaseCode, { word: bad.word })
   const W = emptyWiki(), pages = rows.filter((r) => r.mark === undefined)
   W.words.value = pages.map((r, i) => word({ id: i + 1, type: r.type, forms: r.forms }))
   W.next.word = pages.length + 1
-  W.base = { words: new Set(W.words.value.map((w) => w.id)), marks: new Set(rows.filter((r) => r.mark !== undefined).flatMap((r) => r.mark).map((m) => m.toLocaleLowerCase(READING.locale))) }
+  W.base = {
+    words: new Set(W.words.value.map((w) => w.id)),
+    marks: new Set(rows.filter((r) => r.mark !== undefined).flatMap((r) => r.mark).map((m) => m.toLocaleLowerCase(READING.locale))),
+    code: new Map(pages.map((r, i) => [i + 1, { entry: r.entry, code: r.code, js: r.code === null ? null : codeText(r.code) }])),
+  }
   return W
+}
+// a base code row's JavaScript as it reads, composed by the text-row composer with each value named by its own name
+// ("list.includes(item)")
+function codeText(code) {
+  return say({ says: code }, Object.fromEntries(code.filter((part) => part.arg !== undefined).map((part) => [part.arg, part.arg])))
 }
 // clear a wiki with a base: every taught Word and line goes, with the world and the deeds; the base Words stay (a wiki with
 // no base has nothing it keeps: noBase). Ids go on from where they were, never reused
@@ -98,6 +113,23 @@ export function emptyWiki() {
     lexicon: computed(() => lexiconOf(words.value)),
   }
 }
+// a wiki as plain data (a saved session): its Words with their articles (each Statement with its id, code and order), the
+// next ids, the deeds, its version, and its base (the base Word ids, the marks, and each base Word's code by its id; null
+// for a wiki with no base). The world is saved on its own (worldData)
+export function wikiData(W) {
+  const base = W.base === null ? null : { words: [...W.base.words], marks: [...W.base.marks], code: [...W.base.code] }
+  return { words: W.words.value, next: W.next, deeds: W.deeds, version: W.version.value, base }
+}
+// a wiki from its plain data (wikiData), with an empty world until the world is loaded; its change event is none yet
+export function wikiOf(data) {
+  const W = emptyWiki()
+  W.words.value = data.words
+  W.version.value = data.version
+  W.next = { ...data.next }
+  W.deeds = data.deeds
+  W.base = data.base === null ? null : { words: new Set(data.base.words), marks: new Set(data.base.marks), code: new Map(data.base.code) }
+  return W
+}
 // make one real change: the new Words, one more version, and the change event, all at once
 function commit(W, words, event) {
   batch(() => {
@@ -155,7 +187,7 @@ function page(w) {
 function fact(s) {
   return { id: s.id, text: s.text, kind: s.kind, code: s.code, integrated: s.integrated }
 }
-// a base wiki page's lines in three sections: its definitions (each with its meaning mark, in the order of their marks),
+// a base wiki page's code (a base Word's entry and code row; null for a taught page) and its lines in three sections: its definitions (each with its meaning mark, in the order of their marks),
 // its instructions (the lines on an ability page are what a run needs, the lines on an assignment page are its steps), then
 // its other lines (facts and rules)
 function sectioned(W, w) {
@@ -164,6 +196,7 @@ function sectioned(W, w) {
   const of = (type) => (w.type === type ? others.map((s) => ({ line: s.text })) : [])
   return {
     base: W.base.words.has(w.id),
+    code: W.base.code.get(w.id) ?? null,
     definitions: lines.filter((s) => s.meaning !== null).map((s) => ({ meaning: s.meaning, line: s.text, id: s.id })).sort((a, b) => a.meaning - b.meaning),
     instructions: { needs: of(SESSION.abilities), steps: of(SESSION.assignments) },
     facts: SESSION.offWorld.includes(w.type) ? [] : others.map(fact),

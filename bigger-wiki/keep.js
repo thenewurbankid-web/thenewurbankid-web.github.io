@@ -31,10 +31,21 @@ export const seedTaught = Effect.gen(function* () {
   yield* write(d.steps)
   return d.steps.length
 })
+// the pages of this tab's wiki as they last were, with the number of steps that made them, so the wiki shows at once
+// while the engine brings it back (a stand-in only until the engine can load a saved copy: see the engine thread)
+const pagesKey = () => keyOf(SLOT) + ":pages"
+// keep the pages the engine last gave, with how many steps made them
+export const keepPages = (pages, steps) => Effect.try(() => localStorage.setItem(pagesKey(), JSON.stringify({ steps, pages }))).pipe(Effect.ignore)
+// the kept pages, only when they were made by exactly the steps kept now (else none)
+export const pagesKept = Effect.gen(function* () {
+  const n = (yield* stepsKept).length
+  const d = yield* Effect.try(() => JSON.parse(localStorage.getItem(pagesKey()) || "null")).pipe(Effect.orElseSucceed(() => null))
+  return n && d && d.steps === n && Array.isArray(d.pages) ? d.pages : null
+})
 // add one step to the kept list and give back how many are kept
 export const keepStep = (step) => Effect.gen(function* () { const all = [...(yield* stepsKept), step]; yield* write(all); return all.length })
 // forget every kept step
-export const forgetAll = Effect.sync(() => localStorage.removeItem(keyOf(SLOT)))
+export const forgetAll = Effect.sync(() => { localStorage.removeItem(keyOf(SLOT)); localStorage.removeItem(pagesKey()) })
 // keep these steps in place of the old ones
 export const useSteps = write
 // save the kept steps to a file

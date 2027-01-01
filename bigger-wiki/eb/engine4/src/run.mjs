@@ -141,19 +141,20 @@ function placeOf(part) {
 function tokenAt(reading, part) {
   return reading.tokens[placeOf(part) - 1]
 }
-// a lesson run's doing said from the lesson's own line ("If Bigger puts a thing in a place then ..."): its doer, its verb
+// a lesson run's doing said from the lesson's own line ("If Bigger puts a thing in a place then ..."): its doer (the one given to
+// the lesson, so a lesson for any doer says who does it), its verb
 // as the line spells it, the value of its object, and each preposition as the line has it with the value of its place, in
 // the line's order, through the does atom's says row ("Bigger puts Cuppy in Boxy."). A lesson with a part said some other
 // way (an of-part, every K) can't be said so: cannotSayDoing
 function sentenceOf(W, run) {
   const reading = Effect.runSync(readLine(W, run.lesson.id)), rule = reading.drs.args[1][0], ifs = rule.args[0].args[1]
-  const p = ifs.find((c) => c.f === DRS.predicate && c.args[2].f === DRS.named)
+  const p = ifs.find((c) => c.f === DRS.predicate && c.args[1] !== DRS.be)
   // its prepositions in the line's order (an object's whole-number keys come in order)
   const mods = Object.values(Object.fromEntries(ifs.filter((c) => c.f === DRS.modifier && c.args[0].var === p.args[0].var).map((m) => [placeOf(m), m])))
-  const keys = [LESSON.object, ...mods.map((m) => m.args[1])]
+  const keys = [LESSON.object, LESSON.doer, ...mods.map((m) => m.args[1])]
   if (Object.keys(run.values).some((k) => !keys.includes(k))) fail(ERRORS.cannotSayDoing, { line: run.lesson.id })
   const parts = mods.map((m) => say(ACTION.part, { way: tokenAt(reading, m), place: run.values[m.args[1]] })).join("")
-  return say(ATOMS[AT.does], { doer: p.args[2].args[0], verb: tokenAt(reading, p), object: run.values[LESSON.object], parts })
+  return say(ATOMS[AT.does], { doer: run.values[LESSON.doer], verb: tokenAt(reading, p), object: run.values[LESSON.object], parts })
 }
 // what Bigger says before an action: what it will do, and its plan's steps in order
 export function planText(doer, verb, plan) {

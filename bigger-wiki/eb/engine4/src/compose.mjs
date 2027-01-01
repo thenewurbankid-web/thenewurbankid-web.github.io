@@ -51,7 +51,7 @@ function start(W, reading, choices) {
     const row = APE_PAGES[w.type], key = w.forms[row.key]
     if (row.gate !== null && key !== null) byLetters.set(letters(key), [...(byLetters.get(letters(key)) ?? []), { key, type: w.type }])
   }
-  return { W, reading, choices, byLetters, all: partsOf(conds(reading.drs)), used: new Set(), pending: [], steps: [], n: 0, neg: false, lesson: false, action: null }
+  return { W, reading, choices, byLetters, all: partsOf(conds(reading.drs)), used: new Set(), pending: [], steps: [], n: 0, neg: false, lesson: false, doer: null, action: null }
 }
 // the word a part of the DRS says: the one Word of the part's types (PARTS) whose form has the same letters as APE's lemma
 // (null when there is none, or more than one: then the part stays unused)
@@ -181,7 +181,7 @@ function says(C, cs, env, kindDone = null) {
       pieces.push([sense.does, [subject, value(sense.preposition), term(C, m.args[2], env, NOUN_TERMS.place)]])
       continue
     }
-    if (s.f === DRS.named && (C.lesson || hasLessons(C, word(C, c)))) {
+    if ((s.f === DRS.named && (C.lesson || hasLessons(C, word(C, c)))) || same(s, C.doer)) {
       pieces.push(doing(C, cs, c, env))
       continue
     }
@@ -405,11 +405,15 @@ function abilityOverEvery(C, c, cs) {
   step(C, AT.canBy, [value(use(C, p.args[2]).args[0]), value(word(C, p)), value(gaps)])
 }
 // "If N Vs a K in a K then ... .": a lesson of the verb. Its gaps are the doing's object and prepositions; the then-part
-// (states and other doings) is composed with each gap's value by its part's name (LESSON.values), and the ways chosen passed on
+// (states and other doings) is composed with each gap's value by its part's name (LESSON.values), and the ways chosen passed
+// on. "If X Vs ..." (X a variable, or "something") is a lesson for any doer (null): its doer is a value of its own
+// (LESSON.doer), so the then-part can say what X does
 function lesson(C, c, ifs, thens, p) {
   const gaps = gapsOf(C, ifs, p)
   if (gaps === null) return
-  const vars = new Map([[p.args[3].var, LESSON.object], ...about(ifs, DRS.modifier, p.args[0]).map((m) => [m.args[2].var, word(C, m)])])
+  const anyone = p.args[2].f !== DRS.named
+  if (anyone) C.doer = p.args[2]
+  const vars = new Map([[p.args[3].var, LESSON.object], ...(anyone ? [[p.args[2].var, LESSON.doer]] : []), ...about(ifs, DRS.modifier, p.args[0]).map((m) => [m.args[2].var, word(C, m)])])
   const env = new Map([...vars].map(([v, key]) => [v, say(JS.part, { values: LESSON.values, key: value(key) })]))
   C.lesson = true
   const pieces = says(C, thens, env)
@@ -417,15 +421,16 @@ function lesson(C, c, ifs, thens, p) {
   use(C, c)
   use(C, p)
   const then = say(JS.lesson, { values: LESSON.values, ways: LESSON.ways, body: pieces.map(([atom, values]) => call(atom, values)).join(JS.then) })
-  step(C, AT.lesson, [value(C.reading.line), value(use(C, p.args[2]).args[0]), value(word(C, p)), value(gaps), then])
+  step(C, AT.lesson, [value(C.reading.line), anyone ? value(null) : value(use(C, p.args[2]).args[0]), value(word(C, p)), value(gaps), then])
+  if (anyone) use(C, objectOf(C, p.args[2]))
 }
 // "Every X ... ." / "If ... then ... .": a kind under a kind (kindOf), a kind's can (canKind), and a rule for the rest.
-// An if-part that is a doing by a name, whose then-part speaks of what is done, is a lesson instead. A rule has one thing x;
+// An if-part that is a doing by a name (or by X, anyone), whose then-part speaks of what is done, is a lesson instead. A rule has one thing x;
 // a then-part that names one more thing of the if-part is a rule of two things (pairRule); more than that has no row, so
 // nothing of it is used.
 function rule(C, c) {
   const ifs = conds(c.args[0]), thens = conds(c.args[1])
-  const doer = ifs.find((p) => p.f === DRS.predicate && p.args[1] !== DRS.be && p.args[2].f === DRS.named && p.args[3] !== undefined && JSON.stringify(thens).includes(JSON.stringify(p.args[3])))
+  const doer = ifs.find((p) => p.f === DRS.predicate && p.args[1] !== DRS.be && (p.args[2].f === DRS.named || objectOf(C, p.args[2])?.args[1] === DRS.something) && p.args[3] !== undefined && JSON.stringify(thens).includes(JSON.stringify(p.args[3])))
   if (doer !== undefined) return lesson(C, c, ifs, thens, doer)
   const x = ifs.find((o) => o.f === DRS.object && JSON.stringify(thens).includes(JSON.stringify(o.args[0])))
   const env = new Map(x === undefined ? [] : [[x.args[0].var, JS.thing]])
