@@ -19,5 +19,15 @@ Under the LGPL you may change and rebuild the LGPL parts: their sources are at t
 
 ## Bigger's own parts
 
-The screen (`*.js`, `views/`), the adapters and the engine (`eb/engine2-4`, `eb/adapter*.mjs`), the lessons
-(`eb/engine3/lessons/`, `eb/engine4/queue/`) and the Docs page data (`docs/data.json`, the source shown on the Docs page).
+Bigger's own code is under the Apache License 2.0 (`LICENSE`); keep `NOTICE` ("This product includes Bigger") when you
+pass it on. That covers the screen (`*.js`, `views/`, `*.html`, `style.css`), the adapters and the engines
+(`eb/adapter*.mjs`, `eb/wiki4.mjs`, `eb/boot.js`, `eb/shims/`, `eb/engine2/`, `eb/engine3/*.mjs`, `eb/engine4/src/`),
+the Docs page data (`docs/data.json`) and the AceWiki page-build files in `source/acewiki-rebuild/` that are ours
+(`page-build.sh`, `rebuild.sh`, `recipes/`).
+
+Not covered by it:
+- the lessons (`eb/engine3/lessons/`, `eb/engine4/queue/`), which have no licence yet;
+- every third-party part in the table above, which keeps its own licence;
+- in `source/acewiki-rebuild/recipes/`, the files that take the place of AceWiki and HermiT classes
+  (`acewiki-page-build/src/InterruptFlag.java`, `engine-teavm/src/main/java/ch/uzh/ifi/attempto/ape/APE*.java`):
+  they go with the LGPL-3.0 of the parts they replace.
