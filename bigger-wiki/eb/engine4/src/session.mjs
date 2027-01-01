@@ -9,15 +9,21 @@
 // before it, not a Word, a form, or a line. The Yes saves the line with its code on its page's article, makes its new
 // Words, and runs its code on the real world through the step runner. Each question (doubt) carries what ran (ran: js and
 // value) and the options Bigger offers. An answer to Bigger's own question about a word is a line too ('"has" is a form of
-// "have".'): it settles the question and the line is read again from its first word. Ids are counters, so the same presses
-// give the same wiki. A waiting line has room for an action plan (plan: ordered steps of a sentence and its code), not built.
+// "have".'): it settles the question and the line is read again from its first word. A verb known only by "holds" is asked
+// its infinitive first: no line is composed without it. A question (ask) or a request is never kept as a line, so what an
+// answer taught it waits for a Yes of its own (a learn item); then Bigger carries on with that line: the question is
+// answered, the request planned. The No on an action only says Bigger will not do it. Ids are counters, so the same presses
+// give the same wiki. A command done by kept lessons waits as an action: its plan (ordered steps, each a sentence said off its code) and asks.
 // Lines on an ability or assignment page (SESSION.offWorld) are kept with their code but never run into the real world.
 // A question (ask) is read, composed and run on a copy of the real world; its reply is read off the calls it made (reply.mjs)
 // and carries replyJs: { js, value }. A value not known, or a reply that can't be worded, is a question back, with ran.
 // Chat mode: a session given assignment pages runs them on each line the person types, in order, on one run on a copy of the
 // real world (READ, then REMEMBER and ANSWER). A step's ability comes only from an ability page; with none, the question is
 // "Can Bigger read?". REMEMBER's wiki side proposes the facts its checks let through; ANSWER's answers the questions.
-// The screen's entry points: openEngine (a fresh wiki with a teach session and chat sessions), emptyWiki, and lessonQueue
+// A wiki made on the base layer (openEngine or emptyWiki with base: true) is closed: every word a line uses has a page or is
+// a base mark, a word gets in only by ask-and-learn, the base Words can't be changed, and a definition (a line whose form
+// defines its page's Word, definitionOf) may not go round in a circle; clear keeps only the base. A wiki with no base works
+// as before. The screen's entry points: openEngine (a fresh wiki with a teach session and chat sessions), emptyWiki, and lessonQueue
 // (the reworded queue, each line placed by the words it uses, with its page; the lines the opened engine kept left out).
 // After a Yes, each noun or name the line uses whose page has no line yet becomes Bigger's own open question ("What is
 // "noun"? No line says it yet."), never filled in. A line AceWiki can't hold (a Bigger-only page, part or Word, or a Word
@@ -27,21 +33,24 @@ import { signal, batch } from "@preact/signals-core"
 import { world, copyWorld } from "./atoms.mjs"
 import { say, fail, attempt } from "./errors.mjs"
 import { readFileSync } from "node:fs"
-import { preview, keepLine, removeLine, emptyWiki as freshWiki } from "./wiki.mjs"
-import { split, readLine, readAnswer, formsOf } from "./read.mjs"
-import { composeLine } from "./compose.mjs"
-import { tryLine, runCode, answerOn, runStep } from "./run.mjs"
-import { aceForget, aceCannotHold } from "./acewiki.mjs"
+import { preview, keepLine, removeLine, actOn, learnWords, gateLine, baseWiki, clearWiki, wordsWithout, emptyWiki as freshWiki } from "./wiki.mjs"
+import { split, readLine, readAnswer, formsOf, wordsOutsideQuotes } from "./read.mjs"
+import { composeLine, isAction, doingOf, definitionOf } from "./compose.mjs"
+import { tryLine, runCode, answerOn, runStep, planOf, planText } from "./run.mjs"
+import { aceForget, aceRestore, aceCannotHold } from "./acewiki.mjs"
 import { pointing, speaking } from "./pointing.mjs"
 import { replyOf, phrase } from "./reply.mjs"
 import { A } from "./atoms.mjs"
-import { ERRORS, READING, WORD_TYPES, APE_PAGES, DRS, JS, SESSION, DOUBTS, OPTIONS, ANSWERS, PRESSES, LESSONS, ACEWIKI, PHRASES } from "./table.mjs"
+import { nameOf } from "./model.mjs"
+import { ERRORS, READING, WORD_TYPES, APE_PAGES, DRS, JS, SESSION, DOUBTS, OPTIONS, ANSWERS, PRESSES, LESSONS, ACEWIKI, PHRASES, ACTION, LEARN, BASE, CHANGE } from "./table.mjs"
 
 // which question each error opens (an unknown word opens a question of its own, by what Bigger can offer)
 const OPENS = new Map([
   [ERRORS.refused, DOUBTS.refused], [ERRORS.aceRefused, DOUBTS.refused], [ERRORS.manyCalls, DOUBTS.refused], [ERRORS.notAStatement, DOUBTS.refused], [ERRORS.noPage, DOUBTS.refused], [ERRORS.notAQuestion, DOUBTS.refused],
   [ERRORS.notComposed, DOUBTS.notComposed], [ERRORS.clash, DOUBTS.clash], [ERRORS.aceClash, DOUBTS.clash], [ERRORS.notJavaScript, DOUBTS.notJavaScript],
-  [ERRORS.wrongKind, DOUBTS.wrongKind],
+  [ERRORS.wrongKind, DOUBTS.wrongKind], [ERRORS.whereTo, DOUBTS.whereTo], [ERRORS.cannotSay, DOUBTS.cannotSay], [ERRORS.cannotSayDoing, DOUBTS.cannotSay],
+  [ERRORS.noOne, DOUBTS.refused], [ERRORS.noDoing, DOUBTS.noLesson],
+  [ERRORS.circle, DOUBTS.circle], [ERRORS.notInWiki, DOUBTS.notInWiki], [ERRORS.baseWord, DOUBTS.refused],
 ])
 // the atoms of a should-line's step and of a can-line's step, by name
 const AT_STEP = Object.keys(A).find((k) => A[k] === A.step), AT_ABLE = Object.keys(A).find((k) => A[k] === A.able)
@@ -51,6 +60,8 @@ const segmenter = new Intl.Segmenter(READING.locale, { granularity: READING.gran
 const NOTHING_RAN = Object.freeze({ js: null, value: null })
 // no new Words and no new forms
 const NOTHING_NEW = Object.freeze({ newWords: [], newForms: [] })
+// the words an answer about a word may use with no page of their own, in a wiki with a base (ANSWERS)
+const ANSWER_WORDS = [ANSWERS.form, ANSWERS.objects, ...Object.values(ANSWERS.kinds)].flatMap((r) => r.forms).concat(ANSWERS.objects.preposition.forms, ANSWERS.objects.counts)
 
 // a new session on a wiki: no waiting lines, questions, replies or runs, and its signals; chat mode when given assignment pages
 export function newSession(W, { ace = null, self, assignments = [] }) {
@@ -95,7 +106,8 @@ function must(effect) {
 // two sets of new Words and forms as one
 function both(a, b) {
   const ca = choicesOf(a), cb = choicesOf(b)
-  return { newWords: [...a.newWords, ...b.newWords], newForms: [...a.newForms, ...b.newForms], choices: { ways: { ...ca.ways, ...cb.ways }, ones: { ...ca.ones, ...cb.ones } } }
+  const many = Object.fromEntries([...new Set([...Object.keys(ca.many ?? {}), ...Object.keys(cb.many ?? {})])].map((k) => [k, [...(ca.many?.[k] ?? []), ...(cb.many?.[k] ?? [])]]))
+  return { newWords: [...a.newWords, ...b.newWords], newForms: [...a.newForms, ...b.newForms], choices: { ways: { ...ca.ways, ...cb.ways }, ones: { ...ca.ones, ...cb.ones }, many }, replaces: a.replaces ?? b.replaces ?? null }
 }
 // what the person chose for a line so far (a way for a preposition, the thing "the K" is), none when nothing was asked
 function choicesOf(pending) {
@@ -152,17 +164,23 @@ function pageOptions(page) {
 // page the teacher named (null: the line's own page)
 function attemptLine(S, said, pending, onPage) {
   const P = preview(S.W, pending), heard = pointing(P, S.self, said)
-  const reading = must(readLine(P, heard.line))
-  if (reading.statement === null) fail(ERRORS.notAStatement, { kind: reading.kind })
-  const all = both(pending, newNames(P, reading.drs)), V = preview(S.W, all), page = onPage === null ? pageOf(V, heard.line, reading.drs) : pageIn(V, onPage)
+  const reading = must(readLine(P, heard.line)), acting = isAction(P, reading)
+  const doing = reading.statement === null && !acting ? doingOf(P, reading) : null
+  if (doing !== null) fail(ERRORS.noDoing, doing)
+  if (reading.statement === null && !acting) fail(ERRORS.notAStatement, { kind: reading.kind })
+  const all = both(pending, newNames(P, reading.drs)), R = all.replaces === null ? S.W : inPlaceOf(S.W, all.replaces.id)
+  const V = preview(R, all), defines = S.W.base === null ? null : definitionOf(V, reading)
+  const page = onPage === null ? (defines ?? pageOf(V, heard.line, reading.drs)) : pageIn(V, onPage), definition = defines === page ? defines : null
+  must(gateLine(S.W, { text: heard.line, page, definition, ...all }))
   const composed = must(composeLine(V, reading, all.choices))
-  const cannot = S.ace === null ? { note: ACEWIKI.notChecked, missing: null } : aceCannotHold(V, heard.line, reading.drs, page)
+  const cannot = acting ? { note: ACEWIKI.action, missing: null } : S.ace === null ? { note: ACEWIKI.notChecked, missing: null } : aceCannotHold(V, heard.line, reading.drs, page)
   const tried = must(tryLine(V, composed, cannot === null ? { ace: S.ace } : { note: cannot.note }))
-  return { heard, reading, all, page, composed, tried, missing: cannot?.missing ?? null }
+  const plan = acting ? must(planOf(V, composed)) : []
+  return { heard, reading, all, page, definition, composed, tried, plan, missing: cannot?.missing ?? null }
 }
 // a question: its kind and text, what it is about, the line and the person's own words, what ran, and its options
 function doubt(D, row, text, more) {
-  const d = { id: nextId(D), kind: row.kind, answers: row.answers === true, text, status: SESSION.open, about: null, token: null, options: [], missing: [], ran: NOTHING_RAN, pending: NOTHING_NEW, onPage: null, ...more }
+  const d = { id: nextId(D), kind: row.kind, answers: row.answers === true, text, status: SESSION.open, about: null, token: null, options: [], missing: [], ran: NOTHING_RAN, pending: NOTHING_NEW, onPage: null, carry: null, ...more }
   D.doubts = [...D.doubts, d]
   return d
 }
@@ -171,8 +189,8 @@ function wordOptions(V, proposals) {
   return proposals.map((p) => {
     const place = WORD_TYPES[p.type].forms.indexOf(p.form)
     if (p.word === null) return { text: say(OPTIONS.newWord, p), type: p.type, reach: p.reach, naming: place === APE_PAGES[p.type].key, take: { newWords: [{ type: p.type, forms: WORD_TYPES[p.type].forms.map((f, i) => (i === place ? p.token : null)) }], newForms: [] } }
-    const forms = V.words.value.find((w) => w.id === p.word).forms, known = forms.find((f) => f !== null)
-    return { text: say(OPTIONS.form, { ...p, word: known }), forms, reach: p.reach, take: { newWords: [], newForms: [{ word: p.word, place, spelling: p.token }] } }
+    const w = V.words.value.find((x) => x.id === p.word)
+    return { text: say(OPTIONS.form, { ...p, word: nameOf(w) }), forms: w.forms, reach: p.reach, take: { newWords: [], newForms: [{ word: p.word, place, spelling: p.token }] } }
   })
 }
 // the options for a clash: keep what is known, or one of the known lines it clashes with is wrong
@@ -180,37 +198,66 @@ function clashOptions(e) {
   return [{ text: say(OPTIONS.knowIsRight, {}), wrong: null }, ...(e.args.clashesWith ?? []).map((line) => ({ text: say(OPTIONS.isWrong, { line }), wrong: line }))]
 }
 // the question a line that can't wait opens: by its error, with what ran and the options. For a word, Bigger asks whether
-// it is a form of a Word only when that reads the line as far as any option does; else it asks what the word is.
-function doubtFrom(S, D, e, said, pending, onPage) {
+// it is a form of a Word only when that reads the line as far as any option does; else it asks what the word is. A Word
+// the line uses without the form that names its page (noPageForm) asks for that form first. carry: what the line does once
+// its words are known (SESSION.ask: it is a question to answer; null: it is offered)
+function doubtFrom(S, D, e, said, pending, onPage, carry = null) {
+  const base = { line: said, said, pending, onPage, carry }
   if (e.row === ERRORS.unknownWord) {
     const most = Math.max(...e.args.proposals.map((p) => p.reach))
     const options = wordOptions(preview(S.W, pending), e.args.proposals), asking = e.args.proposals.filter((p) => p.asks !== null && p.reach === most)
     const row = asking.length > 0 ? DOUBTS.unknownForm : DOUBTS.unknownWord
-    return doubt(D, row, asking.length > 0 ? asking[0].asks : say(row, e.args), { line: said, said, pending, onPage, token: e.args.token, options })
+    return doubt(D, row, asking.length > 0 ? asking[0].asks : say(row, e.args), { ...base, token: e.args.token, options })
+  }
+  if (e.row === ERRORS.noPageForm) {
+    const { missing } = e.args
+    return doubt(D, DOUBTS.missingForm, say(ACEWIKI.asksForm[missing.type][missing.place], { word: missing.token }), { ...base, token: missing.token, missing })
   }
   if (e.row === ERRORS.manyOnes || e.row === ERRORS.whichWay) {
     const options = askOptions(S, e), row = e.row === ERRORS.manyOnes ? DOUBTS.whichOne : DOUBTS.whichWay
-    return doubt(D, row, say(row, { ...e.args, options: either(options.map((o) => o.text)) }), { line: said, said, pending, onPage, options })
+    return doubt(D, row, say(row, { ...e.args, options: either(options.map((o) => o.text)) }), { ...base, options })
   }
-  if (e.row === ERRORS.unknownPage) return doubt(D, DOUBTS.unknownPage, say(DOUBTS.unknownPage, { token: e.args.page }), { line: said, said, pending, onPage, token: e.args.page, options: pageOptions(e.args.page) })
+  if (e.row === ERRORS.whichThings) return whichThings(S, D, e, said, pending, onPage)
+  if (e.row === ERRORS.unknownPage) return doubt(D, DOUBTS.unknownPage, say(DOUBTS.unknownPage, { token: e.args.page }), { ...base, token: e.args.page, options: pageOptions(e.args.page) })
   const row = OPENS.get(e.row)
   if (row === undefined) throw e
-  return doubt(D, row, e.message, { line: said, said, pending, onPage, ran: e.args.ran ?? NOTHING_RAN, missing: e.args.missing ?? [], options: row === DOUBTS.clash ? clashOptions(e) : [] })
+  return doubt(D, row, e.message, { ...base, ran: e.args.ran ?? NOTHING_RAN, missing: e.args.missing ?? [], options: row === DOUBTS.clash ? clashOptions(e) : [] })
+}
+// the things an action is done to, when the line says how many ("two cups") and fewer are chosen: of the things of that
+// kind in the world not chosen yet, too few is a refusal with the reason (Bigger never makes one up); just as many as still
+// needed are taken, as there is no choice; more than that asks which, one at a time, as a choice (Bigger never picks)
+function whichThings(S, D, e, said, pending, onPage) {
+  const { kind, count, chosen } = e.args, left = A.thingsAt(S.W.world, null, null, kind).filter((t) => !chosen.includes(t)), more = { line: said, said, pending, onPage }
+  if (left.length < count - chosen.length) return doubt(D, DOUBTS.tooFew, say(DOUBTS.tooFew, { ...e.args, have: chosen.length + left.length }), more)
+  if (left.length === count - chosen.length) return offer(S, D, said, both(pending, { newWords: [], newForms: [], choices: { many: { [kind]: left } } }), onPage)
+  const options = left.map((name) => ({ text: phrase(S.W.world, name), choose: { many: { [kind]: [name] } } }))
+  return doubt(D, DOUBTS.whichThing, say(DOUBTS.whichThing, { ...e.args, options: either(options.map((o) => o.text)) }), { ...more, options })
 }
 // offer a line: a waiting line when it reads, composes and passes its cases, else the question it opens
+// A changed line is checked by AceWiki without the line it changes: that line is taken out of AceWiki first, and put back
+// when the change does not wait for the Yes (a question instead); it stays out while the change waits (see drop and keep).
 function offer(S, D, said, pending, onPage = null) {
+  const old = S.ace === null ? null : pending.replaces ?? null
+  if (old !== null) aceForget(S.ace, old.line)
+  const out = offered(S, D, said, pending, onPage)
+  if (old !== null && out.status !== SESSION.waiting) aceRestore(S.ace, old.line)
+  return out
+}
+// the line offered: a waiting item, or the question it opens instead
+function offered(S, D, said, pending, onPage) {
   let a
   try {
     a = attemptLine(S, said, pending, onPage)
   } catch (e) {
     return doubtFrom(S, D, e, said, pending, onPage)
   }
-  const { heard, reading, all, page, composed, tried } = a
+  const { heard, reading, all, page, definition, composed, tried, plan } = a
   const failing = tried.run.cases.filter((c) => !c.ok)
   if (failing.length > 0) return doubt(D, DOUBTS.failed, say(DOUBTS.failed, { list: failing.map((c) => c.what).join(READING.listJoiner) }), { line: heard.line, said, pending, onPage, ran: { js: composed.js, value: failing } })
   const item = {
-    id: nextId(D), said, line: heard.line, heard: heard.swaps, page, onPage, newWords: all.newWords, newForms: all.newForms, choices: all.choices, kind: reading.kind, statement: reading.statement,
-    compose: { steps: composed.steps, js: composed.js, run: tried.run, aceWiki: tried.aceWiki, missing: composed.missing }, plan: [], status: SESSION.waiting,
+    id: nextId(D), said, line: heard.line, heard: heard.swaps, page, onPage, definition, replaces: all.replaces, newWords: all.newWords, newForms: all.newForms, choices: all.choices, kind: composed.action === null ? reading.kind : SESSION.action, statement: reading.statement,
+    compose: { steps: composed.steps, js: composed.js, run: tried.run, aceWiki: tried.aceWiki, missing: composed.missing }, plan, status: SESSION.waiting,
+    asks: composed.action === null ? null : planText(composed.action.doer, composed.action.verb, plan), action: composed.action,
   }
   D.items = [...D.items, item]
   if (a.missing !== null) askForm(D, item, a.missing)
@@ -233,20 +280,56 @@ function withForm(W, pending, missing, spelling) {
   const i = missing.word - W.next.word
   return { newWords: pending.newWords.map((n, j) => (j === i ? { ...n, forms: n.forms.map((f, k) => (k === missing.place ? spelling : f)) } : n)), newForms: pending.newForms }
 }
-// the answer to a form question ('"robots" is a form of "robot".'): the line is offered again with that form, in place of
+// the answer to a form question ('"robots" is a form of "robot".', naming the Word by any form it has): the line is offered again with that form, in place of
 // the line that waited (this question is settled first, so the next form can be asked); a spelling another Word has is no
 // option; any other line is proposed instead, and settles it
 function answerForm(S, D, d, line) {
   const V = preview(S.W, d.pending), drs = readAnswer(V, line), cs = drs === null ? [] : drs.args[1]
+  if (drs !== null) must(gateLine(S.W, { text: line, ...d.pending }, ANSWER_WORDS))
   const be = cs.find((c) => c.f === DRS.predicate && c.args[1] === DRS.be && c.args[2].f === DRS.string)
   const noun = be === undefined ? undefined : cs.find((c) => c.f === DRS.object && c.args[0].var === be.args[3].var && c.args[1] === ANSWERS.form.forms[0])
   const of = noun === undefined ? [] : cs.filter((c) => c.f === DRS.relation && c.args[0].var === noun.args[0].var).map((c) => c.args[2].args[0])
-  if (!of.includes(d.token)) return settle(D, d, take(S, D, line, d.onPage))
+  const forms = V.words.value.find((w) => w.id === d.missing.word).forms
+  if (!of.some((f) => forms.includes(f))) return settle(D, d, take(S, D, line, d.onPage))
   const spelling = be.args[2].args[0], held = V.lexicon.value.get(spelling)
   if (held !== undefined && held.word !== d.missing.word) fail(ERRORS.noOption, { id: d.id, option: line })
   D.items = change(D.items, d.about, { status: SESSION.dropped })
   D.doubts = change(D.doubts, d.id, { status: SESSION.settled })
-  return settle(D, d, offer(S, D, d.said, withForm(S.W, d.pending, d.missing, spelling), d.onPage))
+  return settle(D, d, goOn(S, D, d, withForm(S.W, d.pending, d.missing, spelling)))
+}
+// carry on with a line once Bigger's question about one of its words is answered: a word it still can't read opens the next
+// question; a question that was asked (carry), or a request, is never kept as a line, so what it taught waits for a Yes of
+// its own (learning) and then the line goes on; any other line is offered again with the new Words and forms
+function goOn(S, D, d, pending) {
+  let reading
+  try {
+    const P = preview(S.W, pending)
+    reading = must(readLine(P, pointing(P, S.self, d.said).line))
+  } catch (e) {
+    return doubtFrom(S, D, e, d.said, pending, d.onPage, d.carry)
+  }
+  if (d.carry === null && reading.statement !== null) return offer(S, D, d.said, pending, d.onPage)
+  return learning(S, D, d, pending)
+}
+// what a question or a request taught, as Bigger says it before the Yes: each new Word by the form that names it and its
+// other forms, and each new form of a Word already kept, as their options say them
+function taught(S, V, pending) {
+  // one form of a Word, as its option says it: the form that names a new Word, or a form of a Word
+  const said = (w, place, isNew) => {
+    const p = { token: w.forms[place], type: w.type, form: WORD_TYPES[w.type].forms[place], word: nameOf(w) }
+    return say(isNew && p.token === p.word ? OPTIONS.newWord : OPTIONS.form, p)
+  }
+  const fresh = V.words.value.filter((w) => w.id >= S.W.next.word).flatMap((w) => w.forms.flatMap((f, i) => (f === null ? [] : [said(w, i, true)])))
+  const forms = pending.newForms.map((f) => said(V.words.value.find((w) => w.id === f.word), f.place, false))
+  return [...fresh, ...forms].join(LEARN.joiner)
+}
+// a waiting item of kind learn: the new Words and forms a question or a request taught, which Bigger learns only with the
+// Yes, and then carries on with the line (carry)
+function learning(S, D, d, pending) {
+  const V = preview(S.W, pending)
+  const item = { id: nextId(D), kind: SESSION.learn, said: d.said, line: d.line, onPage: d.onPage, newWords: pending.newWords, newForms: pending.newForms, choices: choicesOf(pending), carry: d.carry, plan: [], replaces: null, status: SESSION.waiting, asks: say(LEARN.asks, { self: S.self, list: taught(S, V, pending) }) }
+  D.items = [...D.items, item]
+  return item
 }
 
 // the waiting line with this id, or the noItem error
@@ -277,22 +360,58 @@ function take(S, D, line, onPage) {
 }
 // propose: a line, read, composed and tried on a scratch copy, for its own page or the one the teacher names. It waits for
 // the Yes, or opens a question. Nothing is saved. In chat mode the given assignments run on it instead.
-export function propose(S, line, { page = null } = {}) {
-  return press(S, PRESSES.propose, (D) => take(S, D, line, page))
+export function propose(S, line, { page = null, replaces = null } = {}) {
+  return press(S, PRESSES.propose, (D) => {
+    if (replaces === null) return take(S, D, line, page)
+    const at = pageIn(S.W, replaces.page), old = keptLine(S.W, at, replaces.line)
+    return offer(S, D, line, { ...NOTHING_NEW, replaces: { page: at, line: replaces.line, id: old.id } }, page)
+  })
 }
 // keep (the Yes): the line and its code are saved together on its page's article, with its new Words and forms, and its
 // code is run on the real world (on a copy, put in place in the same change); a line that no longer runs is not kept
 export function keep(S, id) {
   return press(S, PRESSES.keep, (D) => {
-    const item = waitingItem(D, id), V = preview(S.W, item)
+    const item = waitingItem(D, id)
+    if (item.kind === SESSION.action) return act(S, D, item)
+    if (item.kind === SESSION.learn) return learn(S, D, item)
+    if (item.kind === SESSION.removal) return removed(S, D, item)
+    const V = preview(S.W, item), r = item.replaces === null ? null : rebuild(S.W, item.replaces.id, { instead: { words: V.words.value, code: item.compose } })
     const offWorld = SESSION.offWorld.includes(V.words.value.find((w) => w.id === item.page).type)
-    const real = offWorld ? null : must(runCode(copyWorld(S.W.world), V.words.value, item.compose))
-    const kept = must(keepLine(S.W, { ...item, text: item.line, kind: item.statement, code: item.compose }, real))
+    const real = offWorld ? null : r === null ? must(runCode(copyWorld(S.W.world), V.words.value, item.compose)) : r.world
+    const kept = must(keepLine(S.W, { ...item, text: item.line, kind: item.statement, code: item.compose }, real, r === null ? null : { id: item.replaces.id, holding: r.holding, world: r.world }))
+    if (r !== null && S.ace !== null) aceForget(S.ace, item.replaces.line)
+    if (r !== null) brokenOf(D, r)
     D.items = change(D.items, id, { status: SESSION.kept, kept: kept.statement.id })
     settleAsks(D, id, item)
     ownQuestions(S, D, item)
     return { ...item, status: SESSION.kept, kept: kept.statement.id }
   })
+}
+// the Yes on an action: its plan read again on the world as it is now must be the plan Bigger said (else planChanged, and
+// nothing is done); then its steps run in order on a copy of the real world, put in place with their code as deeds in one
+// change, each step marked done. Nothing is kept as a line: the action is done, not kept
+function act(S, D, item) {
+  const now = must(planOf(preview(S.W, item), item.compose))
+  if (JSON.stringify(now) !== JSON.stringify(item.plan)) fail(ERRORS.planChanged, {})
+  const real = must(runCode(copyWorld(S.W.world), [], { steps: item.plan }))
+  actOn(S.W, real, item.plan.map((p) => p.js))
+  const done = { status: SESSION.done, plan: item.plan.map((p) => ({ ...p, done: true })) }
+  D.items = change(D.items, item.id, done)
+  return { ...item, ...done }
+}
+// the Yes on a line to take out: it is taken out (Removed), and the item is kept
+function removed(S, D, item) {
+  const out = takeOut(S, D, item.page, item.line)
+  D.items = change(D.items, item.id, { status: SESSION.kept, removed: out })
+  return { ...item, status: SESSION.kept, removed: out }
+}
+// the Yes on what a question or a request taught: its new Words and forms are learned, and Bigger carries on with the line
+// it came from: a question is answered (its reply, or a question back), a request is offered (its plan waits for the Yes)
+function learn(S, D, item) {
+  must(learnWords(S.W, item))
+  const goes = item.carry === SESSION.ask ? answerLine(S, D, item.said) : offer(S, D, item.said, { ...NOTHING_NEW, choices: item.choices }, item.onPage)
+  D.items = change(D.items, item.id, { status: SESSION.kept, then: goes.id })
+  return goes
 }
 // Bigger's own questions after a Yes: a question on the line's page is settled by it, and each Word of a page type
 // (SESSION.pageTypes) that the line uses and whose page has no line yet opens "What is X?" on that page. They are never
@@ -302,15 +421,18 @@ function ownQuestions(S, D, item) {
   const asked = new Set(D.doubts.filter((x) => x.kind === DOUBTS.noLine.kind && x.status === SESSION.open).map((x) => x.onPage))
   const used = new Set(wordsOutsideQuotes(item.line).map((t) => S.W.lexicon.value.get(t)).filter((e) => e !== undefined).map((e) => e.word))
   for (const w of S.W.words.value.filter((x) => used.has(x.id) && SESSION.pageTypes.includes(x.type) && x.article.statements.length === 0 && !asked.has(x.id))) {
-    const token = w.forms.find((f) => f !== null)
+    const token = nameOf(w)
     doubt(D, DOUBTS.noLine, say(DOUBTS.noLine, { token }), { token, onPage: w.id })
   }
 }
-// drop (the No): nothing is saved, and the question "What is wrong?" opens on the line
+// drop (the No): nothing is saved, and the question "What is wrong?" opens on the line; on an action, Bigger only says it
+// will not do it (ACTION no), and asks nothing
 export function drop(S, id) {
   return press(S, PRESSES.drop, (D) => {
     const item = waitingItem(D, id)
     D.items = change(D.items, id, { status: SESSION.dropped })
+    if (S.ace !== null && item.replaces !== null) aceRestore(S.ace, item.replaces.line)
+    if (item.kind === SESSION.action) return { ...item, status: SESSION.dropped, reply: say(ACTION.no, item.action) }
     const wrong = doubt(D, DOUBTS.whatIsWrong, say(DOUBTS.whatIsWrong, {}), { about: id, line: item.line, said: item.said, onPage: item.onPage })
     settleAsks(D, id, wrong)
     return wrong
@@ -358,7 +480,7 @@ function namedBy(option, form) {
 // take an option of a question about a word: its new Word or form joins the line's, and the line is read again from its
 // first word
 function takeOption(S, D, d, option) {
-  return settle(D, d, offer(S, D, d.said, both(d.pending, option.take), d.onPage))
+  return settle(D, d, goOn(S, D, d, both(d.pending, option.take)))
 }
 // correct: the person's answer to a question. An answer line to a question about a word settles it (or, when it fits more
 // than one option, asks which); any other line is proposed in its place, and settles the question.
@@ -368,41 +490,70 @@ export function correct(S, id, line) {
     if (d.kind === DOUBTS.missingForm.kind) return answerForm(S, D, d, line)
     const fits = d.answers ? fitting(S, d, line) : null
     if (fits === null) return settle(D, d, take(S, D, line, d.onPage))
+    must(gateLine(S.W, { text: line, ...d.pending }, ANSWER_WORDS))
     if (fits.length === 0) fail(ERRORS.noOption, { id, option: line })
     if (fits.length === 1) return takeOption(S, D, d, fits[0])
-    return settle(D, d, doubt(D, DOUBTS.whichForm, say(DOUBTS.whichForm, d), { line: d.line, said: d.said, pending: d.pending, onPage: d.onPage, token: d.token, options: fits }))
+    return settle(D, d, doubt(D, DOUBTS.whichForm, say(DOUBTS.whichForm, d), { line: d.line, said: d.said, pending: d.pending, onPage: d.onPage, token: d.token, options: fits, carry: d.carry }))
   })
 }
 
-// rebuild the world from the kept lines in teaching order, each by running its saved code: which hold, and which now fail
-function rebuild(W, without) {
+// rebuild the world from the kept lines in teaching order, each by running its saved code, with each deed (an action's step)
+// done again after the line it came after: which lines hold, which now fail, and the deeds that no longer run (undone).
+// The line without is left out; with before, the rebuild stops where it stood (the world a changed line is tried on); with
+// instead ({ words, code }), a changed line's code runs in its place (a line that no longer runs there is not kept)
+function rebuild(W, without, { before = false, instead = null } = {}) {
   let S = world()
   must(runCode(S, W.words.value, { steps: [] }))
-  const holding = new Set(), broken = []
-  const kept = W.words.value.filter((w) => !SESSION.offWorld.includes(w.type)).flatMap((w) => w.article.statements.map((s) => ({ s, page: w.id }))).filter((k) => k.s.id !== without).sort((a, b) => a.s.id - b.s.id)
-  for (const k of kept) {
-    const r = Effect.runSync(Effect.result(runCode(copyWorld(S), [], k.s.code)))
-    if (r.failure === undefined) {
-      S = r.success
-      holding.add(k.s.id)
-    } else broken.push({ ...k, error: r.failure })
+  const holding = new Set(), broken = [], undone = []
+  const kept = W.words.value.filter((w) => !SESSION.offWorld.includes(w.type)).flatMap((w) => w.article.statements.map((s) => ({ s, page: w.id })))
+  const all = [...kept.map((k) => ({ at: k.s.order, k })), ...W.deeds.map((d, i) => ({ at: d.after + (i + 1) / (W.deeds.length + 1), d }))].sort((a, b) => a.at - b.at)
+  for (const { k, d } of all) {
+    if (k?.s.id === without) {
+      if (before) break
+      if (instead !== null) S = must(runCode(copyWorld(S), instead.words, instead.code))
+      continue
+    }
+    const r = Effect.runSync(Effect.result(runCode(copyWorld(S), [], d === undefined ? k.s.code : { steps: [d] })))
+    if (r.failure === undefined) S = r.success
+    if (r.failure === undefined && d === undefined) holding.add(k.s.id)
+    if (r.failure !== undefined && d === undefined) broken.push({ ...k, error: r.failure })
+    if (r.failure !== undefined && d !== undefined) undone.push(d.js)
   }
-  return { world: S, holding, broken }
+  return { world: S, holding, broken, undone }
+}
+// the wiki a changed line is read, checked and tried on: its Words without the line it changes, and the world rebuilt from
+// the kept lines (and deeds) before that line's place in teaching order
+function inPlaceOf(W, id) {
+  return { ...W, words: { value: wordsWithout(W, id) }, world: rebuild(W, id, { before: true }).world }
+}
+// the kept line with this text on this page (by its Word's id), or the noLine error
+function keptLine(W, page, line) {
+  const s = W.words.value.find((w) => w.id === page)?.article.statements.find((x) => x.text === line)
+  if (s === undefined) fail(ERRORS.noLine, { page, line })
+  return s
+}
+// the broken questions for the kept lines that fail on a rebuilt world
+function brokenOf(D, r) {
+  return r.broken.map((b) => doubt(D, DOUBTS.broken, say(ERRORS.broken, { list: b.error.message }), { line: b.s.text, said: b.s.text, page: b.page, ran: { js: b.s.code.js, value: b.error.message } }))
 }
 // take a kept line out of its page and rebuild the world; each line that now fails opens a broken question
 function takeOut(S, D, page, line) {
-  const s = S.W.words.value.find((w) => w.id === page)?.article.statements.find((x) => x.text === line)
-  if (s === undefined) fail(ERRORS.noLine, { page, line })
+  const s = keptLine(S.W, page, line)
   const r = rebuild(S.W, s.id)
   const gone = must(removeLine(S.W, s.id, r.world, r.holding))
   if (S.ace !== null) aceForget(S.ace, line)
-  const broken = r.broken.map((b) => doubt(D, DOUBTS.broken, say(ERRORS.broken, { list: b.error.message }), { line: b.s.text, said: b.s.text, page: b.page, ran: { js: b.s.code.js, value: b.error.message } }))
-  return { id: gone.statement.id, page, line, broken }
+  return { id: gone.statement.id, page, line, broken: brokenOf(D, r), undone: r.undone }
 }
-// remove: a kept line taken out of its page; the world is rebuilt from the other kept lines, and lines that now fail come
-// back as broken questions
+// remove: a kept line to take out of its page (by its Word's id), waiting for the Yes like a proposed line (kind remove,
+// with what Bigger asks); nothing changes before it. Its Yes (keep) takes it out and rebuilds the world from the other
+// kept lines; lines that then fail come back as broken questions
 export function remove(S, page, line) {
-  return press(S, PRESSES.remove, (D) => takeOut(S, D, page, line))
+  return press(S, PRESSES.remove, (D) => {
+    keptLine(S.W, page, line)
+    const item = { id: nextId(D), kind: SESSION.removal, said: line, line, page, plan: [], replaces: null, status: SESSION.waiting, asks: say(CHANGE.remove, { self: S.self, line }) }
+    D.items = [...D.items, item]
+    return item
+  })
 }
 // pick: an option of a question. For a word: its Word or form is taken and the line read again. For a clash: "What I know
 // is right" keeps all that is known and drops the line; a known line said to be wrong is taken out, and the line tried again.
@@ -423,14 +574,17 @@ export function pick(S, id, i) {
 function attemptQuestion(S, said) {
   const heard = pointing(S.W, S.self, said), reading = must(readLine(S.W, heard.line))
   if (!A.isQuestion(null, reading)) fail(ERRORS.notAQuestion, { line: heard.line })
+  must(gateLine(S.W, { text: heard.line }))
   const composed = must(composeLine(S.W, reading)), T = copyWorld(S.W.world), ran = must(answerOn(T, composed))
   return { heard, composed, ran, reply: replyOf(S.W, T, ran.calls) }
 }
-// the reply to a question that ran, or the question back: a value not known (asked in Bigger's own words), or a reply it
-// can't word; each with what ran
+// the reply to a question that ran, or the question back: a value not known (asked in Bigger's own words), a reply it
+// can't word, or the form a reply needs that a Word lacks (asked, and the question answered after the Yes); each with what ran
 function answered(S, D, said, { heard, composed, ran, reply }) {
   const replyJs = { js: ran.js, value: ran.value ?? null }, back = { line: heard.line, said, ran: replyJs }
   if (reply === null) return doubt(D, DOUBTS.cannotWord, say(DOUBTS.cannotWord, heard), back)
+  const m = reply.missing
+  if (m !== null) return doubt(D, DOUBTS.missingForm, say(ACEWIKI.asksForm[m.type][m.place], { word: m.token }), { ...back, token: m.token, missing: m, carry: SESSION.ask })
   if (reply.line === null) return doubt(D, DOUBTS.noAnswer, speaking(S.W, S.self, heard.line).line, back)
   const spoken = speaking(S.W, S.self, reply.line).line
   const r = { id: nextId(D), kind: SESSION.reply, said, line: heard.line, heard: heard.swaps, worded: reply.line, reply: spoken, replyJs, compose: { steps: composed.steps, js: composed.js } }
@@ -442,7 +596,7 @@ function answerLine(S, D, said) {
   try {
     return answered(S, D, said, attemptQuestion(S, said))
   } catch (e) {
-    return doubtFrom(S, D, e, said, NOTHING_NEW, null)
+    return doubtFrom(S, D, e, said, NOTHING_NEW, null, SESSION.ask)
   }
 }
 // ask: a question, answered from the real world (on a copy): the reply with replyJs, or a question back. Nothing is saved.
@@ -521,29 +675,34 @@ function hear(S, D, said) {
   return run
 }
 
+// clear: on a wiki with a base, every taught Word and line goes (with the world and the deeds) and the base stays; what was
+// waiting is dropped and the open questions are settled, as they were about what is gone
+export function clear(S) {
+  return press(S, PRESSES.clear, (D) => {
+    const cleared = must(clearWiki(S.W))
+    D.items = D.items.map((x) => (x.status === SESSION.waiting ? { ...x, status: SESSION.dropped } : x))
+    D.doubts = D.doubts.map((x) => (x.status === SESSION.open ? { ...x, status: SESSION.settled, by: null } : x))
+    return cleared
+  })
+}
 // the empty wiki, for a screen that makes its own sessions
-export const emptyWiki = freshWiki
+// (base: true makes it on the base layer, BASE: a closed wiki whose base Words stay when it is cleared)
+export function emptyWiki({ base = false } = {}) {
+  return base ? baseWiki(JSON.parse(readFileSync(new URL(BASE.path, import.meta.url))).words) : freshWiki()
+}
 // the opened engine (openEngine), whose kept lines the lesson queue leaves out
 let opened = null
 
 // open the engine for a screen: a fresh empty wiki, a teach session on it, and chat sessions given its assignment pages
 // (nothing is saved between runs, so only a fresh engine can be opened)
-export function openEngine({ fresh = true, ace = null } = {}) {
+export function openEngine({ fresh = true, ace = null, base = false } = {}) {
   return attempt(() => {
     if (!fresh) fail(ERRORS.notFresh, {})
-    const W = freshWiki()
+    const W = emptyWiki({ base })
     // a chat session on the wiki, given its assignment pages in teaching order
     const chat = () => newSession(W, { ace, self: SESSION.self, assignments: W.words.value.filter((w) => w.type === SESSION.assignments).map((w) => w.id) })
     opened = { W, teach: newSession(W, { ace, self: SESSION.self }), chat }
     return opened
-  })
-}
-// the words of a line outside quotes (a quoted word is named, not used), as read and separate split them
-function wordsOutsideQuotes(line) {
-  let quoted = false
-  return split(line).filter((t) => {
-    if (t === READING.quote) quoted = !quoted
-    return !quoted && !isMark(t)
   })
 }
 // why a line is where it is in the queue: its page is a word of its own, a word or the page of an earlier line, or new

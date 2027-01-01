@@ -47,6 +47,11 @@ function above(S, kind) {
   for (let k = kind; k !== null; k = S.kinds.get(k)) out.push(k)
   return out
 }
+// a clash if a thing is of a kind (or under it) that a line said it is not
+function notBoth(S, t) {
+  const kind = [...t.kinds].flatMap((k) => above(S, k)).find((k) => t.notKinds.has(k))
+  if (kind !== undefined) fail(ERRORS.bothKindAndNot, { name: t.name, kind })
+}
 // the set kept under a key in a map, made empty the first time
 function bag(map, key) {
   if (!map.has(key)) map.set(key, new Set())
@@ -100,19 +105,23 @@ export const A = Object.freeze({
     if (!S.kinds.has(kind)) S.kinds.set(kind, null)
     return kind
   },
-  // "Every X is a Y.": X becomes a kind of Y (never of itself, through any kinds)
+  // "Every X is a Y.": X becomes a kind of Y (never of itself, through any kinds); a clash if a thing said not to be a Y
+  // (or a kind above it) is an X
   kindOf: (S, kind, parent) => {
     needKind(S, kind)
     needKind(S, parent)
     if (above(S, parent).includes(kind)) fail(ERRORS.kindLoop, { kind, parent })
     S.kinds.set(kind, parent)
+    for (const t of S.things.values()) notBoth(S, t)
     return parent
   },
-  // "N is a K.": the thing N, made if it is new, is a K (a thing may be of several kinds)
+  // "N is a K.": the thing N, made if it is new, is a K (a thing may be of several kinds); a clash if N was said not to be
+  // a K or a kind above it
   create: (S, kind, name) => {
     needKind(S, kind)
     const t = S.things.get(name) ?? newThing(name)
     t.kinds.add(kind)
+    notBoth(S, t)
     S.things.set(name, t)
     return name
   },
@@ -123,9 +132,11 @@ export const A = Object.freeze({
     const t = S.things.get(name)
     return t !== undefined && [...t.kinds].some((k) => above(S, k).includes(kind))
   },
-  // "No X is a Y.", for one X: it is not a Y
+  // "No X is a Y.", for one X ("N is not a K."): it is not a Y; a clash if it is a Y (or of a kind under it)
   notA: (S, name, kind) => {
-    need(S, name).notKinds.add(kind)
+    const t = need(S, name)
+    t.notKinds.add(kind)
+    notBoth(S, t)
     return true
   },
   // is N said not to be a K?
@@ -133,12 +144,13 @@ export const A = Object.freeze({
     const t = S.things.get(name)
     return t !== undefined && t.notKinds.has(kind)
   },
-  // "the K": the one thing of that kind; when there are several, the one the person chose (a name the line was given), else
-  // the manyOnes question with the things it could be (never a pick)
-  theOne: (S, kind, chosen) => {
-    if (chosen !== undefined) return A.mustBe(S, chosen, kind)
-    const all = [...S.things.keys()].filter((n) => A.isKind(S, n, kind))
-    if (all.length === 0) fail(ERRORS.noOne, { kind })
+  // "the K" ("the red K"): the one thing of that kind (that is known to be each of these adjectives); when there are several,
+  // the one the person chose (a name the line was given), else the manyOnes question with the things it could be (never a
+  // pick); with none, noOne, said with the adjectives
+  theOne: (S, kind, chosen = null, adjectives = []) => {
+    if (chosen !== null) return A.mustBe(S, chosen, kind)
+    const all = [...S.things.keys()].filter((n) => A.isKind(S, n, kind) && adjectives.every((a) => A.is(S, n, a) === true))
+    if (all.length === 0) fail(ERRORS.noOne, { kind: [...adjectives, kind].join(READING.wordJoiner) })
     if (all.length > 1) fail(ERRORS.manyOnes, { kind, things: all })
     return all[0]
   },
@@ -209,7 +221,8 @@ export const A = Object.freeze({
   hasLesson: (S, doer, verb) => S.lessons.some((l) => l.doer === doer && l.verb === verb),
   // "N Vs X (in M ...).": every lesson of V whose parts are the line's, each part of the kind its gap names; when none fits,
   // a preposition the person chose a way for is read as that way. With none still: when lessons take another preposition in
-  // place of one the line has, the whichWay question with those ways (never a pick); else noLesson
+  // place of one the line has, the whichWay question with those ways (never a pick); when lessons take more parts than the
+  // line has ("put the cup" with no place), the whereTo question; else noLesson
   does: (S, doer, verb, parts, ways = {}) => {
     const mine = S.lessons.filter((l) => l.doer === doer && l.verb === verb)
     // the lessons whose gaps are just these parts
@@ -220,6 +233,8 @@ export const A = Object.freeze({
       const way = keys.find((k) => mine.some((l) => !(k in l.gaps)))
       const options = [...new Set(mine.filter((l) => !(way in l.gaps)).flatMap((l) => Object.keys(l.gaps).filter((g) => !keys.includes(g) && keys.every((k) => k === way || k in l.gaps))))]
       if (way !== undefined && options.length > 0) fail(ERRORS.whichWay, { doer, verb, way, options, list: options.join(READING.listJoiner) })
+      const more = [...new Set(mine.filter((l) => keys.every((k) => k in l.gaps)).flatMap((l) => Object.keys(l.gaps).filter((g) => !keys.includes(g))))]
+      if (more.length > 0) fail(ERRORS.whereTo, { doer, verb, options: more, list: more.join(READING.listJoiner) })
       fail(ERRORS.noLesson, { doer, verb })
     }
     for (const l of fit) {

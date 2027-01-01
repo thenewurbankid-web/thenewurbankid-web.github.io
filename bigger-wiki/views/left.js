@@ -28,7 +28,7 @@ export function left(s) {
           doubts.filter((d) => !d.page).length ? h("li", h("button.need", { on: { click: () => act.show("chat") } }, h("span.dot"), "In the chat", h("span.kind", doubts.filter((d) => !d.page).length + ""))) : null)
       : h("p.note", "Nothing is waiting for you."),
     h("h3", "Words ", h("span.kind", words.length + "")), search,
-    h("ul.words", words.map((p) => { const li = item(p, p.word, p.roles?.[0]?.kind || ""); li.hidden = !shows(li.textContent); return li })),
+    h("ul.words", words.map((p) => { const li = item(p, p.word, (p.roles?.[0]?.kind || "") + (p.base ? " · base" : "")); li.hidden = !shows(li.textContent); return li })),
     s.pages.some(isAbility) ? [h("h3", "Abilities"), h("p.note", "What Bigger can do. Not facts."),
       h("ul", s.pages.filter(isAbility).map((p) => item(p, plainName(p.word), "ability")))] : null,
     s.pages.some(isAssignment) ? [h("h3", "Assignments"), h("p.note", "Given to Bigger for this chat: read, remember. Not facts."),

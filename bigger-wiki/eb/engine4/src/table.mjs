@@ -30,6 +30,8 @@ export const STATEMENT_KINDS = Object.freeze({
 
 // The atoms, each against the ACE sentence pattern it matches (whole) or the part of one it matches (part).
 // N, M: names. K, X, Y: nouns (kinds). ADJ: an adjective. V: a verb. P: a property noun. "w": a quoted word.
+// says (an atom that can be part of an action's plan): what it does said in words, from its values by place; does says a
+// step's doing (ACTION part: each preposition and its place).
 export const ATOMS = Object.freeze({
   newKind: { covers: "part", pattern: "a K (a noun: its page makes it a kind)", example: "Every person is a living thing." },
   kindOf: { covers: "part", pattern: "Every X is a Y. (X becomes a kind of Y)", example: "Every name is a noun." },
@@ -58,8 +60,8 @@ export const ATOMS = Object.freeze({
   canKind: { covers: "whole", pattern: "Every X can V a Y.", example: "Every person can create a thing." },
   kindCan: { covers: "whole", pattern: "Can N V? (through its kind)", example: "Can Mira create a thing?" },
   beAt: { covers: "whole", pattern: "N takes a space in M. (N is somewhere in M; a thing with no place yet is put there)", example: "Bigger takes a space in the world." },
-  putAt: { covers: "whole", pattern: "N is in|on|under M. (and what a put or add lesson ends in)", example: "The ball is on the shelf." },
-  unAt: { covers: "part", pattern: "what a remove or take ... from M lesson ends in", example: "Bigger should remove the ball from the box." },
+  putAt: { covers: "whole", pattern: "N is in|on|under M. (and what a put or add lesson ends in)", example: "The ball is on the shelf.", says: [{ arg: 0 }, " is ", { arg: 1 }, " ", { arg: 2 }, "."] },
+  unAt: { covers: "part", pattern: "what a remove or take ... from M lesson ends in", example: "Bigger should remove the ball from the box.", says: [{ arg: 0 }, " is not at ", { arg: 1 }, "."] },
   isAt: { covers: "whole", pattern: "Is N in|on|under M? / N takes a space in M (in an if-part)", example: "Is Bigger in the world?" },
   whereIs: { covers: "whole", pattern: "Where is N?", example: "Where is the ball?" },
   thingsAt: { covers: "part", pattern: "every K that is in|on|under M / What is on M?", example: "What is in the box?" },
@@ -68,11 +70,11 @@ export const ATOMS = Object.freeze({
   each: { covers: "part", pattern: "N should V every K that ... . (the doing, for each)", example: "Bigger should take every ball that is in the box." },
   all: { covers: "whole", pattern: "Is every K in|on|under M?", example: "Is every ball in the box?" },
   either: { covers: "part", pattern: "... or ... .", example: "The ball is in the box or the cup is on the shelf." },
-  notAt: { covers: "whole", pattern: "N is not in|on|under M. (and what a remove lesson ends in)", example: "If Bigger removes a thing from a place then the thing is not in the place." },
+  notAt: { covers: "whole", pattern: "N is not in|on|under M. (and what a remove lesson ends in)", example: "If Bigger removes a thing from a place then the thing is not in the place.", says: [{ arg: 0 }, " is not ", { arg: 1 }, " ", { arg: 2 }, "."] },
   canBy: { covers: "whole", pattern: "N can V a K (in a K ...). (a verb with no atom: its lessons say how)", example: "Bigger can put a thing in a place." },
   lesson: { covers: "whole", pattern: "If N Vs a K (in a K ...) then ... . (a lesson of the verb)", example: "If Bigger puts a thing in a place then the thing is in the place." },
   hasLesson: { covers: "part", pattern: "a lesson of V (asked of N)", example: "If Bigger puts a thing on a place then the thing is on the place." },
-  does: { covers: "whole", pattern: "N Vs X (in M ...). (the doing, by the lessons of V)", example: "Bigger puts the cup in the box." },
+  does: { covers: "whole", pattern: "N Vs X (in M ...). (the doing, by the lessons of V)", example: "Bigger puts the cup in the box.", says: [{ arg: "doer" }, " ", { arg: "verb" }, " ", { arg: "object" }, { arg: "parts" }, "."] },
   mustBe: { covers: "part", pattern: "a K (the kind of a gap in a lesson: a thing, a place)", example: "Bigger should put the ball in the cup." },
   not: { covers: "part", pattern: "not / does not / No", example: "Every thing that does not take a space in the world is non-physical." },
   rule: { covers: "whole", pattern: "Every X ... . / If ... then ... .", example: "Every person is a living thing." },
@@ -97,6 +99,7 @@ export const ERRORS = Object.freeze({
   kindLoop: { says: ["\"", { arg: "kind" }, "\" can't be a kind of \"", { arg: "parent" }, "\": \"", { arg: "parent" }, "\" is already a kind of it."] },
   noOne: { says: ["There is no ", { arg: "kind" }, " yet."] },
   manyOnes: { says: ["There is more than one ", { arg: "kind" }, "."], asks: true },
+  bothKindAndNot: { says: ["\"", { arg: "name" }, "\" would be a \"", { arg: "kind" }, "\" and not a \"", { arg: "kind" }, "\"."], clash: true },
   bothAndNot: { says: [{ arg: "name" }, " would be both ", { arg: "adjective" }, " and not ", { arg: "adjective" }, "."], clash: true },
   cannot: { says: [{ arg: "name" }, " cannot ", { arg: "action" }, "."] },
   unknownType: { says: ["\"", { arg: "type" }, "\" is not a word type."] },
@@ -130,6 +133,18 @@ export const ERRORS = Object.freeze({
   wrongKind: { says: ["Is ", { arg: "name" }, " a ", { arg: "kind" }, "?"], asks: true },
   whichWay: { says: ["No lesson says how ", { arg: "doer" }, " does \"", { arg: "verb" }, "\" with \"", { arg: "way" }, "\"; its lessons take ", { arg: "list" }, "."], asks: true },
   noLesson: { says: ["No lesson says what ", { arg: "doer" }, " does to \"", { arg: "verb" }, "\" with these parts."] },
+  whereTo: { says: ["Where should ", { arg: "doer" }, " ", { arg: "verb" }, " it? Its lessons take ", { arg: "list" }, " a place: say it again with one."], asks: true },
+  whichThings: { says: [{ arg: "doer" }, " needs ", { arg: "count" }, " of the kind ", { arg: "kind" }, " to ", { arg: "verb" }, ", and has ", { arg: "have" }, " so far."], asks: true },
+  cannotSay: { says: ["A step of this action calls ", { arg: "atom" }, ", and no row says that step in words, so Bigger will not do it."] },
+  planChanged: { says: ["The world changed since Bigger said how it would act, so Bigger did nothing: say it again to hear the new steps."] },
+  cannotSayDoing: { says: ["Bigger can't say what it does by the lesson \"", { arg: "line" }, "\" from that line, so Bigger will not do it."] },
+  noPageForm: { says: ["\"", { arg: "token" }, "\" has no ", { arg: "form" }, " yet, so Bigger can't use it in a line."] },
+  noDoing: { says: ["How does ", { arg: "doer" }, " ", { arg: "verb" }, "? No lesson says it yet."] },
+  closedWiki: { says: ["This wiki is closed: a new word gets in only when Bigger asks about it and learns it."] },
+  noBase: { says: ["This wiki has no base layer, so there is nothing it keeps when it is cleared."] },
+  baseWord: { says: ["\"", { arg: "word" }, "\" is a base word: its meaning is its code, so no line or form can change it."] },
+  notInWiki: { says: ["\"", { arg: "word" }, "\" has no page in the wiki and is not a base word, so Bigger can't use it yet. What is \"", { arg: "word" }, "\"?"] },
+  circle: { says: ["This definition goes round in a circle: ", { arg: "list" }, "."] },
   noQuantifier: { says: ["\"", { arg: "quantifier" }, "\" is not a way to compare numbers."] },
 })
 
@@ -147,7 +162,7 @@ export const COMPARE = Object.freeze({
 // Reading text: the language Intl.Segmenter splits words and marks by, and the mark a quoted word stands between.
 // firstLetter: how the first letter of a line Bigger says is written (the name of a String method: a sentence starts with a
 // capital letter).
-export const READING = Object.freeze({ locale: "en", granularity: "word", listJoiner: ", ", quote: "\"", firstLetter: "toLocaleUpperCase" })
+export const READING = Object.freeze({ locale: "en", granularity: "word", listJoiner: ", ", wordJoiner: " ", quote: "\"", firstLetter: "toLocaleUpperCase" })
 
 // Things a line speaks of with no name ("has a value") get the kind, this joiner, and a number. Rules run at most this many rounds.
 export const MADE = Object.freeze({ joiner: "#", rounds: 40 })
@@ -159,6 +174,10 @@ export const CHANGES = Object.freeze({
   statementRemoved: { says: "statement-removed" },
   lineKept: { says: "line-kept" },
   lineRemoved: { says: "line-removed" },
+  lineReplaced: { says: "line-replaced" },
+  acted: { says: "acted" },
+  wordsLearned: { says: "words-learned" },
+  cleared: { says: "cleared" },
 })
 
 // Reading with APE (engine2's gate.mjs, unchanged). For each Word type: the page kind gate.mjs knows (null: APE can't read
@@ -207,7 +226,7 @@ export const QUESTIONS = Object.freeze({
 export const DRS = Object.freeze({
   drs: "drs", object: "object", property: "property", predicate: "predicate", relation: "relation", modifier: "modifier_pp",
   query: "query", named: "named", string: "string", rule: "=>", not: "-", can: "can", should: "should", question: "question",
-  command: "command", be: "be",
+  command: "command", be: "be", exactly: "eq", howMany: "howm", something: "something",
 })
 
 // What each part of a DRS is called in a step's part, which of its values is its word (null: none), and the Word types its word
@@ -388,6 +407,7 @@ export const ACEWIKI = Object.freeze({
   word: "word", tell: "tell", forget: "forget", clash: "clash", keeps: "declaration",
   forms: { propername: { after: [false, "", false] } },
   notChecked: "AceWiki was not running, so this line was not checked there.",
+  action: "An action is done in Bigger's world after the Yes and is never kept as a line, so it was not checked in AceWiki.",
   // what AceWiki can't hold, so a line with it is not checked there: a page of a Bigger-only type, a part of a DRS (by its
   // DRS name; AceWiki reads "'s" and "of" only with its of-nouns, a type Bigger does not make), a word that for AceWiki
   // points back but for Bigger names the one of its kind (back), a Word of a Bigger-only type, and a Word with a form not taught yet (AceWiki takes a Word with all its forms)
@@ -399,8 +419,9 @@ export const ACEWIKI = Object.freeze({
     word: { says: ["AceWiki has no word like \"", { arg: "word" }, "\", so this line was not checked there."] },
     forms: { says: ["AceWiki needs every form of \"", { arg: "word" }, "\"; until Bigger is told the one it lacks, this line is not checked there."] },
   },
-  // Bigger's own question for a form AceWiki needs, by the Word's type and the form's place in WORD_TYPES (types whose
-  // Words can lack a form). The answer is a line like '"robots" is a form of "robot".'
+  // Bigger's own question for a form, by the Word's type and the form's place in WORD_TYPES (types whose Words can lack a
+  // form): one AceWiki needs, or the form that names a Word's page (a verb's infinitive, a noun's singular), which Bigger
+  // asks before it composes a line with that Word. The answer is a line like '"robots" is a form of "robot".'
   asksForm: {
     noun: [{ says: ["What is one \"", { arg: "word" }, "\"?"] }, { says: ["What is more than one \"", { arg: "word" }, "\"?"] }],
     nounof: [{ says: ["What is one \"", { arg: "word" }, "\" of something?"] }, { says: ["What is more than one \"", { arg: "word" }, "\" of something?"] }],
@@ -408,6 +429,14 @@ export const ACEWIKI = Object.freeze({
       { says: ["What is \"", { arg: "word" }, "\" for one thing, as in \"it reads\"?"] },
       { says: ["What is \"", { arg: "word" }, "\" after \"can\", as in \"it can read\"?"] },
       { says: ["What is \"", { arg: "word" }, "\" after \"is\", as in \"it is read\"?"] },
+    ],
+    ivverb: [
+      { says: ["What is \"", { arg: "word" }, "\" for one thing, as in \"it sleeps\"?"] },
+      { says: ["What is \"", { arg: "word" }, "\" after \"can\", as in \"it can sleep\"?"] },
+    ],
+    dvverb: [
+      { says: ["What is \"", { arg: "word" }, "\" for one thing, as in \"it gives\"?"] },
+      { says: ["What is \"", { arg: "word" }, "\" after \"can\", as in \"it can give\"?"] },
     ],
   },
 })
@@ -419,7 +448,7 @@ export const ACEWIKI = Object.freeze({
 // saved only with the Yes). The states of a waiting line, and of a question.
 // offWorld: the types of pages whose lines are never run into the real world: an ability page's can-lines give an ability
 // only to a run that uses them, and an assignment page's should-lines run only when the session is given the page (chat
-// mode). self: the name of who hears and speaks in an opened engine. abilities: the type of a page whose can-lines give a run its abilities. reply and run: the kinds of a reply and of a
+// mode). self: the name of who hears and speaks in an opened engine. removal: the kind of a kept line waiting to be taken out. abilities: the type of a page whose can-lines give a run its abilities. reply and run: the kinds of a reply and of a
 // chat run.
 export const SESSION = Object.freeze({
   self: "Bigger",
@@ -428,9 +457,12 @@ export const SESSION = Object.freeze({
   offWorld: ["ability", "assignment"],
   abilities: "ability",
   assignments: "assignment",
-  waiting: "waiting", kept: "kept", dropped: "dropped",
+  waiting: "waiting", kept: "kept", dropped: "dropped", done: "done",
   open: "open", settled: "settled",
   reply: "reply", run: "run",
+  action: "action",
+  learn: "learn", ask: "ask",
+  removal: "remove",
 })
 
 // Bigger's questions (doubts): each kind, and its text when Bigger asks it in its own words (else the text of the error
@@ -451,9 +483,16 @@ export const DOUBTS = Object.freeze({
   cannot: { kind: "cannot", says: ["Can ", { arg: "name" }, " ", { arg: "action" }, "?"] },
   unknownPage: { kind: "unknown page", says: ["What is the page \"", { arg: "token" }, "\"?"], answers: true },
   missingForm: { kind: "missing form", answers: true },
+  noLesson: { kind: "no lesson" },
+  circle: { kind: "circle" },
+  notInWiki: { kind: "not in wiki" },
   whichWay: { kind: "which way", says: ["Should ", { arg: "doer" }, " ", { arg: "verb" }, " it ", { arg: "options" }, "?"] },
   wrongKind: { kind: "wrong kind" },
   whichOne: { kind: "which one", says: ["Which ", { arg: "kind" }, " do you mean: ", { arg: "options" }, "?"] },
+  whichThing: { kind: "which thing", says: ["Which ", { arg: "kind" }, " should ", { arg: "doer" }, " ", { arg: "verb" }, " (", { arg: "count" }, " in all, ", { arg: "have" }, " chosen so far): ", { arg: "options" }, "?"] },
+  tooFew: { kind: "too few", says: [{ arg: "doer" }, " was asked to ", { arg: "verb" }, " ", { arg: "count" }, " of the kind ", { arg: "kind" }, ", but there are only ", { arg: "have" }, ", so ", { arg: "doer" }, " will not do it."] },
+  whereTo: { kind: "where to" },
+  cannotSay: { kind: "cannot say" },
   noLine: { kind: "no line", says: ["What is \"", { arg: "token" }, "\"? No line says it yet."] },
 })
 
@@ -472,10 +511,11 @@ export const OPTIONS = Object.freeze({
 // many objects it has, with the objects row ('"tells" is a verb with two objects.', '"waits" is a verb with 0 objects.'). When an answer fits more than one
 // option, APE decides: the ones with which it reads the line furthest; of those, a word named as a kind is the form that
 // names its page ('"input" is a noun.': its singular), when one option makes it that. Each noun: its forms for APE, which
-// reads them as Words of this type.
+// reads them as Words of this type. In a wiki with a base, an answer may use these nouns and the counts (how many objects)
+// with no page of their own: they are Bigger's words for talking about words.
 export const ANSWERS = Object.freeze({
   type: "noun",
-  objects: { forms: ["object", "objects"], preposition: { type: "preposition", forms: ["with"] } },
+  objects: { forms: ["object", "objects"], preposition: { type: "preposition", forms: ["with"] }, counts: ["no", "one", "two", "0", "1", "2"] },
   form: { forms: ["form", "forms"] },
   kinds: {
     noun: { forms: ["noun", "nouns"], types: ["noun"] },
@@ -498,6 +538,7 @@ export const PRESSES = Object.freeze({
   pick: { says: "picked" },
   remove: { says: "removed" },
   ask: { says: "asked" },
+  clear: { says: "cleared" },
 })
 
 // ---- Replies: how the value of a question becomes the line Bigger says (src/reply.mjs) ----
@@ -511,26 +552,56 @@ export const PRESSES = Object.freeze({
 export const REPLIES = Object.freeze({
   get: { known: [{ arg: 0 }, { arg: "owns" }, " ", { arg: 1 }, " is ", { arg: "value" }, "."] },
   relatedTo: { known: [{ arg: 0 }, " ", { arg: "verb" }, " ", { arg: "value" }, "."] },
+  related: { yes: [{ arg: 0 }, " ", { arg: "verb" }, " ", { arg: 2 }, "."] },
   is: { yes: [{ arg: 0 }, " is ", { arg: 1 }, "."], no: [{ arg: 0 }, " is not ", { arg: 1 }, "."] },
   isKind: { yes: [{ arg: 0 }, " is a ", { arg: 1 }, "."], no: [{ arg: 0 }, " is not a ", { arg: 1 }, "."], noBy: "notKind" },
   isAt: { yes: [{ arg: 0 }, " is ", { arg: 1 }, " ", { arg: 2 }, "."] },
+  howMany: { from: "thingsAt", kinds: 2, known: [{ arg: "value" }, " ", { arg: "kinds" }, " are ", { arg: 0 }, " ", { arg: 1 }, "."], one: [{ arg: "value" }, " ", { arg: 2 }, " is ", { arg: 0 }, " ", { arg: 1 }, "."] },
 })
 
 // How a reply names a thing a line made with no name (MADE): the one of its kind ("the world") when it was made with no
-// owner, else one of its kind ("a sentence"); and how a list of things is joined.
+// owner, else one of its kind ("a sentence"); how a list of things is joined; and the form a reply says a Word by, by its
+// place in WORD_TYPES: a verb (verb) by its third singular, the kind of many things (kinds) by its plural.
 export const PHRASES = Object.freeze({
+  places: { verb: 0, kinds: 1 },
   theOne: { says: ["the ", { arg: "kind" }] },
   someOf: { says: ["a ", { arg: "kind" }] },
   and: " and ",
   or: " or ",
 })
 
+// An action ("Bigger, put two cups in the box!"): what Bigger says before it does anything, the steps of its plan in
+// order, each said off its code (ATOMS says), and the joiner between them; Bigger waits for the Yes. The No (no) closes it
+// quietly: Bigger says it will not do it, and asks nothing.
+export const ACTION = Object.freeze({
+  asks: { says: [{ arg: "doer" }, " will ", { arg: "verb" }, " in these steps: ", { arg: "list" }, " Yes or No?"] },
+  step: { says: [{ arg: "n" }, ". ", { arg: "sentence" }] },
+  part: { says: [" ", { arg: "way" }, " ", { arg: "place" }] },
+  joiner: " ",
+  no: { says: [{ arg: "doer" }, " will not do it."] },
+})
+
+// A kept line to take out (remove): what Bigger says before it takes it out; it waits for the Yes like a proposed line.
+export const CHANGE = Object.freeze({
+  remove: { says: [{ arg: "self" }, " will take out the line \"", { arg: "line" }, "\". Yes or No?"] },
+})
+
+// What Bigger says before it learns the Words a question or a request taught it (they are never kept as a line, so they wait
+// for a Yes of their own): each new Word and form, as its option says it, joined; then it carries on with the line.
+export const LEARN = Object.freeze({
+  asks: { says: [{ arg: "self" }, " will learn that ", { arg: "list" }, ". Yes or No?"] },
+  joiner: " and ",
+})
+
+// The base layer a new wiki can be made on (baseWiki in src/wiki.mjs): its file, the owner's draft until approved.
+export const BASE = Object.freeze({ path: "../base/base-words.json" })
+
 // ---- The lesson queue (lessonQueue in src/session.mjs) ----
 
 // The lesson queue, from engine4's own files only (from src/): path, the 34 (a byte copy of engine3's reworded queue), and the
 // field that holds each reworded line (null: none); next, the 38 lesson lines (engine4's copy of english-to-js/queue.json,
-// in its teaching order, each with its page, line and why; a line engine4 reworded says reworded and was, the line it
-// replaces, not yet approved by the owner). A line of the 34 gets its place from its words: it goes after the first line that has its page as a word (outside quotes), unless it
+// in its teaching order, each with its page, line and why; a line engine4 reworded has was, the line it replaces, and
+// approved once the owner said yes to it). A line of the 34 gets its place from its words: it goes after the first line that has its page as a word (outside quotes), unless it
 // has it itself; a page no line has as a word is asked about when it comes. why: the text that says which.
 export const LESSONS = Object.freeze({
   path: "../queue/lessons-34.json",

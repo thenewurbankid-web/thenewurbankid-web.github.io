@@ -2,7 +2,8 @@
 // in: a line, and a wiki (its Words, through its lexicon)
 // out: an Effect: the reading (tokens, the DRS, what kind of line it is), or a typed BiggerError: refused (the word APE stopped at)
 // or unknownWord (the tokens with no Word, and for the first of them only, one question at a time: the Words it could be so that
-// APE reads past it, new Words to propose, or questions such as whether it is a form a Word page does not have yet);
+// APE reads past it, new Words to propose, or questions such as whether it is a form a Word page does not have yet), or
+// noPageForm (a Word the line uses lacks the form that names its page, such as a verb's infinitive: asked before composing);
 // readAnswer: a line read as an answer to Bigger's question about a word, with the answer nouns (ANSWERS) as well: its DRS or null
 // The line is split by the atoms read and separate (Intl.Segmenter). APE reads it through engine2's gate.mjs, unchanged, with a
 // lexicon made from the wiki's Words by the table row APE_PAGES. Nothing is saved here: a proposal waits for the person's Yes.
@@ -10,6 +11,7 @@ import { A } from "./atoms.mjs"
 import { attempt, fail, say } from "./errors.mjs"
 import { ERRORS, READING, APE, APE_PAGES, PROPOSE, LINE_KINDS, QUESTIONS, WORD_TYPES, ANSWERS } from "./table.mjs"
 import { gate } from "../../engine2/gate.mjs"
+import { nameOf } from "./model.mjs"
 
 // the line's tokens: its words, and each mark as a token of its own
 export function split(line) {
@@ -18,6 +20,14 @@ export function split(line) {
 // the tokens that are words, not marks (Intl.Segmenter finds a word in them)
 function wordsOf(line) {
   return split(line).filter((t) => [...segmenter.segment(t)].some((s) => s.isWordLike))
+}
+// the words of a line outside quotes (a quoted word is named, not used), as read and separate split them
+export function wordsOutsideQuotes(line) {
+  let quoted = false
+  return split(line).filter((t) => {
+    if (t === READING.quote) quoted = !quoted
+    return !quoted && wordsOf(t).length > 0
+  })
 }
 // the segmenter, by the language in the table
 const segmenter = new Intl.Segmenter(READING.locale, { granularity: READING.granularity })
@@ -59,8 +69,7 @@ function candidates(token, W) {
   const out = []
   for (const w of W.words.value) w.forms.forEach((f, i) => {
     if (f !== null || APE_PAGES[w.type].gate === null) return
-    const known = w.forms.find((x) => x !== null)
-    out.push({ token, word: w.id, type: w.type, form: WORD_TYPES[w.type].forms[i], asks: say(QUESTIONS.form, { token, word: known }), as: { ...w, forms: w.forms.map((x, j) => (j === i ? token : x)) } })
+    out.push({ token, word: w.id, type: w.type, form: WORD_TYPES[w.type].forms[i], asks: say(QUESTIONS.form, { token, word: nameOf(w) }), as: { ...w, forms: w.forms.map((x, j) => (j === i ? token : x)) } })
   })
   for (const type of PROPOSE.kinds) WORD_TYPES[type].forms.forEach((form, i) => {
     out.push({ token, word: null, type, form, asks: null, as: { id: unseen(token, form), type, forms: WORD_TYPES[type].forms.map((x, j) => (j === i ? token : null)) } })
@@ -96,11 +105,27 @@ function tried(line, W, c, index) {
 export function formsOf(line, W, token, word) {
   return candidates(token, W).filter((c) => c.word === word).map((c) => tried(line, W, c, wordsOf(line).indexOf(token))).filter((p) => p !== null)
 }
+// every leaf of a DRS (a lemma, a name, a number ...), at any depth
+function leavesIn(term) {
+  if (Array.isArray(term)) return term.flatMap(leavesIn)
+  return term?.args === undefined ? [term] : leavesIn(term.args)
+}
+// a read line must not use a Word by a form not taught yet in the place that names its page (APE_PAGES key: a verb known
+// only by "holds" has no infinitive, so APE gives it a spelling no line can hold): Bigger asks for that form first
+// (noPageForm, with missing: the Word, its type, the form's place and the spelling it is named by), never composing without it
+function pageFormsOf(W, drs) {
+  const lacking = new Map(W.words.value.filter((w) => APE_PAGES[w.type].gate !== null && w.forms[APE_PAGES[w.type].key] === null).map((w) => [unseen(w.id, APE_PAGES[w.type].key), w]))
+  const w = leavesIn(drs).map((x) => lacking.get(x)).find((x) => x !== undefined)
+  if (w === undefined) return
+  const place = APE_PAGES[w.type].key, missing = { word: w.id, type: w.type, place, token: nameOf(w) }
+  fail(ERRORS.noPageForm, { token: missing.token, form: WORD_TYPES[w.type].forms[place], missing })
+}
 // read a line on this wiki: its tokens, its DRS and its kind, or why it can't be read yet
 export function readLine(W, line) {
   return attempt(() => {
     const tokens = split(line)
     const first = ape(line, W.words.value)
+    if (first.ok) pageFormsOf(W, first.drs)
     if (first.ok) return { line, tokens, drs: first.drs, ...kindOf(first.drs) }
     const lineWords = wordsOf(line), token = firstToken(lineWords, W, first)
     if (token === undefined) fail(ERRORS.refused, { word: first.word })

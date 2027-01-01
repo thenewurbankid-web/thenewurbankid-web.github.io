@@ -14,13 +14,18 @@ import { Effect } from "effect"
 import { A, copyWorld } from "./atoms.mjs"
 import { attempt, fail, say } from "./errors.mjs"
 import { aceCheck } from "./acewiki.mjs"
-import { ERRORS, APE_PAGES, JS, RUN, CASES, ACEWIKI } from "./table.mjs"
+import { ERRORS, APE_PAGES, JS, RUN, CASES, ACEWIKI, ATOMS, ACTION, DRS, ONE, LESSON } from "./table.mjs"
+import { readLine } from "./read.mjs"
 
 // the errors that are questions for the person ("Which cup do you mean?"): a try stops with them, so Bigger asks
 const ASKS = Object.values(ERRORS).filter((row) => row.asks === true)
 // the atoms by name, as composed text calls them
 const AT = Object.freeze(Object.fromEntries(Object.keys(A).map((k) => [k, k])))
 
+// the atoms the code that runs is given: each calls the atoms in use now (the atoms themselves, or while a plan is read, the
+// same atoms noting each call), so a lesson kept earlier calls them too
+const inUse = { atoms: A }
+const live = Object.freeze(Object.fromEntries(Object.keys(A).map((k) => [k, (...v) => inUse.atoms[k](...v)])))
 // composed text as code: a function of A, S and R that gives the text's value
 function compile(js) {
   return new Function(...RUN.params, say(RUN.body, { js }))
@@ -32,7 +37,7 @@ function call(atom, values) {
 // run composed text on a world; a clash there stops the try with the clash error, naming the text and what it ran into
 function runOn(S, js, R = undefined) {
   try {
-    return compile(js)(A, S, R)
+    return compile(js)(live, S, R)
   } catch (e) {
     if (e.clash === true && e.row !== ERRORS.clash) fail(ERRORS.clash, { list: e.message, ran: { js, value: e.message } })
     throw e
@@ -90,6 +95,69 @@ export function answerOn(S, composed) {
 // run one step of an assignment page's should-line on a chat run R (its world R.S, its value, its wiki side): what it gives
 export function runStep(R, step) {
   return attempt(() => runOn(R.S, step.js, R))
+}
+// an action's plan, read off its code: its steps run on a copy of the world, each lesson that runs on the copy noted with the
+// values of its parts, and each change it makes itself (a call of an atom with CASES rows, its lessons' calls too, through
+// the atoms in use). Each lesson run that makes changes is a step, in order: n; sentence, the doing said from the lesson's
+// own line with the values filled in (sentenceOf); result, each change said by its atom's ATOMS says row; js, the changes'
+// code, which the Yes runs; done (false). What can't be said that way is cannotSay: Bigger does not do what it can't say
+export function planOf(W, composed) {
+  return attempt(() => {
+    const runs = [], open = [], S = copyWorld(W.world)
+    pagesOn(S, W.words.value)
+    // each lesson on the copy, noting its run while it runs
+    S.lessons = S.lessons.map((l) => ({ ...l, then: (T, v, w) => {
+      const run = { lesson: l, values: v, changes: [] }
+      runs.push(run)
+      open.push(run)
+      l.then(T, v, w)
+      open.pop()
+    } }))
+    inUse.atoms = Object.fromEntries(Object.keys(A).map((k) => [k, (...v) => {
+      if (CASES[k]?.length > 0) open.at(-1).changes.push([k, v.slice(1)])
+      return A[k](...v)
+    }]))
+    try {
+      for (const s of composed.steps) runOn(S, s.js)
+    } finally {
+      inUse.atoms = A
+    }
+    return runs.filter((r) => r.changes.length > 0).map((r, i) => ({
+      n: i + 1, sentence: sentenceOf(W, r), result: r.changes.map(([atom, values]) => resultOf(atom, values)).join(ACTION.joiner),
+      js: r.changes.map(([atom, values]) => call(atom, values.map((v) => JSON.stringify(v)))).join(JS.then), done: false,
+    }))
+  })
+}
+// a change said in words: by its atom's ATOMS says row, with the change's values by place
+function resultOf(atom, values) {
+  if (ATOMS[atom].says === undefined) fail(ERRORS.cannotSay, { atom })
+  return say(ATOMS[atom], values)
+}
+// APE's place of a part in the line ("1/3": the third token)
+function placeOf(part) {
+  return Number(part.at.slice(part.at.indexOf(ONE.at) + ONE.at.length))
+}
+// the token of the line at a part's place
+function tokenAt(reading, part) {
+  return reading.tokens[placeOf(part) - 1]
+}
+// a lesson run's doing said from the lesson's own line ("If Bigger puts a thing in a place then ..."): its doer, its verb
+// as the line spells it, the value of its object, and each preposition as the line has it with the value of its place, in
+// the line's order, through the does atom's says row ("Bigger puts Cuppy in Boxy."). A lesson with a part said some other
+// way (an of-part, every K) can't be said so: cannotSayDoing
+function sentenceOf(W, run) {
+  const reading = Effect.runSync(readLine(W, run.lesson.id)), rule = reading.drs.args[1][0], ifs = rule.args[0].args[1]
+  const p = ifs.find((c) => c.f === DRS.predicate && c.args[2].f === DRS.named)
+  // its prepositions in the line's order (an object's whole-number keys come in order)
+  const mods = Object.values(Object.fromEntries(ifs.filter((c) => c.f === DRS.modifier && c.args[0].var === p.args[0].var).map((m) => [placeOf(m), m])))
+  const keys = [LESSON.object, ...mods.map((m) => m.args[1])]
+  if (Object.keys(run.values).some((k) => !keys.includes(k))) fail(ERRORS.cannotSayDoing, { line: run.lesson.id })
+  const parts = mods.map((m) => say(ACTION.part, { way: tokenAt(reading, m), place: run.values[m.args[1]] })).join("")
+  return say(ATOMS[AT.does], { doer: p.args[2].args[0], verb: tokenAt(reading, p), object: run.values[LESSON.object], parts })
+}
+// what Bigger says before an action: what it will do, and its plan's steps in order
+export function planText(doer, verb, plan) {
+  return say(ACTION.asks, { doer, verb, list: plan.map((p) => say(ACTION.step, p)).join(ACTION.joiner) })
 }
 // run a kept line's saved code (its steps) on this world, after a kind for each of these Words' pages: the world is changed
 export function runCode(S, words, code) {

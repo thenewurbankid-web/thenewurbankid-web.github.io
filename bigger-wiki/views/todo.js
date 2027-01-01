@@ -12,8 +12,8 @@ const row = (state, ...text) => h(`li.${state}`, { "data-state": state }, h("spa
 function lineItems(w) {
   const c = w.compose || {}, ace = c.aceWiki
   return [
-    // an action's plan, step by step: each step's sentence (read off its code by the engine) and the code it will run
-    ...(w.plan || []).map((p) => row(p.done ? "done" : "next", p.n + ". ", p.sentence, " ", h("code", p.js))),
+    // an action's plan, step by step: each step's sentence, what it makes true, (read off its code by the engine) and the code it will run
+    ...(w.plan || []).map((p) => row(p.done ? "done" : "next", p.n + ". ", p.sentence, p.result ? " (then: " + p.result + ")" : "", " ", h("code", p.js))),
     ...(c.steps || []).map((s) => row("done", "\u201c", s.part, "\u201d ", h("code", s.js))),
     ...(c.run?.cases || []).map((k) => row(k.ok ? "done" : "bad", k.what)),
     ace ? row(ace.checked ? "done" : "bad", ace.checked ? "AceWiki: " + ace.by : ace.note) : null,

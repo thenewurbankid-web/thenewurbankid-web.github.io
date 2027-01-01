@@ -51,7 +51,7 @@ function start(W, reading, choices) {
     const row = APE_PAGES[w.type], key = w.forms[row.key]
     if (row.gate !== null && key !== null) byLetters.set(letters(key), [...(byLetters.get(letters(key)) ?? []), { key, type: w.type }])
   }
-  return { W, reading, choices, byLetters, all: partsOf(conds(reading.drs)), used: new Set(), pending: [], steps: [], n: 0, neg: false, lesson: false }
+  return { W, reading, choices, byLetters, all: partsOf(conds(reading.drs)), used: new Set(), pending: [], steps: [], n: 0, neg: false, lesson: false, action: null }
 }
 // the word a part of the DRS says: the one Word of the part's types (PARTS) whose form has the same letters as APE's lemma
 // (null when there is none, or more than one: then the part stays unused)
@@ -97,7 +97,7 @@ function kindOf(C, v) {
 }
 
 // a term as a value in a line that says something: a name, a quoted word, a bound thing, or a noun by the NOUN_TERMS atom
-// (theOne only for a noun opened by a ONE word, "the X"; else none)
+// (theOne only for a noun opened by a ONE word, "the X"; else none), with the adjectives the line gives it ("the red X")
 function term(C, t, env, atom, owner = null, verb = null) {
   if (t.f === DRS.named) return value(use(C, t).args[0])
   if (t.f === DRS.string) return value([JS.quote, use(C, t).args[0], JS.quote].join(""))
@@ -106,7 +106,8 @@ function term(C, t, env, atom, owner = null, verb = null) {
   if (k === null || (atom === AT.theOne && !ONE.words.includes(opener(C, t)))) return null
   use(C, objectOf(C, t))
   if (atom === AT.someOf) return call(atom, [value(k), owner, value(verb)])
-  const chosen = C.choices.ones?.[k]
+  const chosen = C.choices.ones?.[k], adjectives = about(C.all, DRS.property, t).map((p) => word(C, use(C, p)))
+  if (adjectives.length > 0) return call(atom, [value(k), value(chosen ?? null), value(adjectives)])
   return call(atom, chosen === undefined ? [value(k)] : [value(k), value(chosen)])
 }
 // the word that opens a noun's phrase, in lower case: the nearest token before the noun that is no Word's form (the
@@ -253,7 +254,7 @@ function tests(C, cs, env) {
   const out = []
   for (const c of cs) {
     const [a0, a1, a2, a3, a4] = c.args
-    if (c.f === DRS.object && env.has(a0.var)) out.push(call(AT.isKind, [env.get(a0.var), value(word(C, use(C, c)))]))
+    if (c.f === DRS.object && env.has(a0.var) && use(C, c).args[1] !== DRS.something) out.push(call(AT.isKind, [env.get(a0.var), value(word(C, c))]))
     if (c.f === DRS.property && env.has(a0.var)) out.push(say(JS.isTrue, { value: call(AT.is, [env.get(a0.var), value(word(C, use(C, c)))]) }))
     if (c.f === DRS.relation) out.push(call(AT.related, [env.get(use(C, c).args[0].var), value(kindOf(C, a0)), env.get(a2.var)]))
     if (c.f === DRS.not) {
@@ -286,6 +287,37 @@ function everyTest(C, c, env) {
   const name = [JS.other, C.n].join(""), inner = new Map([...env, [o.args[0].var, name]])
   const body = call(AT.either, [call(AT.not, [tests(C, ifs, inner)]), tests(C, conds(c.args[1]), inner)])
   return call(AT.all, [call(AT.thingsAt, [String(null), String(null), String(null)]), say(JS.each, { thing: name, body })])
+}
+// is a command's doing done by a name whose verb has kept lessons?
+function byLessons(C, c) {
+  const p = conds(c.args[0]).find((x) => x.f === DRS.predicate)
+  return p !== undefined && p.args[2].f === DRS.named && hasLessons(C, word(C, p))
+}
+// "Bigger, put two cups in the box!": an action. One doing (does) for each thing it is done to, each by its name (thingsOf),
+// with the places as in a doing and the ways the person chose; Bigger does it only after the Yes. The line's action is its
+// doer and verb (null for a line that is no action)
+function action(C, c) {
+  const cs = conds(use(C, c).args[0]), p = cs.find((x) => x.f === DRS.predicate), [event, , s, o] = use(C, p).args
+  const places = about(cs, DRS.modifier, event).map((m) => [word(C, use(C, m)), term(C, m.args[2], new Map(), NOUN_TERMS.place)])
+  for (const thing of thingsOf(C, o, s.args[0], word(C, p))) {
+    const parts = say(JS.block, { body: [[LESSON.object, thing], ...places].map(([key, v]) => say(JS.entry, { key: value(key), value: v })).join(JS.comma) })
+    step(C, AT.does, [value(use(C, s).args[0]), value(word(C, p)), parts, value({ ...C.choices.ways })])
+  }
+  C.action = { doer: s.args[0], verb: word(C, p) }
+}
+// the things an action is done to, as values: the one the line names, "the K" (theOne), or as many as the line says
+// ("two cups", "a cup": APE's count) of the things the person chose (choices.many); while fewer are chosen, whichThings
+// asks for them (Bigger never picks); a count that is not exact ("some cups", "at least two cups") is not used, so it is
+// missing: Bigger does not choose how many
+function thingsOf(C, o, doer, verb) {
+  if (o.f === DRS.named) return [value(use(C, o).args[0])]
+  const one = term(C, o, new Map(), NOUN_TERMS.place)
+  if (one !== null) return [one]
+  const ob = objectOf(C, o), kind = kindOf(C, o), count = ob.args[5], chosen = C.choices.many?.[kind] ?? []
+  if (ob.args[4] !== DRS.exactly) return []
+  if (chosen.length < count) fail(ERRORS.whichThings, { doer, verb, kind, count, chosen, have: chosen.length })
+  use(C, ob)
+  return chosen.map(value)
 }
 // a thing a plan or a command speaks of, as data: its noun, its checks (CHECKS), its of-part and its preposition parts
 function describe(C, cs, t, seen) {
@@ -439,15 +471,16 @@ function pairRule(C, c, ifs, thens, x, y) {
 }
 // the two cases of a rule, as JavaScript that sets them up on a copy of the world: a new thing x that meets the if-part,
 // and one that misses it (it does what a "not" says it does not; else it lacks the if-part's last part; else it is of
-// another kind; a rule with no x misses with nothing set up). The if-part's other things are the one of their kind,
+// another kind; a rule with no x misses with nothing set up). An x that is "something" (a variable) is made of a kind no
+// line names. The if-part's other things are the one of their kind,
 // made the first time (NOUN_TERMS.subject). Composing the cases uses no part of the line, so the parts used are put back.
 function setups(C, ifs, x) {
   const kept = [new Set(C.used), C.pending, C.n]
-  const fresh = value(RUN.fresh), env = new Map()
+  const fresh = value(RUN.fresh), env = new Map(), other = [call(AT.newKind, [value(RUN.other)]), call(AT.create, [value(RUN.other), fresh])]
   for (const o of partsOf(ifs).filter((c) => c.f === DRS.object)) env.set(o.args[0].var, o === x ? fresh : call(NOUN_TERMS.subject, [value(word(C, o)), String(null), String(null)]))
   // the JavaScript that makes these if-parts true for x and the other things
   const make = (cs) => {
-    const own = x === undefined || !cs.includes(x) ? [] : [call(AT.create, [value(word(C, x)), fresh])]
+    const own = x === undefined || !cs.includes(x) ? [] : x.args[1] === DRS.something ? other : [call(AT.create, [value(word(C, x)), fresh])]
     const props = cs.filter((c) => c.f === DRS.property).map((p) => call(AT.setIs, [env.get(p.args[0].var), value(word(C, p)), JS.yes]))
     const rels = cs.filter((c) => c.f === DRS.relation).map((r) => call(AT.relate, [env.get(r.args[0].var), value(kindOf(C, r.args[0])), env.get(r.args[2].var)]))
     return [...own, ...props, ...rels, ...says(C, cs.filter((c) => c.f !== DRS.not), env).map(([atom, values]) => call(atom, values))]
@@ -455,7 +488,6 @@ function setups(C, ifs, x) {
   const not = ifs.find((c) => c.f === DRS.not), last = ifs.findLast((c) => c.f === DRS.property || c.f === DRS.predicate)
   const meets = make(ifs)
   const lacking = last === undefined ? null : ifs.filter((c) => c !== last && !(c.f === DRS.modifier && same(c.args[0], last.args[0])))
-  const other = [call(AT.newKind, [value(RUN.other)]), call(AT.create, [value(RUN.other), fresh])]
   const misses = x === undefined ? [] : not !== undefined ? [...meets, ...make(conds(not.args[0]))] : lacking !== null ? make(lacking) : other
   ;[C.used, C.pending, C.n] = kept
   return { meets, misses }
@@ -466,6 +498,7 @@ function question(C, box) {
   const be = cs.find((c) => c.f === DRS.predicate && c.args[1] === DRS.be && same(c.args[2], q?.args[0]))
   const owner = be === undefined ? undefined : about(cs, DRS.relation, be.args[3])[0]
   step(C, AT.settle, [])
+  if (q?.args[1] === DRS.howMany) return count(C, cs, q)
   if (owner !== undefined) {
     use(C, q)
     use(C, be)
@@ -484,6 +517,16 @@ function question(C, box) {
   stepTest(C, Object.keys(AT).find((k) => test.startsWith(call(k, [], JS.world).slice(0, -2))), test)
 }
 
+// "How many Ks are in|on|under M?": how many of the things that way at M (thingsAt, by the SENSES row of the preposition)
+// are Ks (howMany). A count asked some other way, or of "a M", is not used, so it is missing
+function count(C, cs, q) {
+  const m = cs.filter((c) => c.f === DRS.predicate && c.args[1] === DRS.be && c.args[3] === undefined && same(c.args[2], q.args[0]))
+    .flatMap((be) => about(cs, DRS.modifier, be.args[0]).map((x) => [be, x])).find(([, x]) => senseOf(C, null, undefined, x.args[1]) !== undefined)
+  const place = m === undefined ? null : term(C, m[1].args[2], new Map(), NOUN_TERMS.place)
+  if (place === null) return
+  for (const part of [q, ...m, objectOf(C, q.args[0])]) use(C, part)
+  step(C, AT.howMany, [call(AT.thingsAt, [value(senseOf(C, null, undefined, m[1].args[1]).preposition), place, value(kindOf(C, q.args[0]))])])
+}
 // compose a read line on this wiki: its steps and its JavaScript, or notComposed with every part that no step used
 export function composeLine(W, reading, choices = {}) {
   return attempt(() => {
@@ -492,13 +535,41 @@ export function composeLine(W, reading, choices = {}) {
     for (const c of top) {
       if (c.f === DRS.rule) rule(C, c)
       if (c.f === DRS.can) ability(C, c)
-      if (c.f === DRS.should || c.f === DRS.command) plan(C, c)
+      if (c.f === DRS.command && byLessons(C, c)) action(C, c)
+      else if (c.f === DRS.should || c.f === DRS.command) plan(C, c)
       if (c.f === DRS.question) question(C, use(C, c).args[0])
       if (![DRS.rule, DRS.can, DRS.should, DRS.command, DRS.question].includes(c.f)) facts.push(c)
     }
     for (const [atom, values] of says(C, facts, new Map())) step(C, atom, values)
     const missing = C.all.filter((p) => !C.used.has(p)).map((p) => partName(C, p))
     if (missing.length > 0) fail(ERRORS.notComposed, { list: missing.join(READING.listJoiner), missing, steps: C.steps })
-    return { line: reading.line, steps: C.steps, js: C.steps.map((s) => s.js).join(JS.line), missing }
+    return { line: reading.line, steps: C.steps, js: C.steps.map((s) => s.js).join(JS.line), missing, action: C.action }
   })
+}
+// the Word a line defines, by the line's form, or null when it is a fact or a rule: "Every X is ..." (an if-part of one noun)
+// defines the noun X, "Every A thing is ..." (one noun and one adjective) the adjective A, and "If X Vs ... then ..." (one
+// verb in the if-part, other than "is", whose subject is a variable or "something") the verb V. Any other if-then line is
+// a rule ("If a thing is in a place then the place contains the thing." stays a rule, as its if-verb is "is"); a form
+// whose part has no Word ("Everything is ...": APE's own "something") defines nothing
+export function definitionOf(W, reading) {
+  const top = conds(reading.drs)
+  if (top.length !== 1 || top[0].f !== DRS.rule) return null
+  const C = start(W, reading, {}), cs = conds(top[0].args[0])
+  // the if-part's conditions of one kind
+  const of = (f) => cs.filter((c) => c.f === f)
+  const [p] = of(DRS.predicate), verb = of(DRS.predicate).length === 1 && p.args[1] !== DRS.be && objectOf(C, p.args[2])?.args[1] === DRS.something
+  const adjective = cs.length === 2 && of(DRS.property).length === 1 && of(DRS.object).length === 1
+  const part = verb ? p : adjective ? of(DRS.property)[0] : cs.length === 1 ? cs[0] : null, defined = part === null ? null : word(C, part)
+  return defined === null ? null : W.lexicon.value.get(defined).word
+}
+// the doing a command asks of a named doer ("Bigger, drop Cuppy!"): its doer and verb, or null when the command has none
+export function doingOf(W, reading) {
+  const C = start(W, reading, {}), c = conds(reading.drs).find((x) => x.f === DRS.command)
+  const p = conds(c.args[0]).find((x) => x.f === DRS.predicate)
+  return p !== undefined && p.args[2].f === DRS.named ? { doer: p.args[2].args[0], verb: word(C, p) } : null
+}
+// is this read line an action: a command whose doing has kept lessons ("Bigger, put two cups in the box!")?
+export function isAction(W, reading) {
+  const C = start(W, reading, {})
+  return conds(reading.drs).some((c) => c.f === DRS.command && byLessons(C, c))
 }

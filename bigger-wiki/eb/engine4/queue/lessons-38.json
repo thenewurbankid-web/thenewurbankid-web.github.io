@@ -1,6 +1,6 @@
 {
  "from": "english-to-js/queue.json (copied into engine4; english-to-js is never changed)",
- "note": "a line marked reworded is engine4's rewording, not yet approved by the owner; was is the line it replaces",
+ "note": "a line with was is engine4's rewording of the line in was; approved: the owner said yes to it",
  "words": [
   {
    "type": "noun",
@@ -465,7 +465,7 @@
    "line": "If a place contains no thing then the place is empty.",
    "why": "for expr.array.empty, robot.empty",
    "was": "If no thing is in a place then the place is empty.",
-   "reworded": true
+   "approved": true
   },
   {
    "id": "e004",

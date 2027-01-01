@@ -2,7 +2,9 @@
 // in: Words to add (a type and forms), Statements to add to a Word's article (text, kind, code), Statement ids to remove
 // out: Effects that change the store or fail with a typed BiggerError (its table row); signals words, version, change, lexicon; dump();
 // preview(): the wiki as it would be with a waiting line's new Words and forms (read only); keepLine and removeLine: a Yes, or a
-// line taken out, each as one change with the world the step runner made for it
+// line taken out, each as one change with the world the step runner made for it; learnWords: new Words and forms alone (the
+// Yes on what a question or a request taught); baseWiki: a new wiki on the base layer (closed, with protected base Words);
+// gateLine: the store's gate for a line on such a wiki (closed wiki, base Words, the circle of definitions); clearWiki
 // The empty wiki and its store of Words, in the step-1 model (model.mjs). Every change is an Effect: it checks first, and
 // only when every check holds it changes the store, all in one batch, so each signal fires once per real change and never
 // on a failed one. Ids are given in order (1, 2, 3 ...) and never reused, so the same presses give the same ids.
@@ -11,8 +13,9 @@
 import { Option } from "effect"
 import { signal, computed, batch } from "@preact/signals-core"
 import { A, world } from "./atoms.mjs"
-import { word, statement } from "./model.mjs"
-import { ERRORS, CHANGES, WORD_TYPES } from "./table.mjs"
+import { word, statement, nameOf } from "./model.mjs"
+import { wordsOutsideQuotes } from "./read.mjs"
+import { ERRORS, CHANGES, WORD_TYPES, READING, SESSION } from "./table.mjs"
 import { fail, attempt } from "./errors.mjs"
 
 // the lexicon the parser reads: every known form of every Word (a form not known yet is null), with its Word, its type and the form's name in the type
@@ -26,13 +29,69 @@ function withStatements(w, change) {
   return { ...w, article: { ...w.article, statements: change(w.article.statements) } }
 }
 
-// the empty wiki: the core atoms, an empty world, no Words and no Statements, and its signals
+// a new wiki on a base layer (the rows of base/base-words.json, in their order): each row with a type and forms is a base
+// Word, a page whose meaning is its code (it needs no definition, and no line or form can change it); each row with mark
+// is a word of APE's own grammar that a line may use with no page. Such a wiki is closed (see gateLine and addWord)
+export function baseWiki(rows) {
+  const W = emptyWiki(), pages = rows.filter((r) => r.mark === undefined)
+  W.words.value = pages.map((r, i) => word({ id: i + 1, type: r.type, forms: r.forms }))
+  W.next.word = pages.length + 1
+  W.base = { words: new Set(W.words.value.map((w) => w.id)), marks: new Set(rows.filter((r) => r.mark !== undefined).flatMap((r) => r.mark).map((m) => m.toLocaleLowerCase(READING.locale))) }
+  return W
+}
+// clear a wiki with a base: every taught Word and line goes, with the world and the deeds; the base Words stay (a wiki with
+// no base has nothing it keeps: noBase). Ids go on from where they were, never reused
+export function clearWiki(W) {
+  return attempt(() => {
+    if (W.base === null) fail(ERRORS.noBase, {})
+    W.world = world()
+    W.deeds = []
+    return commit(W, W.words.value.filter((w) => W.base.words.has(w.id)), { type: CHANGES.cleared.says })
+  })
+}
+// the store's gate for a line, on a wiki with a base (a wiki with none has no such gate, so old wikis and saved presses load
+// and replay as before), with the line's new Words and forms: see gated. extra: words a line may use as well (the nouns of
+// an answer about a word)
+export function gateLine(W, line, extra = []) {
+  return attempt(() => {
+    if (W.base !== null) gated(W, line, extra)
+  })
+}
+// no line goes on a base Word's page and no new form goes on one (baseWord); every word the line uses outside quotes has a
+// page, is a base mark or is one of the extra words, else notInWiki names it; and a definition whose words lead back to its
+// own Word is refused, with the circle (circle). A changed line is checked on the wiki without the kept line it replaces.
+function gated(W, { text, page = null, definition = null, newWords = [], newForms = [], replaces = null }, extra) {
+  const words = without(W, wordsWith(W, { newWords, newForms }), replaces), lexicon = lexiconOf(words)
+  const touched = [page, ...newForms.map((f) => f.word)].find((id) => W.base.words.has(id))
+  if (touched !== undefined) fail(ERRORS.baseWord, { word: nameOf(words.find((w) => w.id === touched)) })
+  const loose = wordsOutsideQuotes(text).find((t) => !lexicon.has(t) && !W.base.marks.has(t.toLocaleLowerCase(READING.locale)) && !extra.includes(t))
+  if (loose !== undefined) fail(ERRORS.notInWiki, { word: loose })
+  if (definition !== null) circle(W, words, lexicon, definition, text)
+}
+// the Words a definition of this Word uses: each word outside quotes that has a page, but not the Word itself and no base
+// Word (a base Word's meaning is its code, so every chain ends there)
+function usesOf(W, lexicon, own, text) {
+  return [...new Set(wordsOutsideQuotes(text).filter((t) => lexicon.has(t)).map((t) => lexicon.get(t).word))].filter((id) => id !== own && !W.base.words.has(id))
+}
+// a definition of the Word own may not lead back to it through the definitions kept (only definitions are followed): the
+// circle error says the Words on the way ("doubt, truth, doubt"). The kept definitions never make a circle, as each passed this
+function circle(W, words, lexicon, own, text) {
+  const uses = new Map(words.map((w) => [w.id, w.article.statements.filter((s) => s.meaning !== null).flatMap((s) => usesOf(W, lexicon, w.id, s.text))]))
+  // the way from this Word back to own, after these Words: the Words on it, or null when there is none
+  const back = (id, way) => (id === own ? [...way, id] : uses.get(id).map((next) => back(next, [...way, id])).find((p) => p !== null) ?? null)
+  const found = usesOf(W, lexicon, own, text).map((id) => back(id, [own])).find((p) => p !== null)
+  if (found !== undefined) fail(ERRORS.circle, { list: found.map((id) => nameOf(words.find((w) => w.id === id))).join(READING.listJoiner) })
+}
+// the empty wiki: the core atoms, an empty world, no Words and no Statements, no deeds (the code of the actions done, each
+// after the Statement it came after, so a rebuilt world does them again), and its signals
 export function emptyWiki() {
   const words = signal([])
   return {
     atoms: A,
     world: world(),
     next: { word: 1, statement: 1 },
+    deeds: [],
+    base: null,
     words,
     version: signal(0),
     change: signal(null),
@@ -48,9 +107,11 @@ function commit(W, words, event) {
   })
   return event
 }
-// add a Word: its forms must be new to the wiki (no form may belong to two Words), its type and forms must fit the table
+// add a Word: its forms must be new to the wiki (no form may belong to two Words), its type and forms must fit the table.
+// A wiki with a base is closed: a Word gets in there only by ask-and-learn, never by addWord (closedWiki)
 export function addWord(W, { type, forms }) {
   return attempt(() => {
+    if (W.base !== null) fail(ERRORS.closedWiki, {})
     for (const form of forms) if (W.lexicon.value.has(form)) fail(ERRORS.duplicateWord, { form })
     const w = word({ id: W.next.word, type, forms })
     W.next.word = W.next.word + 1
@@ -81,9 +142,32 @@ export function removeStatement(W, statementId) {
 export function lookup(W, spelling) {
   return Option.fromUndefinedOr(W.lexicon.value.get(spelling))
 }
-// every page with its lines and their code, in the order they were taught
+// every page with its lines and their code, in the order they were taught. On a base wiki each page says whether it is a
+// base word and shows its lines in three sections (sectioned)
 export function dump(W) {
-  return W.words.value.map((w) => ({ id: w.id, type: w.type, forms: w.forms, aceWiki: w.aceWiki, lines: w.article.statements.map((s) => ({ id: s.id, text: s.text, kind: s.kind, code: s.code, integrated: s.integrated })) }))
+  return W.words.value.map((w) => (W.base === null ? { ...page(w), lines: w.article.statements.map(fact) } : { ...page(w), ...sectioned(W, w) }))
+}
+// a page as the dump shows it, without its lines
+function page(w) {
+  return { id: w.id, type: w.type, forms: w.forms, aceWiki: w.aceWiki }
+}
+// a kept line as the dump shows it: its text, kind and code, and whether it holds in the world
+function fact(s) {
+  return { id: s.id, text: s.text, kind: s.kind, code: s.code, integrated: s.integrated }
+}
+// a base wiki page's lines in three sections: its definitions (each with its meaning mark, in the order of their marks),
+// its instructions (the lines on an ability page are what a run needs, the lines on an assignment page are its steps), then
+// its other lines (facts and rules)
+function sectioned(W, w) {
+  const lines = w.article.statements, others = lines.filter((s) => s.meaning === null)
+  // the page's other lines as one section when the page is of this type, else none
+  const of = (type) => (w.type === type ? others.map((s) => ({ line: s.text })) : [])
+  return {
+    base: W.base.words.has(w.id),
+    definitions: lines.filter((s) => s.meaning !== null).map((s) => ({ meaning: s.meaning, line: s.text, id: s.id })).sort((a, b) => a.meaning - b.meaning),
+    instructions: { needs: of(SESSION.abilities), steps: of(SESSION.assignments) },
+    facts: SESSION.offWorld.includes(w.type) ? [] : others.map(fact),
+  }
 }
 // the Words with a waiting line's new forms put in and its new Words added (each new Word gets the id it will have when kept)
 function wordsWith(W, { newWords, newForms }) {
@@ -98,33 +182,91 @@ export function preview(W, pending) {
   const words = signal(wordsWith(W, pending))
   return { atoms: W.atoms, world: W.world, next: W.next, words, version: W.version, change: W.change, lexicon: computed(() => lexiconOf(words.value)) }
 }
+// the Words with these new forms and new Words, once every check holds: a new form goes in a place its Word has empty, and
+// no spelling may belong to two Words (else noSuchWord, formTaken or duplicateWord)
+function claimed(W, newWords, newForms) {
+  const seen = new Map()
+  for (const f of newForms) {
+    const w = W.words.value.find((x) => x.id === f.word)
+    if (w === undefined) fail(ERRORS.noSuchWord, { id: f.word })
+    if (w.forms[f.place] !== null) fail(ERRORS.formTaken, { word: f.word, form: WORD_TYPES[w.type].forms[f.place] })
+  }
+  const claims = [...newForms.map((f) => ({ form: f.spelling, word: f.word })), ...newWords.flatMap((n, i) => [...new Set(n.forms)].map((form) => ({ form, word: W.next.word + i })))]
+  for (const { form, word } of claims.filter((c) => c.form !== null)) {
+    const holder = W.lexicon.value.get(form)?.word ?? seen.get(form)
+    if (holder !== undefined && holder !== word) fail(ERRORS.duplicateWord, { form })
+    seen.set(form, word)
+  }
+  return wordsWith(W, { newWords, newForms })
+}
+// learn new Words and forms (the Yes on what a question or a request taught, which is never kept as a line): the Words
+// with their forms, in one change; no Statement and no world changes
+export function learnWords(W, { newWords, newForms }) {
+  return attempt(() => {
+    const base = W.base === null ? undefined : newForms.find((f) => W.base.words.has(f.word))
+    if (base !== undefined) fail(ERRORS.baseWord, { word: nameOf(W.words.value.find((w) => w.id === base.word)) })
+    const words = claimed(W, newWords, newForms)
+    W.next.word = W.next.word + newWords.length
+    return commit(W, words, { type: CHANGES.wordsLearned.says, words: words.slice(W.words.value.length), forms: newForms })
+  })
+}
 // keep a line (the Yes): its new forms and new Words, and the line as a Statement with its code on its page's article, with
 // the world the step runner made by running that code, all in one change. Every check comes first: nothing is half kept.
 // A line whose code is not run into the world (world null: a line on an ability or assignment page) leaves the world as it is.
+// A changed line takes the teaching place (order) of the line it replaces, and stands there on its page.
 // A spelling may stand in more than one place of one Word ("set" is its infinitive and its past participle), never in two Words.
-export function keepLine(W, { newWords, newForms, page, text, kind, code }, world) {
+// replacing (a changed line): the kept line it takes the place of (its Statement id), which of the other kept lines hold in
+// the world rebuilt without it (holding), all in the same one change: the old line goes out and the new one comes in.
+export function keepLine(W, { newWords, newForms, page, text, kind, code, definition = null }, world, replacing = null) {
   return attempt(() => {
-    const seen = new Map()
-    for (const f of newForms) {
-      const w = W.words.value.find((x) => x.id === f.word)
-      if (w === undefined) fail(ERRORS.noSuchWord, { id: f.word })
-      if (w.forms[f.place] !== null) fail(ERRORS.formTaken, { word: f.word, form: WORD_TYPES[w.type].forms[f.place] })
-    }
-    const claims = [...newForms.map((f) => ({ form: f.spelling, word: f.word })), ...newWords.flatMap((n, i) => [...new Set(n.forms)].map((form) => ({ form, word: W.next.word + i })))]
-    for (const { form, word } of claims.filter((c) => c.form !== null)) {
-      const holder = W.lexicon.value.get(form)?.word ?? seen.get(form)
-      if (holder !== undefined && holder !== word) fail(ERRORS.duplicateWord, { form })
-      seen.set(form, word)
-    }
-    const words = wordsWith(W, { newWords, newForms })
+    if (W.base !== null) gated(W, { text, page, definition, newWords, newForms, replaces: replacing }, [])
+    const words = without(W, claimed(W, newWords, newForms), replacing)
     if (!words.some((w) => w.id === page)) fail(ERRORS.noSuchWord, { id: page })
-    const s = { ...statement({ id: W.next.statement, text, kind, code }), integrated: world !== null }
+    const meaning = definition === null ? null : meaningOf(W, words, page, replacing)
+    const order = replacing === null ? W.next.statement : keptStatement(W, replacing.id).order
+    const s = { ...statement({ id: W.next.statement, text, kind, code, meaning, order }), integrated: world !== null }
     W.next.word = W.next.word + newWords.length
     W.next.statement = W.next.statement + 1
-    W.world = world ?? W.world
+    W.world = world ?? (replacing === null ? W.world : replacing.world)
     const added = words.slice(W.words.value.length)
-    return commit(W, words.map((w) => (w.id === page ? withStatements(w, (list) => [...list, s]) : w)), { type: CHANGES.lineKept.says, words: added, word: page, statement: s })
+    const type = replacing === null ? CHANGES.lineKept.says : CHANGES.lineReplaced.says
+    return commit(W, words.map((w) => (w.id === page ? withStatements(w, (list) => [...list, s].sort((a, b) => a.order - b.order)) : w)), { type, words: added, word: page, statement: s, ...(replacing === null ? {} : { replaced: replacing.id }) })
   })
+}
+// the Words as they would be with this kept line (by its Statement id) taken out, the other lines as they are: what a
+// changed line is read and checked on
+export function wordsWithout(W, id) {
+  return without(W, W.words.value, { id })
+}
+// the kept Statement with this id, or the unknownStatement error
+function keptStatement(W, id) {
+  const s = W.words.value.flatMap((w) => w.article.statements).find((x) => x.id === id)
+  if (s === undefined) fail(ERRORS.unknownStatement, { id })
+  return s
+}
+// the meaning mark of a new definition on this page: the mark of the definition it replaces there, else one more than the
+// page's highest mark (so no two definitions of a Word ever share a mark, even after one is taken out)
+function meaningOf(W, words, page, replacing) {
+  const marks = words.find((w) => w.id === page).article.statements.map((s) => s.meaning ?? 0)
+  const old = replacing === null ? [] : W.words.value.filter((w) => w.id === page).flatMap((w) => w.article.statements).filter((s) => s.id === replacing.id && s.meaning !== null)
+  return old.length > 0 ? old[0].meaning : Math.max(0, ...marks) + 1
+}
+// the Words with the kept line a changed line replaces taken out, and each other kept line marked by whether it holds in
+// the world rebuilt without it (holding). The gate checks a waiting line before there is a rebuilt world, so then each line
+// keeps its mark. Nothing replaced: the Words as they are
+function without(W, words, replacing) {
+  if (replacing === null) return words
+  keptStatement(W, replacing.id)
+  // whether a kept line holds: in the rebuilt world when there is one, else as it was marked
+  const holds = (x) => (replacing.holding === undefined ? x.integrated : replacing.holding.has(x.id))
+  return words.map((w) => withStatements(w, (list) => list.filter((x) => x.id !== replacing.id).map((x) => ({ ...x, integrated: holds(x) }))))
+}
+// an action done (after the Yes): the world its steps made, and its steps' code kept as deeds after the last Statement, in
+// one change. No Word and no Statement changes: an action is never a line
+export function actOn(W, world, steps) {
+  W.world = world
+  W.deeds = [...W.deeds, ...steps.map((js) => ({ after: W.next.statement - 1, js }))]
+  return commit(W, W.words.value, { type: CHANGES.acted.says, steps })
 }
 // take a line out of its page (by its Statement id), with the world rebuilt from the other kept lines and which of them now
 // hold (in the world) and which do not, all in one change

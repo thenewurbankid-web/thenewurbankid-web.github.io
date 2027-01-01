@@ -34,18 +34,19 @@ function pageName(W, id, newWords = []) {
 }
 // what AceWiki said about a line, in the engine's own words
 const aceSaid = (a) => (!a ? "" : a.checked ? "no clash with stored facts (" + a.by + ")" : a.note)
-// a waiting line as the screen draws it: the engine's item, with its page by name, its new Words, its clash check, and the
-// kept line it would replace when the person asked for a change
-const itemOut = (W, i, changes = new Map()) => ({ ...i, strict: i.line, page: pageName(W, i.page, i.newWords), replaces: changes.get(i.said) ?? null,
-  newWords: i.newWords.map((n) => ({ word: nameOf(n.forms), kind: n.type })), checks: { after: aceSaid(i.compose?.aceWiki) } })
+// a waiting item as the screen draws it: the engine's item, with its page by name, its new Words, its clash check, the kept
+// line it would replace (a change), and, on a removal, the line it would take out
+const itemOut = (W, i) => ({ ...i, strict: i.line, page: pageName(W, i.page, i.newWords), replaces: replacedOut(W, i.replaces),
+  ...(i.kind === "remove" ? { action: "remove", removes: i.line } : {}),
+  newWords: (i.newWords || []).map((n) => ({ word: nameOf(n.forms), kind: n.type })), checks: { after: aceSaid(i.compose?.aceWiki) } })
+// the kept line a change replaces, with its page by name (the engine gives it by the page's id)
+const replacedOut = (W, r) => (r ? { page: pageName(W, r.page), line: r.line } : null)
 // a question from Bigger as the screen draws it: its options as their texts, its page by name
 const doubtOut = (W, d) => ({ ...d, options: (d.options || []).map((o) => o.text), page: d.onPage == null ? null : pageName(W, d.onPage) })
 
 // engine4's session behind the screen's calls
 function session4(sess, wiki, W, S, aw) {
-  let teach = true, n = 0
-  const removals = new Map()   // a removal the person asked for waits for their Yes: id -> { id, action, page, removes, status }
-  const changes = new Map()    // a change the person asked for: the new line, as said -> the kept line it replaces { page, line }
+  let teach = true
   // the id of the Word whose page has this name
   const pageId = (name) => W.words.value.find((w) => nameOf(w.forms) === name)?.id
   // run one press: give back only the items and questions it made or changed, and its reply; a refusal changes nothing
@@ -56,18 +57,10 @@ function session4(sess, wiki, W, S, aw) {
     const out = r.success
     return {
       reply: out?.reply ?? null, replyJs: out?.replyJs,
-      waiting: S.items.value.filter((x) => items.get(x.id) !== x).map((x) => itemOut(W, x, changes)),
+      waiting: S.items.value.filter((x) => items.get(x.id) !== x).map((x) => itemOut(W, x)),
       doubts: S.doubts.value.filter((x) => doubts.get(x.id) !== x).map((x) => doubtOut(W, x)),
       trace: out?.compose?.steps ? out.compose.steps.map((s) => `${s.part} \u2192 ${s.js}`) : [],
     }
-  }
-  // the Yes on a taught line: keep it, and when it is a change, take out the line it replaces (both are the engine's own presses)
-  const keepAndReplace = (id) => {
-    const out = press(sess.keep(S, id)), item = S.items.value.find((x) => x.id === id), old = item && changes.get(item.said)
-    if (!old || item.status === "waiting" || out.trace[0]?.startsWith("refused")) return out
-    changes.delete(item.said)
-    const gone = press(sess.remove(S, pageId(old.page), old.line))
-    return { ...out, trace: [...out.trace, ...(gone.trace.length ? gone.trace : ["took out: " + old.line])] }
   }
   return {
     engine: "engine4 session" + (aw ? " + AceWiki (HermiT) clash check" : ", no AceWiki here: lines are not checked for clashes"),
@@ -85,37 +78,20 @@ function session4(sess, wiki, W, S, aw) {
     dump: () => pagesOf(wiki.dump, W),
     // send what the person typed: taught in teach mode, asked otherwise
     tell: (input) => press(teach ? sess.propose(S, input) : sess.ask(S, input)),
-    // the Yes button: keep a waiting line, or take out a line the person asked to remove (the engine's own remove)
-    yes(id) {
-      const r = removals.get(id)
-      if (!r) return keepAndReplace(id)
-      const out = press(sess.remove(S, pageId(r.page), r.removes))
-      if (!out.trace.length) r.status = "kept"
-      return { ...out, waiting: [{ ...r }, ...out.waiting] }
-    },
-    // the No button: Bigger asks what is wrong, or a removal is called off
-    no(id) {
-      const r = removals.get(id)
-      if (!r) return press(sess.drop(S, id))
-      r.status = "dropped"
-      return { reply: null, waiting: [{ ...r }], doubts: [], trace: ["nothing removed"] }
-    },
+    // the Yes button: the engine keeps a waiting line, makes a change (the new line in, the old one out in one step) or
+    // takes out a line the person asked to remove
+    yes: (id) => press(sess.keep(S, id)),
+    // the No button: Bigger asks what is wrong
+    no: (id) => press(sess.drop(S, id)),
     // answer a question with the person's own line
     correct: (doubtId, line) => press(sess.correct(S, doubtId, line)),
     // press one option of a question, by its text
     pick: (doubtId, option) => press(sess.pick(S, doubtId, S.doubts.value.find((d) => d.id === doubtId)?.options.findIndex((o) => o.text === option) ?? -1)),
-    // ask to take a kept line off a page: it waits for the Yes, and only then the engine takes it out
-    remove(page, line) {
-      const r = { id: "r" + ++n, action: "remove", page, removes: line, line, status: "waiting" }
-      removals.set(r.id, r)
-      return { reply: null, waiting: [{ ...r }], doubts: [], trace: [] }
-    },
-    // ask to change a kept line: the new line is taught like any other (questions, code, clash check) and waits for the
-    // Yes; that Yes keeps the new line and then the engine takes the old one out. A No keeps the old line as it is.
-    change(page, line, to) {
-      changes.set(to, { page, line })
-      return press(sess.propose(S, to, { page: pageId(page) ?? null }))
-    },
+    // ask to take a kept line off a page: the engine's removal item, which waits for the Yes
+    remove: (page, line) => press(sess.remove(S, pageId(page), line)),
+    // ask to change a kept line: the engine checks the new line as if the old one were gone (questions, code, clash check)
+    // and it waits for the Yes. A No keeps the old line as it is.
+    change: (page, line, to) => press(sess.propose(S, to, { page: pageId(page) ?? null, replaces: { page: pageId(page), line } })),
     // stop the AceWiki gate
     stop: () => aw?.stop(),
   }

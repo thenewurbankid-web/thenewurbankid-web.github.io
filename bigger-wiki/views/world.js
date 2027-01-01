@@ -51,14 +51,15 @@ export function world(s) {
   const p = s.pages.find((x) => x.word === s.open) || s.pages[0]
   if (!p) return h("article.blank", h("h1.wtitle", "No pages yet"), h("p.roles", "Teach Bigger a line in the chat. Each new word gets its page here, after your Yes."),
     h("p.small", "Or open the taught wiki (72 lessons) from Words, under This wiki."))
-  s = { ...s, canEdit: s.mode === "in-page" && s.wiki === "new wiki" }
+  // a base word is built in: the engine refuses changes to it, so the page offers none
+  s = { ...s, canEdit: s.mode === "in-page" && s.wiki === "new wiki" && !p.base }
   const waiting = [...s.waiting.values()].filter((w) => w.page === p.word)
   const doubts = [...s.doubts.values()].filter((d) => d.page === p.word)
   const openDoubts = doubts.filter((d) => d.status === "open"), oldDoubts = doubts.filter((d) => d.status !== "open")
   const isProgram = isAbility(p) || isAssignment(p)
   const add = h("input", { placeholder: `A new line about ${plainName(p.word)}`, "aria-label": "A new line for this page", "data-test-id": "add-line" })
   return h("article", { "data-test-id": "word-page" },
-    h("h1.wtitle", plainName(p.word)),
+    h("h1.wtitle", plainName(p.word), p.base ? h("span.base", "base") : null),
     h("p.roles", isAbility(p) ? "An ability: what Bigger can do. These lines are not facts."
       : isAssignment(p) ? "An assignment: steps given to Bigger. These lines are not facts."
       : (p.roles || []).map((r) => r.kind).join(", ") || "a word"),

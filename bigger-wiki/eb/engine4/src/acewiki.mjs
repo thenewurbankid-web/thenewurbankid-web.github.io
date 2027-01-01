@@ -2,7 +2,7 @@
 // in: a wiki (its Words that AceWiki can check, and its declarations in teaching order), a line, and an AceWiki client
 // out: an Effect: { checked: true, by } when AceWiki takes the line, or aceClash (the lines it clashes with, and the options:
 // "What I know is right" and one per clashing line, from escape.mjs) or aceRefused; aceForget: a removed line taken back out;
-// aceCannotHold: why AceWiki can't hold a line (then it is not checked there), with the form Bigger can ask for, or null;
+// aceRestore: a line taken out for a check put back; aceCannotHold: why AceWiki can't hold a line (then it is not checked there), with the form Bigger can ask for, or null;
 // aceClient(ask): a client on any gate; aceClientOn(port): a client for Gate2 on a port
 // AceWiki (unchanged) is reached through engine3's Gate2 and escape.mjs (unchanged): aceWiki(port) is its client, after() its
 // check. The client is told each Word with all its forms and each kept line AceWiki took, once (op word, op tell); the check
@@ -10,6 +10,7 @@
 import { aceWiki, after } from "../../engine3/escape.mjs"
 import { attempt, fail, say } from "./errors.mjs"
 import { split } from "./read.mjs"
+import { nameOf } from "./model.mjs"
 import { ERRORS, READING, ACEWIKI, WORD_TYPES, DRS } from "./table.mjs"
 
 // an AceWiki client on any gate that answers ask(body) with a result (Gate2 on a port, or a gate in the page): it remembers
@@ -31,7 +32,7 @@ function tellOnce(ace, key, body) {
 export function aceCheck(W, line, ace) {
   return attempt(() => {
     for (const w of W.words.value) if (w.aceWiki && !w.forms.includes(null)) tellOnce(ace, JSON.stringify(w.forms), { op: ACEWIKI.word, type: w.type, forms: [...w.forms, ...(ACEWIKI.forms[w.type]?.after ?? [])] })
-    const kept = W.words.value.flatMap((w) => w.article.statements).filter((s) => s.kind === ACEWIKI.keeps && ace.passed.has(s.text)).sort((a, b) => a.id - b.id).map((s) => s.text)
+    const kept = W.words.value.flatMap((w) => w.article.statements).filter((s) => s.kind === ACEWIKI.keeps && ace.passed.has(s.text)).sort((a, b) => a.order - b.order).map((s) => s.text)
     for (const s of kept) tellOnce(ace, s, { op: ACEWIKI.tell, line: s })
     const r = after(line, [], ace.ask, kept)
     if (r.ok) {
@@ -46,6 +47,10 @@ export function aceCheck(W, line, ace) {
 export function aceForget(ace, line) {
   if (ace.told.has(line)) ace.ask({ op: ACEWIKI.forget, line })
   ace.told.delete(line)
+}
+// put a line AceWiki took back in (op tell), after it was taken out for a check that did not keep its change
+export function aceRestore(ace, line) {
+  if (ace.passed.has(line)) tellOnce(ace, line, { op: ACEWIKI.tell, line })
 }
 // every part name in a DRS, at any depth
 function partsIn(term) {
@@ -65,12 +70,8 @@ export function aceCannotHold(W, line, drs, page) {
   if (back !== undefined) return { note: say(H.back, { word: back }), missing: null }
   const used = split(line).map((t) => W.words.value.find((w) => w.id === W.lexicon.value.get(t)?.word)).filter((w) => w !== undefined)
   const other = used.find((w) => !w.aceWiki), partly = used.find((w) => w.forms.includes(null))
-  if (other !== undefined) return { note: say(H.word, { word: named(other) }), missing: null }
+  if (other !== undefined) return { note: say(H.word, { word: nameOf(other) }), missing: null }
   if (partly === undefined) return null
-  const missing = { word: partly.id, type: partly.type, place: partly.forms.indexOf(null), token: named(partly) }
+  const missing = { word: partly.id, type: partly.type, place: partly.forms.indexOf(null), token: nameOf(partly) }
   return { note: say(H.forms, { word: missing.token }), missing }
-}
-// the spelling a Word is named by in a note or a question: its first known form
-function named(w) {
-  return w.forms.find((f) => f !== null)
 }
