@@ -92,5 +92,9 @@ function inPage(E, ms) {
       Effect.flatMap((result) => quiet ? Effect.succeed({ result }) : Effect.map(queue, (q) => ({ result, pages: E.dump(), queue: q })))),
     // the wiki's pages and the queue as they are now
     now: Effect.map(queue, (q) => ({ pages: E.dump(), queue: q })),
+    // the wiki as text, to keep (none where the engine can't save)
+    save: Effect.try({ try: () => (E.save ? E.save() : null), catch: stopped }),
+    // go on from a kept text in place of the fresh engine: gives what still waits for the person
+    restore: (text) => Effect.tryPromise({ try: async () => structuredClone(await E.restore(text)), catch: stopped }),
   }
 }

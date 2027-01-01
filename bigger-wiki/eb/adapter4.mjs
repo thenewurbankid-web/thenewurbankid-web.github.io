@@ -19,8 +19,8 @@ export async function openEngine4() {
   const aw = await startAceWiki()
   const W = wiki.emptyWiki()
   // engine4's own AceWiki client, around the plain ask (the TeaVM gate in the page, or a Gate2 on this computer)
-  const S = sess.newSession(W, { ace: aw ? acewiki.aceClient(aw.ace) : null, self: SELF })
-  return session4(sess, wiki, W, S, aw, await openShapes())
+  const ace = aw ? acewiki.aceClient(aw.ace) : null, S = sess.newSession(W, { ace, self: SELF })
+  return session4(sess, wiki, W, S, aw, await openShapes(), { ace, reopen: openShapes })
 }
 
 // the word shapes (the word shapes thread's module, copied unchanged into shapes/): when a line has a word Bigger can't
@@ -54,9 +54,14 @@ const replacedOut = (W, r) => (r ? { page: pageName(W, r.page), line: r.line } :
 const doubtOut = (W, d) => ({ ...d, options: (d.options || []).map((o) => o.text), page: d.onPage == null ? null : pageName(W, d.onPage) })
 
 // engine4's session behind the screen's calls
-function session4(sess, wiki, W, S, aw, shapes) {
+function session4(sess, wiki, W, S, aw, shapes, { ace = null, reopen = async () => null } = {}) {
   let teach = true, n = 0
-  const asked = new Map()   // the word shapes' questions: id -> the question, as the chat draws it, and the line it is about
+  let asked = new Map()   // the word shapes' questions: id -> the question, as the chat draws it, and the line it is about
+  let told = []           // every call made to the word shapes, in order, so a saved wiki gives them back the same way
+  // the word shapes read a line (kept in the list of calls)
+  const shapesReply = (line) => { if (!shapes) return null; told.push({ reply: line }); return shapes.reply(line) }
+  // the word shapes take a Yes or No (kept in the list of calls)
+  const shapesTake = (yes) => { told.push({ answer: yes }); return shapes.answer(yes) }
   // the id of the Word whose page has this name
   const pageId = (name) => W.words.value.find((w) => nameOf(w.forms) === name)?.id
   // run one press: give back only the items and questions it made or changed, and its reply; a refusal changes nothing
@@ -88,7 +93,7 @@ function session4(sess, wiki, W, S, aw, shapes) {
   // line: one the engine takes without a question is kept (the Yes was for the whole chain); one it asks about waits
   // for the person. Then the line itself is proposed and waits for its own Yes. A No may bring the next question.
   const shapesAnswer = (id, option) => {
-    const a = shapes.answer(option === "Yes"), line = asked.get(id).line
+    const a = shapesTake(option === "Yes"), line = asked.get(id).line
     if (a?.waiting) return settle(id, option, shapesAsk(a, line))
     if (!a?.ok) return settle(id, option, { reply: a?.question ?? null, waiting: [], doubts: [], trace: ["word shapes: nothing kept"] })
     const outs = (a.kept || []).map((k) => {
@@ -117,7 +122,7 @@ function session4(sess, wiki, W, S, aw, shapes) {
     // when they ask about a word (with the dictionary's chain), that question is Bigger's answer, with Yes and No
     tell(input) {
       if (!teach) return press(sess.ask(S, input))
-      const r = shapes?.reply(input)
+      const r = shapesReply(input)
       return r?.waiting ? shapesAsk(r, input) : press(sess.propose(S, input))
     },
     // the Yes button: the engine keeps a waiting line, makes a change (the new line in, the old one out in one step) or
@@ -126,7 +131,7 @@ function session4(sess, wiki, W, S, aw, shapes) {
     yes(id) {
       const out = press(sess.keep(S, id))
       const it = S.items.value.find((x) => x.id === id)
-      if (it?.status === "kept" && it.kind !== "remove") shapes?.reply(it.said ?? it.line)
+      if (it?.status === "kept" && it.kind !== "remove") shapesReply(it.said ?? it.line)
       return out
     },
     // the No button: Bigger asks what is wrong
@@ -140,6 +145,23 @@ function session4(sess, wiki, W, S, aw, shapes) {
     // ask to change a kept line: the engine checks the new line as if the old one were gone (questions, code, clash check)
     // and it waits for the Yes. A No keeps the old line as it is.
     change: (page, line, to) => press(sess.propose(S, to, { page: pageId(page) ?? null, replaces: { page: pageId(page), line } })),
+    // the wiki as it is now, as text: the engine's own save, with what this adapter holds (teach mode, the word shapes'
+    // questions and the calls made to them)
+    save: () => JSON.stringify({ kind: "bigger-wiki-saved", version: 1, engine: sess.save(S), teach, n, asked: [...asked.values()], told }),
+    // go on from a saved wiki in place of this one (right after opening, before any press): the engine loads its save and
+    // tells AceWiki the wiki; the word shapes get their calls again. Gives back what still waits for the person.
+    async restore(text) {
+      const d = JSON.parse(text)
+      if (d.kind !== "bigger-wiki-saved" || d.version !== 1) throw new Error("not a saved Bigger wiki")
+      S = await Effect.runPromise(sess.load(d.engine, { ace, self: SELF })); W = S.W
+      teach = d.teach; n = d.n; asked = new Map(d.asked.map((x) => [x.id, x])); told = []
+      shapes = await reopen()
+      for (const c of d.told) "reply" in c ? shapesReply(c.reply) : shapesTake(c.answer)
+      return { teach,
+        waiting: S.items.value.filter((x) => x.status === "waiting").map((x) => itemOut(W, x)),
+        doubts: [...S.doubts.value.filter((x) => x.status === "open").map((x) => doubtOut(W, x)), ...[...asked.values()].filter((x) => x.status === "open")],
+      }
+    },
     // stop the AceWiki gate
     stop: () => aw?.stop(),
   }

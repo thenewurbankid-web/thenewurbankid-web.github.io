@@ -29,8 +29,18 @@ export const seedTaught = Effect.gen(function* () {
     catch: () => new NotAWikiFile({ message: "the taught wiki could not be read from this site" }) })
   if (d.kind !== "bigger-wiki-steps" || !Array.isArray(d.steps)) return yield* Effect.fail(new NotAWikiFile({ message: "the taught wiki file is not a saved Bigger wiki" }))
   yield* write(d.steps)
+  yield* seedSaved(d.steps.length)
   return d.steps.length
 })
+// the taught wiki's saved copy, shipped with the site, so its first opening needs no replay either (kept only when it was
+// made by the same number of steps; if the engine can't load it, the steps run as before)
+const seedSaved = (n) => Effect.tryPromise({
+  // fetch the site's saved copy of the taught wiki
+  try: async () => (await fetch("taught-saved.json")).json(),
+  // no copy: the steps run
+  catch: () => null }).pipe(
+  Effect.flatMap((c) => (c?.kind === "bigger-wiki-saved-copy" && c.steps === n ? keepSaved(c.text, n) : Effect.void)),
+  Effect.ignore)
 // the pages of this tab's wiki as they last were, with the number of steps that made them, so the wiki shows at once
 // while the engine brings it back (a stand-in only until the engine can load a saved copy: see the engine thread)
 const pagesKey = () => keyOf(SLOT) + ":pages"
@@ -42,10 +52,20 @@ export const pagesKept = Effect.gen(function* () {
   const d = yield* Effect.try(() => JSON.parse(localStorage.getItem(pagesKey()) || "null")).pipe(Effect.orElseSucceed(() => null))
   return n && d && d.steps === n && Array.isArray(d.pages) ? d.pages : null
 })
+// the wiki itself as the engine saved it, with the number of steps that made it, so it opens without running them again
+const savedKey = () => keyOf(SLOT) + ":saved"
+// keep the engine's saved text, made by this many steps (a browser that can't hold it just runs the steps next time)
+export const keepSaved = (text, steps) => Effect.try(() => localStorage.setItem(savedKey(), JSON.stringify({ steps, text }))).pipe(Effect.ignore)
+// the kept saved text, only when it was made by exactly the steps kept now (else none)
+export const savedKept = Effect.gen(function* () {
+  const n = (yield* stepsKept).length
+  const d = yield* Effect.try(() => JSON.parse(localStorage.getItem(savedKey()) || "null")).pipe(Effect.orElseSucceed(() => null))
+  return n && d && d.steps === n && typeof d.text === "string" ? d.text : null
+})
 // add one step to the kept list and give back how many are kept
 export const keepStep = (step) => Effect.gen(function* () { const all = [...(yield* stepsKept), step]; yield* write(all); return all.length })
 // forget every kept step
-export const forgetAll = Effect.sync(() => { localStorage.removeItem(keyOf(SLOT)); localStorage.removeItem(pagesKey()) })
+export const forgetAll = Effect.sync(() => { localStorage.removeItem(keyOf(SLOT)); localStorage.removeItem(pagesKey()); localStorage.removeItem(savedKey()) })
 // keep these steps in place of the old ones
 export const useSteps = write
 // save the kept steps to a file
