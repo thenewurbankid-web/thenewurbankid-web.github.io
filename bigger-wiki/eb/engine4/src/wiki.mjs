@@ -32,7 +32,8 @@ function withStatements(w, change) {
 
 // a new wiki on a base layer (the rows of base/base-words.json, in their order): each row with a type and forms is a base
 // Word, a page whose meaning is its code (it needs no definition, and no line or form can change it); each row with mark
-// is a word of APE's own grammar that a line may use with no page. Such a wiki is closed (see gateLine and addWord). Every
+// is a word of APE's own grammar that a line may use with no page (a mark with a type, such as the preposition "from", is
+// read by APE and said by the composer as a word of that type: typed). Such a wiki is closed (see gateLine and addWord). Every
 // row says its code: entry, the jstranslator entry it stands for, and code, the text row its JavaScript is composed from
 // (both null for a word the library has no entry for); a row without them, or with one and not the other, is noBaseCode.
 // The wiki keeps each base Word's code by its id (base.code), with its JavaScript as it reads (js). A row with no word
@@ -48,6 +49,7 @@ export function baseWiki({ words: rows, lines }) {
   W.base = {
     words: new Set(W.words.value.map((w) => w.id)),
     marks: new Set(rows.filter((r) => r.mark !== undefined).flatMap((r) => r.mark).map((m) => m.toLocaleLowerCase(READING.locale))),
+    typed: rows.filter((r) => r.mark !== undefined && r.type !== undefined).map((r) => [r.mark[0], r.type]),
     code: new Map(pages.map((r, i) => [i + 1, { entry: r.entry, code: r.code, js: r.code === null ? null : codeText(r.code), ...(r.action === undefined ? {} : { action: r.action }) }])),
     lines,
   }
@@ -162,7 +164,7 @@ export function emptyWiki() {
 // next ids, the deeds, its version, and its base (the base Word ids, the marks, each base Word's code by its id, and the start pages; null
 // for a wiki with no base). The world is saved on its own (worldData)
 export function wikiData(W) {
-  const base = W.base === null ? null : { words: [...W.base.words], marks: [...W.base.marks], code: [...W.base.code], lines: W.base.lines }
+  const base = W.base === null ? null : { words: [...W.base.words], marks: [...W.base.marks], code: [...W.base.code], lines: W.base.lines, typed: W.base.typed }
   return { words: W.words.value, next: W.next, deeds: W.deeds, version: W.version.value, base }
 }
 // a wiki from its plain data (wikiData), with an empty world until the world is loaded; its change event is none yet
@@ -172,7 +174,7 @@ export function wikiOf(data) {
   W.version.value = data.version
   W.next = { ...data.next }
   W.deeds = data.deeds
-  W.base = data.base === null ? null : { words: new Set(data.base.words), marks: new Set(data.base.marks), code: new Map(data.base.code), lines: data.base.lines }
+  W.base = data.base === null ? null : { words: new Set(data.base.words), marks: new Set(data.base.marks), code: new Map(data.base.code), lines: data.base.lines, typed: data.base.typed }
   return W
 }
 // make one real change: the new Words, one more version, and the change event, all at once

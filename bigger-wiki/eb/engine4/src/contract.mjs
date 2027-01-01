@@ -13,7 +13,8 @@
 //   emptyWiki() is an empty wiki alone.
 //   With base: true (openEngine({ base: true }), emptyWiki({ base: true })) the wiki is made on the base layer
 //   (base/base-words.json, a draft): its base Words are pages that need no definition and can't be changed (baseWord), its
-//   marks are grammar words a line may use with no page, and it is closed: addWord fails (closedWiki), and a line, question
+//   marks are grammar words a line may use with no page (a typed mark, such as the preposition "from", is read by APE
+//   and said by the composer as a word of its type, with no page and no code), and it is closed: addWord fails (closedWiki), and a line, question
 //   or answer using a word with no page and no mark opens a "not in wiki" doubt naming it (an answer may also use Bigger's
 //   answer nouns). A line whose form defines its page's Word ("Every X is ...", "Every A thing is ...", "If X Vs ... then
 //   ..." with X a variable or "something", on that Word's own page) is a definition: kept with meaning 1, 2 ... (a fact or
@@ -34,6 +35,22 @@
 //   each value's code). An action's plan says each list change as its own result ("Cuppy is in Boxy.", LISTS into and
 //   outOf), and its js sets the list to its new items, so Bigger still says every step and waits for the Yes. A
 //   preposition with no sense is composed as before, and a wiki with no base never has the list model.
+//   Needs and how-questions (a base wiki), all taught: a need is a verb defined by the base Word has ("If X needs a thing
+//   Y then X has Y.": a step with need), what a doing needs is a definition of the doing ("If X cooks a food then X needs
+//   the recipe of the food.": a step with needs { verb, list, of }), a list a kind has is a line of its own ('The recipe
+//   of every burger has "Grill a patty.".': a step with kindList { kind, list, item }, kept on the kind's page), and the
+//   text Bigger says when a need is not met is a line on the how page (lines.how, "manner": 'If an action X needs a
+//   thing Y and Bigger does not have Y then Bigger says "I don't know how to X because I don't know the Y.".': a step with
+//   says { text, doing, thing }, the words the line names its nouns by). A how-question ("How does Bigger cook a
+//   burger?") starts at the how page and is answered by the texts of the list the verb's need names, of its K (or a kind
+//   above it), joined by spaces; with none, by the how page's text with the doing (the line's words from the verb to its
+//   object) and the thing ("burger recipe", PHRASES.partOf) put in for the words that stand for them: the one rule that
+//   joins a reply (LISTS.replies.howTo). Those steps have atom null; their js is what they say as base code, run as a
+//   value only. A kind line whose nouns have adjectives before them ("Every dog is a domestic animal.") makes a kind of
+//   each noun with its adjectives ("domestic animal", newKind), under the noun, and the if-part's kind under the other.
+//   On any wiki, with or without a base, a fact that is only "a K is a K" with adjectives before a noun ("A domestic
+//   animal is an animal.") is such a kind line too; an "every" line with adjectives does so on a base wiki only (on a
+//   wiki with no base it stays a rule, as the step-4 replay keeps it: "Every person is a living thing.").
 //   The reading loop (a base wiki): what a line ends in is read from the wiki, not picked by code. Its kind (APE's
 //   reading: a question, a command, a rule or a fact) names the page it starts at (the base file's lines: "question",
 //   "command", and "fact" for a fact and a rule). That page's definitions are followed, each by its leads (the Words of
@@ -46,7 +63,8 @@
 //   "fact, set"). A line whose chain reaches no action opens a "gap" doubt (token: the first Word on the way with no
 //   definition, or the start page when there is none or every way ends at a base Word with no action: 'What is "fact"?
 //   No line leads it to what Bigger does yet: fact.'); its answer is a line, proposed in its place (a definition for that
-//   page). So a new base wiki first needs the three pages; clear takes them out with the other taught lines. A wiki with
+//   page). A line that is no command but whose chain ends in do is refused (notACommand, a "refused" doubt): Bigger
+//   never does a fact or a question. So a new base wiki first needs the three pages; clear takes them out with the other taught lines. A wiki with
 //   no base keeps LINE_KINDS, and its items and replies have no ends.
 // Dump (dump(W), plain data, one entry per page in the order the Words came): on a wiki with no base,
 //   [{ id, type, forms, aceWiki, lines: [{ id, text, kind, code, integrated }] }] (unchanged); on a wiki with a base,
@@ -66,7 +84,8 @@
 //                                     in teaching order on its page
 //             next: { word, statement }, deeds, version,
 //             base },                 null, or { words: [base Word ids], marks: [marks], code: [[id, { entry, code, js,
-//                                     action }]] (action only on a base Word a chain ends at), lines: { kind: page } }
+//                                     action }]] (action only on a base Word a chain ends at), lines: { kind: page },
+//                                     typed: [[mark, type]] }
 //     world: { things: [{ name, kinds, notKinds, properties, adjectives, actions, spaces }], kinds, rules: [{ id, neg,
 //              closed }], relations, wordKinds, kindCan, made, plans, lessons: [{ id, doer, verb, gaps }], canBy },
 //                                     each Map as its [key, value] pairs and each Set as its list, in the order they came
@@ -144,7 +163,12 @@
 //                                yes }. A hint that fits no option or several is asked as ever. Options are matched by word
 //                                type, never by their text. The hints go on with the line's questions (an answer to one
 //                                carries them to the next word); a verb's other forms (its infinitive) are still asked, as
-//                                a word type does not name them. The line still waits for the Yes.
+//                                a word type does not name them. The line still waits for the Yes. How far each option of a
+//                                word reads the line is measured with the other hinted words known as their types, so
+//                                "domestic" before the hinted noun "animal" reads as an adjective and is asked what it is,
+//                                never whether it is a form of "do"; and an option that reads less far than one that reads the whole line is not
+//                                offered (with no hints, nothing changes). A form AceWiki needs
+//                                that Bigger asked about once (kept without it) is not asked again by a later line.
 //   keep(S, id)                  WaitingItem (kept; an action: done) | on a LearnItem: Reply | WaitingItem | Doubt
 //                                | on a RemoveItem: the item, kept, with removed
 //   drop(S, id)                  Doubt ("What is wrong?") | on an action: the item, dropped, with reply

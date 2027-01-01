@@ -148,6 +148,7 @@ export const ERRORS = Object.freeze({
   baseWord: { says: ["\"", { arg: "word" }, "\" is a base word: its meaning is its code, so no line or form can change it."] },
   notInWiki: { says: ["\"", { arg: "word" }, "\" has no page in the wiki and is not a base word, so Bigger can't use it yet. What is \"", { arg: "word" }, "\"?"] },
   circle: { says: ["This definition goes round in a circle: ", { arg: "list" }, "."] },
+  notACommand: { says: ["This line is a ", { arg: "kind" }, ", not a command, but what it leads to is a doing: ", { arg: "list" }, "."] },
   noEnd: { says: ["What is \"", { arg: "word" }, "\"? No line leads it to what Bigger does yet: ", { arg: "list" }, "."] },
   noQuantifier: { says: ["\"", { arg: "quantifier" }, "\" is not a way to compare numbers."] },
 })
@@ -241,7 +242,7 @@ export const QUESTIONS = Object.freeze({
 export const DRS = Object.freeze({
   drs: "drs", object: "object", property: "property", predicate: "predicate", relation: "relation", modifier: "modifier_pp",
   query: "query", named: "named", string: "string", rule: "=>", not: "-", can: "can", should: "should", question: "question",
-  command: "command", be: "be", exactly: "eq", howMany: "howm", what: "what", where: "where", something: "something", at: "/",
+  command: "command", be: "be", exactly: "eq", howMany: "howm", what: "what", where: "where", how: "how", something: "something", at: "/",
 })
 
 // What each part of a DRS is called in a step's part, which of its values is its word (null: none), and the Word types its word
@@ -584,11 +585,12 @@ export const REPLIES = Object.freeze({
 })
 
 // How a reply names a thing a line made with no name (MADE): the one of its kind ("the world") when it was made with no
-// owner, else one of its kind ("a sentence"); how a list of things is joined; and the form a reply says a Word by, by its
+// owner, else one of its kind ("a sentence"); a list a kind has (partOf: "burger recipe"); how a list of things is joined; and the form a reply says a Word by, by its
 // place in WORD_TYPES: a verb (verb) by its third singular, the kind of many things (kinds) by its plural.
 export const PHRASES = Object.freeze({
   places: { verb: 0, kinds: 1 },
   theOne: { says: ["the ", { arg: "kind" }] },
+  partOf: { says: [{ arg: "owner" }, " ", { arg: "part" }] },
   someOf: { says: ["a ", { arg: "kind" }] },
   and: " and ",
   or: " or ",
@@ -635,9 +637,11 @@ export const BASE = Object.freeze({ path: "../base/base-words.json" })
 // the thing, the way (the sense's preposition, or its verb) and the place; replies: how a question answered from a
 // list is worded (isIn: is the thing there; holds: does the place do the sense's verb to it; whatIn: what the list
 // holds; countIn: how many of a kind it holds; whereIs: every place whose list holds the thing, each said by at, its way
-// and the place; a thing in no list has no reply, so Bigger says it does not know).
+// and the place; a thing in no list has no reply, so Bigger says it does not know; howTo: a how-question, by the texts of
+// the list the verb's taught need names (yes), or by the taught text of a need not met, filled in (no: gap)). say: the
+// base Word of a taught text Bigger says (a need not met).
 export const LISTS = Object.freeze({
-  code: { includes: "api.method.includes", push: "api.method.push", filter: "api.method.filter", member: "expr.member", assign: "expr.assign", own: "op.in", empty: "expr.array.empty", length: "api.member.length", instance: "op.instanceof", things: "map.keys" },
+  code: { includes: "api.method.includes", push: "api.method.push", filter: "api.method.filter", member: "expr.member", assign: "expr.assign", own: "op.in", empty: "expr.array.empty", length: "api.member.length", instance: "op.instanceof", things: "map.keys", say: "api.console.log" },
   into: { says: [{ arg: "thing" }, " is ", { arg: "way" }, " ", { arg: "place" }, "."] },
   outOf: { says: [{ arg: "thing" }, " is not ", { arg: "way" }, " ", { arg: "place" }, "."] },
   replies: {
@@ -645,6 +649,7 @@ export const LISTS = Object.freeze({
     whatIn: { one: [{ arg: "value" }, " is ", { arg: "way" }, " ", { arg: "place" }, "."], known: [{ arg: "value" }, " are ", { arg: "way" }, " ", { arg: "place" }, "."], none: ["Nothing is ", { arg: "way" }, " ", { arg: "place" }, "."] },
     holds: { yes: [{ arg: "place" }, " ", { arg: "verb" }, " ", { arg: "thing" }, "."], no: [{ arg: "place" }, " does not ", { arg: "way" }, " ", { arg: "thing" }, "."] },
     countIn: { one: [{ arg: "value" }, " ", { arg: "kind" }, " is ", { arg: "way" }, " ", { arg: "place" }, "."], known: [{ arg: "value" }, " ", { arg: "kinds" }, " are ", { arg: "way" }, " ", { arg: "place" }, "."] },
+    howTo: { yes: [{ arg: "value" }], no: [{ arg: "gap" }] },
     whereIs: { one: [{ arg: "thing" }, " is ", { arg: "value" }, "."], known: [{ arg: "thing" }, " is ", { arg: "value" }, "."] },
   },
   at: { says: [{ arg: "way" }, " ", { arg: "place" }] },

@@ -38,15 +38,15 @@ import { world, copyWorld, worldData, worldOf } from "./atoms.mjs"
 import { say, fail, attempt } from "./errors.mjs"
 import { readFileSync } from "node:fs"
 import { preview, keepLine, removeLine, actOn, learnWords, gateLine, baseWiki, clearWiki, wordsWithout, wikiData, wikiOf, lineEnd, emptyWiki as freshWiki } from "./wiki.mjs"
-import { split, readLine, readAnswer, formsOf, wordsOutsideQuotes } from "./read.mjs"
-import { composeLine, isAction, doingOf, definitionOf, leadsOf } from "./compose.mjs"
+import { split, readLine, readAnswer, formsOf, wordsOutsideQuotes, joinWords } from "./read.mjs"
+import { composeLine, isAction, doingOf, definitionOf, leadsOf, askedBy } from "./compose.mjs"
 import { tryLine, runCode, answerOn, runStep, planOf, planText } from "./run.mjs"
 import { aceForget, aceRestore, aceCannotHold, aceTellWiki } from "./acewiki.mjs"
 import { pointing, speaking } from "./pointing.mjs"
 import { replyOf, phrase } from "./reply.mjs"
 import { A } from "./atoms.mjs"
 import { nameOf } from "./model.mjs"
-import { ERRORS, READING, WORD_TYPES, APE_PAGES, DRS, JS, SESSION, DOUBTS, OPTIONS, ANSWERS, PRESSES, LESSONS, ACEWIKI, PHRASES, ACTION, LEARN, BASE, CHANGE, SAVE, ENDS } from "./table.mjs"
+import { ERRORS, READING, WORD_TYPES, APE_PAGES, DRS, SESSION, DOUBTS, OPTIONS, ANSWERS, PRESSES, LESSONS, ACEWIKI, PHRASES, ACTION, LEARN, BASE, CHANGE, SAVE, ENDS, LINE_KINDS } from "./table.mjs"
 
 // which question each error opens (an unknown word opens a question of its own, by what Bigger can offer)
 const OPENS = new Map([
@@ -54,12 +54,10 @@ const OPENS = new Map([
   [ERRORS.notComposed, DOUBTS.notComposed], [ERRORS.clash, DOUBTS.clash], [ERRORS.aceClash, DOUBTS.clash], [ERRORS.notJavaScript, DOUBTS.notJavaScript],
   [ERRORS.wrongKind, DOUBTS.wrongKind], [ERRORS.whereTo, DOUBTS.whereTo], [ERRORS.cannotSay, DOUBTS.cannotSay], [ERRORS.cannotSayDoing, DOUBTS.cannotSay],
   [ERRORS.noOne, DOUBTS.refused], [ERRORS.noDoing, DOUBTS.noLesson],
-  [ERRORS.circle, DOUBTS.circle], [ERRORS.notInWiki, DOUBTS.notInWiki], [ERRORS.baseWord, DOUBTS.refused],
+  [ERRORS.circle, DOUBTS.circle], [ERRORS.notInWiki, DOUBTS.notInWiki], [ERRORS.baseWord, DOUBTS.refused], [ERRORS.notACommand, DOUBTS.refused],
 ])
 // the atoms of a should-line's step and of a can-line's step, by name
 const AT_STEP = Object.keys(A).find((k) => A[k] === A.step), AT_ABLE = Object.keys(A).find((k) => A[k] === A.able)
-// the segmenter for words and marks, by the language in the table
-const segmenter = new Intl.Segmenter(READING.locale, { granularity: READING.granularity })
 // nothing ran
 const NOTHING_RAN = Object.freeze({ js: null, value: null })
 // no new Words and no new forms
@@ -166,10 +164,11 @@ function pageOptions(page) {
   })
 }
 // read, compose and try a line (in Bigger's own words) on the wiki as it would be with these new Words and forms, for the
-// page the teacher named (null: the line's own page)
-function attemptLine(S, said, pending, onPage) {
+// page the teacher named (null: the line's own page); the screen's hints (each new word's type) are how far a word's
+// options are measured with
+function attemptLine(S, said, pending, onPage, hints = null) {
   const P = preview(S.W, pending), heard = pointing(P, S.self, said)
-  const reading = must(readLine(P, heard.line)), acting = isAction(P, reading)
+  const reading = must(readLine(P, heard.line, hints)), acting = isAction(P, reading)
   const all = both(pending, newNames(P, reading.drs)), R = all.replaces === null ? S.W : inPlaceOf(S.W, all.replaces.id)
   const V = preview(R, all), defines = S.W.base === null ? null : definitionOf(V, reading), end = ending(S, V, reading)
   const doing = end.statement === null && !acting ? doingOf(P, reading) : null
@@ -186,11 +185,13 @@ function attemptLine(S, said, pending, onPage) {
 // what a read line ends in (the reading loop): on a wiki with no base, its statement kind by LINE_KINDS; on a base wiki,
 // the action its kind's page leads to through the taught definitions (lineEnd; the line itself counts when it defines a
 // Word, by its leads: the Words of its then-part, kept with it), that action's statement kind (ENDS), and the chain of
-// Words to it. A chain that reaches no action is a gap
+// Words to it. A chain that reaches no action is a gap; a line that is no command but whose chain ends in doing is
+// notACommand (Bigger never does a fact or a question)
 function ending(S, V, reading) {
   if (S.W.base === null) return { statement: reading.statement }
   const defines = definitionOf(V, reading), own = defines === null ? null : { word: defines, leads: leadsOf(V, reading) }
-  const loop = must(lineEnd(V, reading.kind, own))
+  const by = askedBy(reading), loop = must(lineEnd(V, Object.hasOwn(V.base.lines, by) ? by : reading.kind, own))
+  if (ENDS[loop.action] === ENDS.do && LINE_KINDS[reading.kind].drs !== DRS.command) fail(ERRORS.notACommand, { kind: reading.kind, list: loop.chain.join(READING.listJoiner) })
   return { statement: ENDS[loop.action].statement, loop, leads: own?.leads }
 }
 // what the reading loop found for an item or a reply: its action and its chain (none on a wiki with no base)
@@ -238,7 +239,9 @@ function doubtFrom(S, D, e, said, pending, onPage, carry = null) {
   const base = { line: said, said, pending, onPage, carry }
   if (e.row === ERRORS.unknownWord) {
     const most = Math.max(...e.args.proposals.map((p) => p.reach))
-    const options = wordOptions(preview(S.W, pending), e.args.proposals), asking = e.args.proposals.filter((p) => p.asks !== null && p.reach === most)
+    // with the screen's hints, an option that reads less far than one that reads the whole line is not offered
+    const whole = D.hints !== null && e.args.proposals.some((p) => p.reads), shown = e.args.proposals.filter((p) => p.reads || !whole)
+    const options = wordOptions(preview(S.W, pending), shown), asking = shown.filter((p) => p.asks !== null && p.reach === most)
     const row = asking.length > 0 ? DOUBTS.unknownForm : DOUBTS.unknownWord
     return hinted(S, D, doubt(D, row, asking.length > 0 ? asking[0].asks : say(row, e.args), { ...base, token: e.args.token, options }))
   }
@@ -281,7 +284,7 @@ function offer(S, D, said, pending, onPage = null) {
 function offered(S, D, said, pending, onPage) {
   let a
   try {
-    a = attemptLine(S, said, pending, onPage)
+    a = attemptLine(S, said, pending, onPage, D.hints?.words ?? null)
   } catch (e) {
     return doubtFrom(S, D, e, said, pending, onPage)
   }
@@ -294,13 +297,15 @@ function offered(S, D, said, pending, onPage) {
     asks: composed.action === null ? null : planText(composed.action.doer, composed.action.verb, plan), action: composed.action,
   }
   D.items = [...D.items, item]
-  if (a.missing !== null) askForm(D, item, a.missing)
+  if (a.missing !== null) askForm(S.W, D, item, a.missing)
   return item
 }
 // Bigger's own question for the form AceWiki needs before a waiting line can go there (ACEWIKI.asksForm), one at a time:
-// asked only when no such question is open. The line waits all the same, not checked there, and its note says why.
-function askForm(D, item, missing) {
+// asked only when no such question is open, and for a Word already in the wiki only when it was never asked before (kept
+// without it, "has" is not asked its participle again). The line waits all the same, not checked there, and its note says why.
+function askForm(W, D, item, missing) {
   if (D.doubts.some((d) => d.kind === DOUBTS.missingForm.kind && d.status === SESSION.open)) return
+  if (missing.word < W.next.word && D.doubts.some((d) => d.kind === DOUBTS.missingForm.kind && d.missing.word === missing.word && d.missing.place === missing.place)) return
   const text = say(ACEWIKI.asksForm[missing.type][missing.place], { word: missing.token })
   doubt(D, DOUBTS.missingForm, text, { about: item.id, line: item.line, said: item.said, pending: { newWords: item.newWords, newForms: item.newForms, choices: item.choices }, onPage: item.onPage, token: missing.token, missing })
 }
@@ -643,15 +648,6 @@ export function ask(S, line) {
   return press(S, PRESSES.ask, (D) => answerLine(S, D, line))
 }
 
-// is this token a mark (no word in it)?
-function isMark(token) {
-  return ![...segmenter.segment(token)].some((s) => s.isWordLike)
-}
-// the words a run gives back as a line (a line given as it is is one word): a mark goes onto the word before it, other words
-// have a space between them
-function joinWords(tokens) {
-  return tokens.reduce((line, t) => (line === null ? t : isMark(t) ? line + t : [line, t].join(JS.space)), null)
-}
 // the wiki side of a run's remember and answer steps, for what a step is done to ("every fact that is about Bigger"): the
 // line the words make is read, and the step's checks (CHECKS atoms) decide whether it is proposed (keepFact) or answered
 // (answerQuestion). A line that can't be read is proposed, so Bigger asks about it. Each gives the words back unchanged.

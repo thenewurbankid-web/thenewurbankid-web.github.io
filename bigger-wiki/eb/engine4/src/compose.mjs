@@ -2,16 +2,20 @@
 // in: a wiki (its Words, to turn APE's lemmas back into words, and its kept lessons), a read line (its text and DRS, from
 // readLine), and what the person chose (choices: ways for a preposition, ones for "the K")
 // out: an Effect: { steps: [{ part, atom, js }], js, missing: [] }, or the notComposed error listing every part no step used;
-// listSenses: the list senses a wiki's kept lines teach
+// listSenses: the list senses a wiki's kept lines teach; askedBy: the kind of question a line asks (its query), where the reading
+// loop starts it
 // A line's DRS becomes atom calls by the composer's table (src/table.mjs: DRS, PARTS, NOUN_TERMS, SENSES, ACTIONS, CHECKS, JS).
 // Each step names the parts of the DRS it used. Every part of the DRS must be used by some step: the parts none used are
 // listed in missing, and then the line is not composed. Nothing is guessed: a part with no row is missing, never picked.
 // The composed JavaScript is data (text). Running it is the step runner's job; nothing here changes the world.
 // On a base wiki with the list model (LISTS), a taught list sense makes lines and questions about a place's lists compose
 // from the base Words' code rows (listSenses, and the list model below), not from the place atoms.
+// On a base wiki, needs, lists a kind has and the text said for a need not met are taught lines, kept as data on their
+// steps; a how-question is answered from them (needs and how-questions below), never from a word in the code.
 import { A } from "./atoms.mjs"
 import { attempt, fail, say } from "./errors.mjs"
-import { ERRORS, READING, APE_PAGES, DRS, PARTS, NOUN_TERMS, ONE, SENSES, ACTIONS, CHECKS, JS, RUN, LESSON, LISTS } from "./table.mjs"
+import { ERRORS, READING, APE_PAGES, DRS, PARTS, NOUN_TERMS, ONE, SENSES, ACTIONS, CHECKS, JS, RUN, LESSON, LISTS, PHRASES } from "./table.mjs"
+import { split, joinWords } from "./read.mjs"
 
 // the atoms by name, as the composed JavaScript calls them
 const AT = Object.freeze(Object.fromEntries(Object.keys(A).map((k) => [k, k])))
@@ -54,6 +58,8 @@ function start(W, reading, choices) {
     const row = APE_PAGES[w.type], key = w.forms[row.key]
     if (row.gate !== null && key !== null) byLetters.set(letters(key), [...(byLetters.get(letters(key)) ?? []), { key, type: w.type }])
   }
+  // a typed mark of the base (a grammar word with no page, such as "from") is said as a word of its type
+  for (const [key, type] of W.base?.typed ?? []) byLetters.set(letters(key), [{ key, type }])
   return { W, reading, choices, byLetters, all: partsOf(conds(reading.drs)), used: new Set(), pending: [], steps: [], n: 0, neg: false, lesson: false, doer: null, action: null, base: [], senses: listSenses(W), said: null }
 }
 // the word a part of the DRS says: the one Word of the part's types (PARTS) whose form has the same letters as APE's lemma
@@ -220,12 +226,133 @@ function saysAt(C, cs, be, env, not) {
   use(C, m)
   return [[not ? sense.not : sense.does, [subject, value(sense.preposition), place]]]
 }
+// ---- Needs and how-questions, on a base wiki: what a doing needs is taught, never coded ----
+
+// is this part's verb one the kept lines teach as a need ("If X needs a thing Y then X has Y.")?
+function isNeed(C, part) {
+  return taughtBy(C.W.words.value, (st) => st.need).includes(word(C, part))
+}
+// the only doing (a verb, not "is") among these conditions, or undefined
+function doingIn(cs) {
+  const found = cs.filter((x) => x.f === DRS.predicate && x.args[1] !== DRS.be)
+  return found.length === 1 ? found[0] : undefined
+}
+// use every part of a line's box: a form read whole, whose parts each say what its step keeps
+function useAll(C, c) {
+  for (const part of [c, ...partsOf(c.args)]) use(C, part)
+}
+// "If X needs a thing Y then X has Y.": a need. The if-part is one doing of X to Y; the then-part is X has Y, by the base
+// Word of includes. Its step is "X has Y" as code, and keeps the verb as a need for the lines composed after it. false:
+// not one
+function needLine(C, c, ifs, thens) {
+  const p = doingIn(ifs), has = doingIn(thens)
+  if (p === undefined || has === undefined || thens.length !== 1 || !isBase(C, has, LISTS.code.includes) || !same(p.args[2], has.args[2]) || !same(p.args[3], has.args[3])) return false
+  useAll(C, c)
+  const js = say(JS.each, { thing: JS.thing, body: say(JS.each, { thing: JS.other, body: baseJs(C, LISTS.code.includes, { list: JS.thing, item: JS.other }) }) })
+  stepTest(C, null, js, [], { need: word(C, p) })
+  return true
+}
+// "If X cooks a food then X needs the recipe of the food.": what a doing needs. The if-part is one doing of X to a K; the
+// then-part is X's need (a taught need verb) of a list of that K (the of-part's noun). Its step is that list as code, and
+// keeps { verb, list, of } for the how-questions composed after it. false: not one
+function needsLine(C, c, ifs, thens) {
+  const p = doingIn(ifs), n = doingIn(thens)
+  const needs = p !== undefined && n !== undefined && p.args[3] !== undefined && isNeed(C, n) && same(p.args[2], n.args[2])
+  const of = needs && about(thens, DRS.relation, n.args[3]).find((r) => same(r.args[2], p.args[3])), list = of && kindOf(C, n.args[3]), kind = list && kindOf(C, p.args[3])
+  if (!kind) return false
+  useAll(C, c)
+  stepTest(C, null, say(JS.each, { thing: JS.thing, body: listOf(C, JS.thing, list) }), [], { needs: { verb: word(C, p), list, of: kind } })
+  return true
+}
+// 'If an action X needs a thing Y and Bigger does not have Y then Bigger says "... X ... Y ...".': a text Bigger says
+// when a need is not met. The if-part has a taught need of a doing (X) for a thing (Y); the then-part is one saying of a
+// quoted text, by the base Word of say. X and Y are the words of the line just after their nouns: in the text they stand
+// for the doing and the thing. Its step is the saying as code, and keeps { text, doing, thing }. false: not one
+function saysLine(C, c, ifs, thens) {
+  const n = doingIn(ifs), s = doingIn(thens)
+  const doing = n && objectOf(C, n.args[2]), thing = n && objectOf(C, n.args[3])
+  if (!doing || !thing || s === undefined || !isNeed(C, n) || !isBase(C, s, LISTS.code.say) || s.args[3]?.f !== DRS.string) return false
+  // the word the line names a noun's variable by: the one just after the noun
+  const after = (o) => C.reading.tokens[placeOf(o)]
+  useAll(C, c)
+  const text = s.args[3].args[0]
+  stepTest(C, null, say(JS.each, { thing: JS.thing, body: baseJs(C, LISTS.code.say, { value: value(text) }) }), [], { says: { text, doing: after(doing), thing: after(thing) } })
+  return true
+}
+// 'The recipe of every burger has "Grill a patty.".': a text in a list a kind has (its of-part: every K). The line is an
+// "every K" box whose then-part is the of-part, and the list has the quoted text, by the base Word of includes. Its step
+// adds the text to that list of a K, as code, and keeps { kind, list, item }. false: not one
+function kindListLine(C, top) {
+  const every = top.find((x) => x.f === DRS.rule), has = doingIn(top)
+  const k = every && conds(every.args[0])[0], of = every && conds(every.args[1])[0]
+  const kind = k?.f === DRS.object && word(C, k)
+  const list = kind && has?.args[3]?.f === DRS.string && isBase(C, has, LISTS.code.includes) && of?.f === DRS.relation && same(of.args[0], has.args[2]) && same(of.args[2], k.args[0]) && kindOf(C, has.args[2])
+  if (!list) return false
+  const item = has.args[3].args[0]
+  for (const part of top) useAll(C, part)
+  stepTest(C, null, say(JS.each, { thing: JS.thing, body: baseJs(C, LISTS.code.push, { list: listOf(C, JS.thing, list), item: value(item) }) }), [], { kindList: { kind, list, item } })
+  return true
+}
+// is this kind the other kind, or under it, in the world?
+function kindUnder(W, kind, parent) {
+  for (let k = kind; k !== null && k !== undefined; k = W.world.kinds.get(k)) if (k === parent) return true
+  return false
+}
+// "How does Bigger cook a burger?": the texts of the list the verb's taught need names, of the K (or a kind above it);
+// when the list has none, the text the how page teaches for a need not met (saysLine), with its doing ("cook a burger",
+// the words of the line from the verb to its object) and its thing ("burger recipe") put in. Worded by howTo; a verb with
+// no taught need, or a how page with no text, uses nothing (so it is missing)
+function howIn(C, cs, q) {
+  const p = cs.find((x) => x.f === DRS.predicate && same(x.args[0], q.args[0]) && x.args[3] !== undefined), kind = p !== undefined && kindOf(C, p.args[3])
+  const need = kind && taughtBy(C.W.words.value, (st) => st.needs).findLast((n) => n.verb === word(C, p) && kindUnder(C.W, kind, n.of))
+  const how = C.W.lexicon.value.get(C.W.base.lines[DRS.how]), [text] = taughtBy(C.W.words.value.filter((w) => w.id === how?.word), (st) => st.says)
+  if (!need || text === undefined) return
+  for (const part of [q, ...partsOf([p]), objectOf(C, p.args[3])]) use(C, part)
+  const items = taughtBy(C.W.words.value, (st) => st.kindList).filter((x) => x.kind === kind && x.list === need.list).map((x) => x.item)
+  const filled = new Map([[text.doing, joinWords(C.reading.tokens.slice(placeOf(p) - 1, placeOf(objectOf(C, p.args[3]))))], [text.thing, say(PHRASES.partOf, { owner: kind, part: need.list })]])
+  const gap = joinWords(split(text.text).map((t) => filled.get(t) ?? t))
+  stepTest(C, null, value(items.join(JS.space)), [], { reply: { says: LISTS.replies.howTo, args: { gap: value(gap) } } })
+}
+// "A domestic animal is an animal.": a fact that is only "a K is a K", with adjectives before a noun, is such a kind line
+// too (its parts are the if-part's thing and the rest); false: not one
+function kindFact(C, top) {
+  const be = top.find((t) => t.f === DRS.predicate && t.args[1] === DRS.be && t.args[3] !== undefined), x = be && objectOf(C, be.args[2])
+  return x !== undefined && adjectiveKinds(C, top, top.filter((t) => same(t.args[0], x.args[0])), top.filter((t) => !same(t.args[0], x.args[0])), x)
+}
+// "Every dog is a domestic animal." / "Every living thing is a thing.": a kind line whose nouns have adjectives before them
+// (by their place in the line). Each such noun with its adjectives (in the order APE gives them) is a kind of its own ("domestic animal"), under the
+// noun, and the if-part's kind is under the then-part's. false: no adjective stands before its noun, or the line is not
+// only "every K is a K" with adjectives
+function adjectiveKinds(C, parts, ifs, thens, x) {
+  const be = thens.find((t) => t.f === DRS.predicate && t.args[1] === DRS.be && same(t.args[2], x?.args[0]) && objectOf(C, t.args[3]) !== undefined)
+  const sides = [[x, ifs], [be && objectOf(C, be.args[3]), thens.filter((t) => t !== be)]]
+  // a side's adjectives, when each stands before its noun and the side says nothing else (none: the line is not "is a K")
+  const before = ([o, cs]) => {
+    const props = cs.filter((t) => t !== o)
+    return o !== undefined && props.every((t) => t.f === DRS.property && same(t.args[0], o.args[0]) && placeOf(t) < placeOf(o) && word(C, t) !== null) ? props : null
+  }
+  const adjs = sides.map(before)
+  if (adjs.includes(null) || adjs.every((a) => a.length === 0) || word(C, x) === null || kindOf(C, be.args[3]) === null) return false
+  for (const part of parts) useAll(C, part)
+  const kinds = sides.map(([o], i) => [...adjs[i].map((t) => word(C, t)), word(C, o)].join(JS.space))
+  const made = kinds.map((kind, i) => [kind, word(C, sides[i][0])]).filter((pair, i) => adjs[i].length > 0)
+  for (const [kind] of made) step(C, AT.newKind, [value(kind)])
+  const under = [...made, [kinds[0], kinds[1]]].filter(([kind, parent], i, all) => kind !== parent && all.findIndex((other) => other[0] === kind && other[1] === parent) === i)
+  for (const [kind, parent] of under) step(C, AT.kindOf, [value(kind), value(parent)])
+  return true
+}
+
 // ---- The list model, on a base wiki (LISTS): a place's things are in its named lists, which a taught list sense names ----
 
+// what the kept lines of these Words teach, in teaching order, by one field of their steps (field gives it, or undefined for
+// a step with none): a taught list sense, need, kind list, or said text
+function taughtBy(words, field) {
+  return words.flatMap((w) => w.article.statements).sort((a, b) => a.order - b.order).flatMap((s) => s.code.steps.map(field).filter((x) => x !== undefined))
+}
 // the list senses the kept lines teach, in teaching order: [{ way, verb, list }] (way: the preposition by which a "be" line
 // reaches the list, or null; verb: the verb that reaches it, or null; list: the noun of the place's list)
 export function listSenses(W) {
-  return W.words.value.flatMap((w) => w.article.statements).sort((a, b) => a.order - b.order).flatMap((s) => s.code.steps.filter((st) => st.sense !== undefined).map((st) => st.sense))
+  return taughtBy(W.words.value, (st) => st.sense)
 }
 // does this wiki have the list model: a base with a Word for each code row LISTS names?
 function listModel(W) {
@@ -572,6 +699,7 @@ function lesson(C, c, ifs, thens, p) {
 function rule(C, c) {
   const ifs = conds(c.args[0]), thens = conds(c.args[1])
   if (listSense(C, c, ifs, thens)) return
+  if (C.W.base !== null && (needLine(C, c, ifs, thens) || needsLine(C, c, ifs, thens) || saysLine(C, c, ifs, thens))) return
   const doer = ifs.find((p) => p.f === DRS.predicate && p.args[1] !== DRS.be && (p.args[2].f === DRS.named || objectOf(C, p.args[2])?.args[1] === DRS.something) && p.args[3] !== undefined && JSON.stringify(thens).includes(JSON.stringify(p.args[3])))
   if (doer !== undefined) return lesson(C, c, ifs, thens, doer)
   const x = ifs.find((o) => o.f === DRS.object && JSON.stringify(thens).includes(JSON.stringify(o.args[0])))
@@ -580,6 +708,7 @@ function rule(C, c) {
   const others = ifs.filter((o) => o.f === DRS.object && o !== x && JSON.stringify(thens).includes(JSON.stringify(o.args[0])))
   if (others.length === 1) return pairRule(C, c, ifs, thens, x, others[0])
   if (others.length > 0) return
+  if (C.W.base !== null && adjectiveKinds(C, [c], ifs, thens, x)) return
   use(C, c)
   const be = thens.find((t) => t.f === DRS.predicate && t.args[1] === DRS.be && same(t.args[2], x?.args[0]) && objectOf(C, t.args[3]) !== undefined)
   if (simple && be !== undefined) {
@@ -645,6 +774,7 @@ function question(C, box) {
   const be = cs.find((c) => c.f === DRS.predicate && c.args[1] === DRS.be && same(c.args[2], q?.args[0]))
   const owner = be === undefined ? undefined : about(cs, DRS.relation, be.args[3])[0]
   step(C, AT.settle, [])
+  if (q?.args[1] === DRS.how && C.W.base !== null) return howIn(C, cs, q)
   if (q?.args[1] === DRS.howMany) return count(C, cs, q)
   const listed = be === undefined || be.args[3] !== undefined ? undefined : byWay(C, about(cs, DRS.modifier, be.args[0]))
   if (listed !== undefined && q.args[1] === DRS.what) return whatIn(C, q, be, listed)
@@ -687,8 +817,8 @@ function count(C, cs, q) {
 export function composeLine(W, reading, choices = {}) {
   return attempt(() => {
     const C = start(W, reading, choices), top = conds(reading.drs)
-    const facts = []
-    for (const c of top) {
+    const facts = [], listed = (W.base !== null && kindListLine(C, top)) || kindFact(C, top)
+    for (const c of listed ? [] : top) {
       if (c.f === DRS.rule) rule(C, c)
       if (c.f === DRS.can) ability(C, c)
       if (c.f === DRS.command && byLessons(C, c)) action(C, c)
@@ -718,14 +848,22 @@ export function definitionOf(W, reading) {
   const part = verb ? p : adjective ? of(DRS.property)[0] : cs.length === 1 ? cs[0] : null, defined = part === null ? null : word(C, part)
   return defined === null ? null : W.lexicon.value.get(defined).word
 }
+// a part's place in the line: the word APE read it at (counted from 1)
+function placeOf(p) {
+  return Number(p.at.slice(p.at.indexOf(DRS.at) + DRS.at.length))
+}
 // the Words a definition's then-part uses, in the order the line says them (by the place APE gives each part): what the
 // reading loop follows from the Word it defines. A part with no Word (a name, APE's own word) leads nowhere
 export function leadsOf(W, reading) {
   const C = start(W, reading, {}), then = conds(reading.drs)[0].args[1]
-  // a part's place in the line: the word APE read it at
-  const place = (p) => Number(p.at.slice(p.at.indexOf(DRS.at) + DRS.at.length))
-  const parts = partsOf(conds(then)).filter((p) => PARTS[p.f]?.types.length > 0).sort((a, b) => place(a) - place(b))
-  return [...new Set(parts.map((p) => word(C, p)).filter((w) => w !== null).map((w) => W.lexicon.value.get(w).word))]
+  const parts = partsOf(conds(then)).filter((p) => PARTS[p.f]?.types.length > 0).sort((a, b) => placeOf(a) - placeOf(b))
+  return [...new Set(parts.map((p) => word(C, p)).filter((w) => W.lexicon.value.has(w)).map((w) => W.lexicon.value.get(w).word))]
+}
+// the kind of question a read line asks, by its query ("how", "what" ...), or the line's kind when it asks none: a base wiki
+// whose lines name a page for it starts a question of that kind there (the reading loop)
+export function askedBy(reading) {
+  const q = partsOf(conds(reading.drs)).find((c) => c.f === DRS.query)
+  return q === undefined ? reading.kind : q.args[1]
 }
 // the doing a command asks of a named doer ("Bigger, drop Cuppy!"): its doer and verb, or null when the command has none
 export function doingOf(W, reading) {
